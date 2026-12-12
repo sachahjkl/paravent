@@ -419,6 +419,8 @@ impl Browser {
             return;
         }
         self.busy.set(true);
+        self.rows.set(Vec::new());
+        self.more.set(false);
         self.status.set("Reading…".into());
         let query = self.query.get_untracked().to_lowercase();
         let tool = self.tool;

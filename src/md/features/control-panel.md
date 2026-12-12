@@ -15,6 +15,8 @@ home page shows the categories in two columns when the window is wide enough, el
   specimens, and certificates as separate personal and system collections.
   Use the file chooser for imports. Chart service times and disk space;
   present failures in time order. Give each device an action on its tile.
+  Bind queue results to the selected printer. Clear old collection rows
+  before a store change so system certificates never appear as personal.
   Bind process actions to the original PID and start
   tick, then use a pidfd so the signal cannot reach a replacement process.
   Separate personal certificates from system trust. Import only the public

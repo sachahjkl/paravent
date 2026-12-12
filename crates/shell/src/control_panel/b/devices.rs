@@ -177,10 +177,97 @@ fn usb_settings(name: &str) -> (&'static str, &'static str) {
         ("System information", "about")
     }
 }
+#[derive(Clone, PartialEq)]
+struct Job {
+    id: String,
+    owner: String,
+    size: u64,
+    submitted: String,
+}
+
+fn print_jobs(printer: String) -> Result<Vec<Job>, String> {
+    let output = std::process::Command::new("lpstat")
+        .args(["-o", &printer])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Err("Cannot read this print queue.".into());
+    }
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .take(20)
+        .map(|row| {
+            let mut fields = row.split_whitespace();
+            let invalid = || "Cannot read the print job details.".to_owned();
+            Ok(Job {
+                id: fields
+                    .next()
+                    .ok_or_else(invalid)?
+                    .rsplit('-')
+                    .next()
+                    .unwrap_or_default()
+                    .into(),
+                owner: fields.next().ok_or_else(invalid)?.into(),
+                size: fields
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .ok_or_else(invalid)?,
+                submitted: fields.collect::<Vec<_>>().join(" "),
+            })
+        })
+        .collect()
+}
+
+fn print_queue(name: String) -> Div {
+    let result = signal(None::<Result<Vec<Job>, String>>);
+    let load = move || {
+        let printer = name.clone();
+        result.set(None);
+        crate::background::off_thread(
+            move || print_jobs(printer),
+            move |jobs| {
+                if result.is_alive() {
+                    result.set(Some(jobs))
+                }
+            },
+        )
+    };
+    load();
+    page_column(6.0).child(dyn_view(move || {
+        let mut list = page_column(6.0);
+        match result.get() {
+            None => return note("Reading…"),
+            Some(Err(message)) => list = list.child(note(message)),
+            Some(Ok(jobs)) if jobs.is_empty() => list = list.child(note("No pending jobs.")),
+            Some(Ok(jobs)) => {
+                list = list.child(note("Pending jobs · first 20"));
+                for job in jobs {
+                    list = list.child(
+                        super::common::control_row(12.0)
+                            .p(8.0)
+                            .w_full()
+                            .dyn_style(|s| s.bg(scheme().field))
+                            .child(crate::ui::desktop_icon("documents", 24.0))
+                            .child(
+                                page_column(3.0)
+                                    .flex_1()
+                                    .child(sub_heading(format!("Job {} · {}", job.id, job.owner)))
+                                    .child(note(job.submitted)),
+                            )
+                            .child(note(format!("{} KiB", job.size.div_ceil(1024)))),
+                    );
+                }
+            }
+        }
+        let refresh = load.clone();
+        list.child(cp_link("Refresh queue", false, refresh))
+    }))
+}
+
 pub fn page() -> Div {
     let devices = signal(Devices::default());
     let selected = signal(None::<(String, String, String)>);
-    let queue = signal(None::<(String, String)>);
+    let queue = signal(None::<String>);
     let failure = signal(String::new());
     let refresh = move || {
         crate::background::off_thread(read_devices, move |found| {
@@ -311,42 +398,7 @@ pub fn page() -> Div {
                                 marked,
                             ),
                             move || {
-                                let name = printer.clone();
-                                queue.set(Some((name.clone(), "Reading…".into())));
-                                let target = name.clone();
-                                crate::background::off_thread(
-                                    move || {
-                                        std::process::Command::new("lpstat")
-                                            .args(["-o", &target])
-                                            .output()
-                                    },
-                                    move |out| {
-                                        if !queue.is_alive()
-                                            || !queue.with_untracked(|v| {
-                                                v.as_ref().is_some_and(|(n, _)| n == &name)
-                                            })
-                                        {
-                                            return;
-                                        }
-                                        let jobs = match out {
-                                            Ok(result)
-                                                if result.status.success()
-                                                    && result.stdout.is_empty() =>
-                                            {
-                                                "No pending jobs.".to_owned()
-                                            }
-                                            Ok(result) if result.status.success() => {
-                                                String::from_utf8_lossy(&result.stdout)
-                                                    .lines()
-                                                    .take(20)
-                                                    .collect::<Vec<_>>()
-                                                    .join("\n")
-                                            }
-                                            _ => "Cannot read this print queue.".into(),
-                                        };
-                                        queue.set(Some((name, jobs)));
-                                    },
-                                );
+                                queue.set(Some(printer.clone()));
                             },
                         );
                         if marked {
@@ -385,12 +437,12 @@ pub fn page() -> Div {
             )
         }))
         .child(dyn_view(move || {
-            let Some((name, jobs)) = queue.get() else {
+            let Some(name) = queue.get() else {
                 return div();
             };
             page_column(6.0)
                 .child(sub_heading(format!("Print queue · {name}")))
-                .child(note(jobs))
+                .child(print_queue(name))
                 .child(cp_link("Close", false, move || queue.set(None)))
         }))
         .child(show(

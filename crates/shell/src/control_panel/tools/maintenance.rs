@@ -444,7 +444,7 @@ pub(in crate::control_panel) fn page() -> Div {
         ticket.set(id);
         result.set(vec!["Reading…".into()]);
         task(move || {
-            let data = report(name).unwrap_or_else(|e| e.to_string());
+            let data = report(name).unwrap_or_else(|e| format!("Failed to read {name}: {e}"));
             data.lines()
                 .take(40)
                 .map(|s| s.chars().take(350).collect::<String>())
