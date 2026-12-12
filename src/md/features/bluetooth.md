@@ -21,3 +21,12 @@ is open. Bind each answer to one request and the current BlueZ owner. Reject
 overlapping questions. A display notification reports digits, not permission.
 Cancel outstanding questions on lock, expiry, dismissal or loss of the owner.
 Never infer consent from pairing, displaying a code or a previous answer.
+
+File exchange uses the session bus OBEX service, separate from pairing.
+Only register the receiver while enabled and unlocked. Pin each request to
+the service's unique bus name. Closing the prompt rejects the file. Create
+a private directory per acceptance under Downloads so two senders cannot
+replace one another's files. Reject path components and hidden names.
+
+Send one regular desktop file at a time. Show the paired device, address and
+file before sending. Keep the OBEX session until the transfer ends.

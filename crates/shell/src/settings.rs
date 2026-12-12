@@ -63,6 +63,7 @@ pub struct Settings {
     pub recycle_view: bool,
     pub file_search: bool,
     pub transfers: bool,
+    pub bluetooth_files: bool,
     pub usb_panel: bool,
     pub power_panel: bool,
     pub network_rates: bool,
@@ -180,6 +181,7 @@ impl Default for Settings {
             recycle_view: true,
             file_search: true,
             transfers: true,
+            bluetooth_files: false,
             usb_panel: true,
             power_panel: true,
             network_rates: true,
@@ -285,6 +287,7 @@ const KEYS: &[&str] = &[
     "recycleView",
     "fileSearch",
     "transfers",
+    "bluetoothFiles",
     "usbPanel",
     "powerPanel",
     "networkRates",
@@ -411,6 +414,7 @@ impl Settings {
         set!(recycle_view, b("recycleView"));
         set!(file_search, b("fileSearch"));
         set!(transfers, b("transfers"));
+        set!(bluetooth_files, b("bluetoothFiles"));
         set!(usb_panel, b("usbPanel"));
         set!(power_panel, b("powerPanel"));
         set!(network_rates, b("networkRates"));
@@ -532,6 +536,7 @@ impl Settings {
             "recycleView": self.recycle_view,
             "fileSearch": self.file_search,
             "transfers": self.transfers,
+            "bluetoothFiles": self.bluetooth_files,
             "usbPanel": self.usb_panel,
             "powerPanel": self.power_panel,
             "networkRates": self.network_rates,

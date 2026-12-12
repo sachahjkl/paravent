@@ -2074,11 +2074,15 @@ name = "shojiwm-shell"
 version = "0.2.0"
 dependencies = [
  "anti-webui",
+ "async-channel",
+ "async-io",
+ "futures-lite",
  "libc",
  "nucleo-matcher",
  "roxmltree 0.21.2",
  "serde_json",
  "xdg-mime",
+ "zbus",
 ]
 
 [[package]]

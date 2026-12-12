@@ -8,6 +8,7 @@
 mod action_center;
 mod audio;
 mod bluetooth;
+pub(crate) use bluetooth::send_file_menu;
 pub(crate) use bluetooth::{cancel_prompt as cancel_bluetooth_prompt, page as bluetooth_page};
 mod calendar;
 pub(crate) use calendar::month_view;

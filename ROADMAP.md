@@ -9,7 +9,6 @@
 ## Next
 
 - **Window controls**: add Flip 3D, virtual desktops and interactive previews. Restore groups and placement at sign-in.
-- **Bluetooth transfers**: send and receive files with confirmation.
 
 - **Libadwaita programs in the desktop's look**: GTK 4 programs that use libadwaita (Ghostty among them) ignore the GTK themes; give them the look through their own style sheet.
 - **The upstream pull requests merged**: the portal's external picker (bea4dev/ShojiWM#238), Num Lock at session start (#239), and the other branches in the fork's `FORK.md`. Each one merged leaves the fork.

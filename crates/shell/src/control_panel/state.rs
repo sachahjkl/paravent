@@ -383,7 +383,7 @@ pub const TASKS: &[Task] = &[
     Task {
         text: "Pair and manage Bluetooth devices",
         page: "bluetooth",
-        words: "adapter discover nearby scan wireless headphones headset speaker keyboard mouse connect disconnect remove trust pin passkey pairing",
+        words: "adapter discover nearby scan wireless headphones headset speaker keyboard mouse connect disconnect remove trust pin passkey pairing send receive files obex transfers",
     },
     Task {
         text: "View devices and printers",

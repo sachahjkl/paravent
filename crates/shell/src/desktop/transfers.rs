@@ -30,9 +30,9 @@ pub(crate) fn clear() {
     history().update(|list| list.retain(|e| !e.finished));
 }
 
-pub(super) struct Job(u64);
+pub(crate) struct Job(u64);
 
-pub(super) fn begin(kind: &str, target: &Path) -> Job {
+pub(crate) fn begin(kind: &str, target: &Path) -> Job {
     if !crate::settings::settings().with_untracked(|s| s.transfers) {
         return Job(0);
     }
@@ -85,7 +85,7 @@ impl Job {
         });
     }
 
-    pub(super) fn finish_count(self, done: usize, total: usize) {
+    pub(crate) fn finish_count(self, done: usize, total: usize) {
         self.update(
             if done == total {
                 "Completed".into()

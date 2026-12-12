@@ -957,6 +957,13 @@ fn send_to_line(list: Rc<Vec<Item>>, anchor: Item) -> MenuLine {
             .into_owned()
     };
     let mut lines = Vec::new();
+    if let [file] = list.as_slice()
+        && !file.kind.is_system()
+        && !file.is_dir()
+        && let Some(menu) = crate::status::send_file_menu(&file.path)
+    {
+        lines.push(menu);
+    }
     if file_types::zip_available() {
         let zipped = list.clone();
         lines.push(

@@ -2,6 +2,9 @@
 //! Each view owns its discovery session and its expanded row.
 
 mod devices;
+mod exchange;
+mod obex;
+pub(crate) use exchange::send_file_menu;
 mod prompt;
 
 use super::{
@@ -26,6 +29,7 @@ struct State {
     selected: Signal<String>,
     working: Signal<HashMap<String, &'static str>>,
     error: Signal<String>,
+    receiver: Signal<String>,
 }
 
 thread_local! {
@@ -44,9 +48,11 @@ pub fn install() {
             selected: signal(String::new()),
             working: signal(HashMap::new()),
             error: signal(String::new()),
+            receiver: signal(String::new()),
         }))
     });
     prompt::install();
+    exchange::install();
 }
 
 pub(crate) fn cancel_prompt() {
@@ -232,6 +238,7 @@ pub(crate) fn page() -> Div {
         .w_full()
         .gap(16.0)
         .child(crate::control_panel::heading("Bluetooth"))
+        .child(exchange::controls())
         .child(content(true))
 }
 
