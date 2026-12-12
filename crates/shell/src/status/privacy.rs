@@ -230,7 +230,12 @@ pub(super) fn icon(output: &str) -> Div {
             }
         })
         .child(desktop_icon("microphone", 16.0))
-        .on_click(move |e| click_or_settings(e, &opener, Panel::Privacy, settings))
+        .on_click(move |_| toggle(&opener, Panel::Privacy))
+        .on_aux_click(|e| {
+            if e.button == Some(PointerButton::Secondary) {
+                settings();
+            }
+        })
         .child(panel_popup(output, Panel::Privacy, Align::Center, panel));
     crate::ui::shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
         streams().with(|items| {

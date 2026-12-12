@@ -5,8 +5,8 @@ mod devices;
 mod prompt;
 
 use super::{
-    ERROR_RED, Panel, bar_cell, bar_picture, body_text, click_or_settings, divider, footer,
-    icon_width, is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
+    ERROR_RED, Panel, bar_cell, bar_picture, body_text, divider, footer, icon_width, is_open,
+    lit_row_style, one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
 use crate::theme::{Align, scheme};
@@ -169,7 +169,7 @@ pub fn icon(output_name: &str) -> Div {
             }
         })
         .child(bar_picture(picture, 0.0))
-        .on_click(move |e| click_or_settings(e, &opener, Panel::Bluetooth, settings))
+        .on_click(move |_| super::toggle(&opener, Panel::Bluetooth))
         .on_aux_click(move |e| {
             if e.button == Some(PointerButton::Secondary) {
                 menu.set(!menu.get_untracked());

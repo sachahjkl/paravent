@@ -10,6 +10,9 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Tray panels open on the first click.** A popup can take the second
+  press. Keep settings on right click instead of delaying each single click.
+
 - **Taskbar icons follow the bar, not the panel.** Both taskbars have dark
   glass. Use the white power symbol even when panel text uses dark ink.
 

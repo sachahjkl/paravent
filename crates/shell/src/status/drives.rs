@@ -231,7 +231,12 @@ pub(super) fn icon(output: &str) -> Div {
             }
         })
         .child(desktop_icon("computer", 16.0))
-        .on_click(move |e| click_or_settings(e, &opener, Panel::Drives, settings))
+        .on_click(move |_| toggle(&opener, Panel::Drives))
+        .on_aux_click(|e| {
+            if e.button == Some(PointerButton::Secondary) {
+                settings();
+            }
+        })
         .child(panel_popup(output, Panel::Drives, Align::Center, panel));
     crate::ui::shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
         "USB drives".to_owned()

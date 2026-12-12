@@ -4,8 +4,8 @@
 //! its panel opens.
 
 use super::{
-    Panel, badge, bar_cell, bar_picture, body_text, click_or_settings, collect, every, icon_width,
-    is_open, one_line, panel_popup, shell_quote, small_text,
+    Panel, badge, bar_cell, bar_picture, body_text, collect, every, icon_width, is_open, one_line,
+    panel_popup, shell_quote, small_text,
 };
 use crate::paths::asset;
 use crate::theme::{Align, item_radius, scheme, theme};
@@ -184,11 +184,7 @@ pub fn icon(output_name: &str) -> Div {
     bar_cell(icon_width, 2.0, active)
         .node_ref(anchor)
         .child(picture)
-        .on_click(move |e| {
-            click_or_settings(e, &opener, Panel::ActionCenter, || {
-                crate::control_panel::open_page("about")
-            })
-        })
+        .on_click(move |_| super::toggle(&opener, Panel::ActionCenter))
         .on_aux_click(move |e| {
             if e.button == Some(PointerButton::Secondary) {
                 menu.set(!menu.get_untracked());
@@ -205,6 +201,7 @@ pub fn icon(output_name: &str) -> Div {
                         super::open(&name, Panel::ActionCenter);
                     }),
                     MenuLine::separator(),
+                    MenuLine::item("System", || crate::control_panel::open_page("about")),
                     MenuLine::item("Control Panel", || crate::control_panel::open_page("home")),
                     MenuLine::item("Customize notification icons", || {
                         crate::control_panel::open_page("notifications");

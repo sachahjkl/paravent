@@ -29,7 +29,12 @@ pub(super) fn icon(output: &str) -> Div {
     let cell = bar_cell(icon_width, 2.0, move || is_open(&name, Panel::Energy))
         .dyn_style(move |s| if enabled.get() { s } else { s.hidden() })
         .child(bar_picture(|| asset("power-white.svg"), 3.0))
-        .on_click(move |e| click_or_settings(e, &opener, Panel::Energy, settings))
+        .on_click(move |_| toggle(&opener, Panel::Energy))
+        .on_aux_click(|e| {
+            if e.button == Some(PointerButton::Secondary) {
+                settings();
+            }
+        })
         .child(panel_popup(output, Panel::Energy, Align::Center, panel));
     shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), summary)
 }
