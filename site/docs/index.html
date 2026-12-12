@@ -229,6 +229,8 @@ cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/</code></pre
 
 <section aria-labelledby="keys">
 <h2 id="keys">Keys</h2>
+<p>In Keyboard, Mouse and Touchpad, change or disable the shortcuts for Terminal, File Manager, Browser, Run and Task Manager.
+Enable Flip 3D and virtual desktops in Window Placement to use their shortcuts.</p>
 <div class="table-box"><table>
 <thead><tr><th>Key</th><th>Action</th></tr></thead>
 <tbody>
@@ -239,6 +241,9 @@ cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/</code></pre
 <tr><td><kbd>Alt</kbd>+<kbd>F4</kbd></td><td class="wrap-ok">Close the focused window. On the desktop: Shut Down Windows.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td class="wrap-ok">Shut Down Windows.</td></tr>
 <tr><td><kbd>Alt</kbd>+<kbd>Tab</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td class="wrap-ok">Switch window.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Tab</kbd></td><td class="wrap-ok">Cycle through windows in Flip 3D. Release Super to select one.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>W</kbd></td><td class="wrap-ok">Show the four virtual desktops.</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Left</kbd> or <kbd>Right</kbd></td><td class="wrap-ok">Switch desktops. Hold Shift to move the active window or group too.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Up</kbd></td><td class="wrap-ok">Maximise.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Down</kbd></td><td class="wrap-ok">Restore a maximised window, else minimise.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">Snap to that side. Again: to the next screen. From the other side: restore.</td></tr>
@@ -340,6 +345,7 @@ shojiwm-shell msg appearance toggle</code></pre>
   <kbd>Ctrl</kbd>+click or <kbd>Shift</kbd>+click starts another instance. Progress, counts and urgency come from the
   <code>com.canonical.Unity.LauncherEntry</code> signal. Auto-hide slides the bar away to a 2 px line.</dd>
 <dt>Thumbnails and jump lists</dt>
+<dd>Right-click a thumbnail to pin a live preview. Move it between corners, resize it or click it to activate the window.</dd>
 <dd>Rest on a button to see its windows as cards; a click raises one, a middle click closes it. A media player's cards
   have previous, play or pause, and next (MPRIS). A right click opens the jump list: recent files (from
   <code>recently-used.xbel</code>), pinned files, the tasks of the program's <code>.desktop</code> file, a new instance,
@@ -361,14 +367,17 @@ shojiwm-shell msg appearance toggle</code></pre>
   notifications (the bell), the Action Center (the flag) and the clock. Each opens a panel on a click and a menu on a
   right click. The clock opens a calendar; Date and Time adds up to two more time zones.</dd>
 <dt>Desktop</dt>
-<dd>The background (picture or slide show), the desktop icons, the desktop menu, sticky notes, the CPU meter and clock
-  gadgets, and the Mystify screen saver.</dd>
+<dd>Use Desktop Gadgets to add a clock, calendar, CPU meter, disk space, network rates, media controls, photos, countdown,
+  weather or headlines. Drag a gadget to move it. Turning it off keeps its position.</dd>
 <dt>Dialogs</dt>
 <dd>Shut Down Windows, the orb's menu, and the Alt+Tab titles (the compositor draws the panel, the shell its text).</dd>
 <dt>Control Panel</dt>
-<dd>A window with its own taskbar button. Pages: Light, dark and glass (with the theme choice), Desktop Background,
-  Screen Resolution, Lock Screen, Account Picture, Taskbar and Start Menu, Notification Area Icons, Date and Time, Ease
-  of Access, Bluetooth, Devices and Printers, Sound, Default Programs, Startup Programs, System.</dd>
+<dd>Search by task or choose a category. In Window Placement, save up to 32 windows. Enable restoration to reopen
+  installed applications at sign-in. Applications manage their own documents.</dd>
+<dt>System</dt>
+<dd>Open Task Manager, Fonts or Certificates. Imported public certificates do not change system trust.
+  Maintenance and Recovery shows service startup times, errors, crash history, disk space and user profile updates.
+  Back up desktop settings here. Restoring a backup saves the current settings first.</dd>
 <dt>Lock screen</dt>
 <dd>The clock, your account picture, your name and the password field, on the main screen; the other screens stay
   black. PAM checks the password. <kbd>Super</kbd>+<kbd>L</kbd>, the Start menu, <code>loginctl lock-session</code>,

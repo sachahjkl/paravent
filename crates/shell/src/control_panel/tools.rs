@@ -100,6 +100,17 @@ fn folder(tool: Tool) -> io::Result<PathBuf> {
     }))
 }
 fn certificate(pem: &str, details: bool) -> io::Result<String> {
+    // OpenSSL reads only the first certificate. Never send the rest of a
+    // bundle or unrelated PEM blocks to its input pipe.
+    let begin = "-----BEGIN CERTIFICATE-----";
+    let end = "-----END CERTIFICATE-----";
+    let invalid = || io::Error::other("Select a file with one PEM certificate.");
+    let (_, rest) = pem.split_once(begin).ok_or_else(invalid)?;
+    let (body, trailing) = rest.split_once(end).ok_or_else(invalid)?;
+    if body.contains(begin) || trailing.contains(begin) || body.len() > 128 * 1024 {
+        return Err(invalid());
+    }
+    let pem = format!("{begin}{body}{end}\n");
     let mut child = Command::new("openssl")
         .arg("x509")
         .args(if details {
@@ -120,11 +131,35 @@ fn certificate(pem: &str, details: bool) -> io::Result<String> {
         .spawn()?;
     let write = child.stdin.take().unwrap().write_all(pem.as_bytes());
     let out = child.wait_with_output()?;
-    write?;
     if !out.status.success() {
-        return Err(io::Error::other("Select a PEM certificate."));
+        return Err(invalid());
     }
-    Ok(String::from_utf8_lossy(&out.stdout).trim().into())
+    write?;
+    let output = String::from_utf8_lossy(&out.stdout);
+    if details {
+        return Ok(output
+            .trim()
+            .lines()
+            .map(|line| {
+                if let Some((label, value)) = line.split_once("Fingerprint=") {
+                    format!(
+                        "{label}Fingerprint:\n{}",
+                        value
+                            .split(':')
+                            .collect::<Vec<_>>()
+                            .chunks(12)
+                            .map(|row| row.join(":"))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    )
+                } else {
+                    line.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("\n"));
+    }
+    Ok(output.trim().into())
 }
 fn create(path: &Path, data: &[u8]) -> io::Result<()> {
     fs::create_dir_all(path.parent().unwrap())?;

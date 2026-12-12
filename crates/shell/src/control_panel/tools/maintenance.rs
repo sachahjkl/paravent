@@ -104,12 +104,21 @@ fn report(topic: &str) -> io::Result<String> {
                 String::from_utf8_lossy(&result.stdout),
                 String::from_utf8_lossy(&result.stderr)
             );
+            let summary = output
+                .lines()
+                .filter(|line| {
+                    line.starts_with("upgrading ")
+                        || line.starts_with("warning:")
+                        || line.starts_with("error:")
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
             let message = if !result.status.success() {
                 format!("Update check failed. {output}")
-            } else if output.trim().is_empty() {
+            } else if summary.is_empty() {
                 "No user profile upgrades reported.".into()
             } else {
-                output
+                summary
             };
             Ok(format!(
                 "Installed system: {version}\nUser profile: {packages}\n{message}"
