@@ -1,5 +1,6 @@
 use super::*;
-use crate::ui::{cp_button, ink_asset, popup_frame, section_title, shell_tooltip};
+use crate::paths::asset;
+use crate::ui::{cp_button, popup_frame, section_title, shell_tooltip};
 
 fn summary() -> String {
     let b = battery();
@@ -27,7 +28,7 @@ pub(super) fn icon(output: &str) -> Div {
     });
     let cell = bar_cell(icon_width, 2.0, move || is_open(&name, Panel::Energy))
         .dyn_style(move |s| if enabled.get() { s } else { s.hidden() })
-        .child(bar_picture(|| ink_asset("power.svg"), 0.0))
+        .child(bar_picture(|| asset("power-white.svg"), 3.0))
         .on_click(move |e| click_or_settings(e, &opener, Panel::Energy, settings))
         .child(panel_popup(output, Panel::Energy, Align::Center, panel));
     shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), summary)

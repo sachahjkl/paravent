@@ -10,6 +10,9 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Taskbar icons follow the bar, not the panel.** Both taskbars have dark
+  glass. Use the white power symbol even when panel text uses dark ink.
+
 - **Pointer location** uses two bare modifier releases. A chord must not
   trigger it. Reuse zoom's pointer coordinates. Draw a high-contrast marker
   in the output composition for one second without taking input.
