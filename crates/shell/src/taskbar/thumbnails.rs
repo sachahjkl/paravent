@@ -9,6 +9,7 @@
 //! (`ext_image_copy_capture` or ShojiWM's `hyprland_toplevel_export`).
 
 use super::Bar;
+mod pinned;
 use super::media::{player_program, transport};
 use crate::apps::{icon_for, title_of};
 use crate::settings::motion;
@@ -161,6 +162,7 @@ fn margin(bar: &Bar, count: f32) -> Margin {
 
 /// Opens the thumbnails' layer while the bar shows a preview, and keeps it over the button.
 pub(super) fn follow(bar: Bar) {
+    pinned::follow(bar.clone());
     // Before the layer's effect: the layer opens with the room this gives.
     let place = Place {
         count: animated(0.0_f32),
@@ -334,6 +336,7 @@ fn card(bar: Bar, shown: Memo<Vec<Toplevel>>, window: Toplevel) -> Div {
         .live_thumbnails
         .then(|| live_picture(&window, t.thumb_width, t.thumb_height, bar.output.scale));
     let shot = live.as_ref().map(|(shot, _)| shot.clone());
+    let first_picture = shot.clone();
     let has_picture = memo(move || shot.as_ref().is_some_and(|s| s.picture().is_some()));
     let picture =
         live.map(|(_, picture)| picture.absolute().left(1.0).top(1.0).right(1.0).bottom(1.0));
@@ -473,6 +476,7 @@ fn card(bar: Bar, shown: Memo<Vec<Toplevel>>, window: Toplevel) -> Div {
     let body = card_menu(
         bar,
         now,
+        first_picture,
         card_body(card_ui, first, asked, release, now, title, frame),
     );
     // The slot: the card and half the gap on either side. It folds to nothing when the window
@@ -491,7 +495,12 @@ fn card(bar: Bar, shown: Memo<Vec<Toplevel>>, window: Toplevel) -> Div {
 
 /// `body` with the menu of the card's window where the secondary button presses it: close the
 /// window, or end its process. The bar keeps the thumbnails while it is open.
-fn card_menu(bar: Bar, now: Memo<Option<Toplevel>>, body: Div) -> Div {
+fn card_menu(
+    bar: Bar,
+    now: Memo<Option<Toplevel>>,
+    first_picture: Option<Capture>,
+    body: Div,
+) -> Div {
     let at = signal(None::<RectI>);
     // This card's menu holds the bar's `card_menu`. A card that goes with its menu open (its
     // window closed meanwhile) calls no `on_close`, and a flag left set keeps the thumbnails
@@ -506,6 +515,9 @@ fn card_menu(bar: Bar, now: Memo<Option<Toplevel>>, body: Div) -> Div {
         });
     }
     let (open_bar, open_holds) = (bar.clone(), holds.clone());
+    let pinned = bar.pinned_preview;
+    let last = bar.pinned_picture;
+    let preview = bar.preview;
     let close = move || {
         at.set(None);
         if holds.replace(false) {
@@ -518,6 +530,24 @@ fn card_menu(bar: Bar, now: Memo<Option<Toplevel>>, body: Div) -> Div {
         };
         let shut = window.clone();
         let mut lines = Vec::new();
+        if crate::settings::settings().with(|s| s.pinned_preview)
+            && let Some(id) = window.identifier.clone()
+        {
+            let active = pinned.with(|p| p.as_ref() == Some(&id));
+            let first = first_picture.clone();
+            lines.push(MenuLine::item(
+                if active {
+                    "Unpin live preview"
+                } else {
+                    "Pin live preview"
+                },
+                move || {
+                    last.set(first.as_ref().and_then(Capture::picture));
+                    pinned.set((!active).then(|| id.clone()));
+                    preview.set(None);
+                },
+            ));
+        }
         if crate::settings::settings().with(|s| s.window_effects)
             && let Some(id) = window.identifier.clone()
         {

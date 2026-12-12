@@ -142,6 +142,12 @@ pub fn placement_page() -> Div {
     page(18.0)
         .child(heading("Window Placement"))
         .child(option(
+            "pictures",
+            "Pinned live preview",
+            setting(|s| s.pinned_preview, |s, v| s.pinned_preview = v),
+            "Right-click a taskbar thumbnail to keep a live preview in a corner. Click the preview to activate its window.",
+        ))
+        .child(option(
             "computer",
             "Four virtual desktops",
             setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),

@@ -79,6 +79,7 @@ pub struct Settings {
     pub shake_window: bool,
     pub window_effects: bool,
     pub flip_3d: bool,
+    pub pinned_preview: bool,
     pub virtual_desktops: bool,
     pub move_between_screens: bool,
     /// "aero" or "kernel".
@@ -199,6 +200,7 @@ impl Default for Settings {
             shake_window: false,
             window_effects: true,
             flip_3d: false,
+            pinned_preview: true,
             virtual_desktops: false,
             move_between_screens: true,
             theme: "kernel".into(),
@@ -307,6 +309,7 @@ const KEYS: &[&str] = &[
     "shakeWindow",
     "windowEffects",
     "flip3D",
+    "pinnedPreview",
     "virtualDesktops",
     "moveBetweenScreens",
     "theme",
@@ -445,6 +448,7 @@ impl Settings {
         set!(shake_window, b("shakeWindow"));
         set!(window_effects, b("windowEffects"));
         set!(flip_3d, b("flip3D"));
+        set!(pinned_preview, b("pinnedPreview"));
         set!(virtual_desktops, b("virtualDesktops"));
         set!(move_between_screens, b("moveBetweenScreens"));
         set!(theme, st("theme"));
@@ -560,6 +564,7 @@ impl Settings {
             "shakeWindow": self.shake_window,
             "windowEffects": self.window_effects,
             "flip3D": self.flip_3d,
+            "pinnedPreview": self.pinned_preview,
             "virtualDesktops": self.virtual_desktops,
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme,

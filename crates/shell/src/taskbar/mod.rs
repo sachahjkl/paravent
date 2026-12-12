@@ -30,6 +30,7 @@ use crate::apps::WindowGroup;
 use crate::settings::{change, motion, settings};
 use crate::theme::{Align, away_from_bar, bar_at_top, parse_hex, theme};
 use crate::ui::{MenuLine, popup_menu, vertical_gradient};
+use anti_webui::core::images::Bitmap;
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use serde_json::json;
@@ -70,6 +71,8 @@ pub(crate) struct Bar {
     /// The buttons' groups: one list the row of buttons and the thumbnails read.
     pub groups: Memo<Vec<WindowGroup>>,
     pub preview: Signal<Option<Preview>>,
+    pinned_preview: Signal<Option<String>>,
+    pinned_picture: Signal<Option<std::sync::Arc<Bitmap>>>,
     /// The pointer is over the thumbnails.
     pub preview_inside: Signal<bool>,
     /// The right-click menu of a thumbnail card is open. Its grab takes the pointer from the
@@ -107,6 +110,8 @@ impl Bar {
             output,
             groups,
             preview: signal(None),
+            pinned_preview: signal(None),
+            pinned_picture: signal(None),
             preview_inside: signal(false),
             card_menu: signal(false),
             button_inside: signal(None),
