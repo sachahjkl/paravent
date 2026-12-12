@@ -62,6 +62,7 @@ pub struct Settings {
     pub quick_look: bool,
     pub recycle_view: bool,
     pub file_search: bool,
+    pub transfers: bool,
     pub usb_panel: bool,
     pub power_panel: bool,
     pub network_rates: bool,
@@ -178,6 +179,7 @@ impl Default for Settings {
             quick_look: true,
             recycle_view: true,
             file_search: true,
+            transfers: true,
             usb_panel: true,
             power_panel: true,
             network_rates: true,
@@ -282,6 +284,7 @@ const KEYS: &[&str] = &[
     "quickLook",
     "recycleView",
     "fileSearch",
+    "transfers",
     "usbPanel",
     "powerPanel",
     "networkRates",
@@ -407,6 +410,7 @@ impl Settings {
         set!(quick_look, b("quickLook"));
         set!(recycle_view, b("recycleView"));
         set!(file_search, b("fileSearch"));
+        set!(transfers, b("transfers"));
         set!(usb_panel, b("usbPanel"));
         set!(power_panel, b("powerPanel"));
         set!(network_rates, b("networkRates"));
@@ -527,6 +531,7 @@ impl Settings {
             "quickLook": self.quick_look,
             "recycleView": self.recycle_view,
             "fileSearch": self.file_search,
+            "transfers": self.transfers,
             "usbPanel": self.usb_panel,
             "powerPanel": self.power_panel,
             "networkRates": self.network_rates,

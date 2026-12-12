@@ -681,10 +681,20 @@ pub fn empty_trash() {
 /// Moves (or copies) files into a folder.
 pub fn move_into(paths: &[String], folder: &str, copy: bool) {
     let target = format!("{folder}/");
-    let mut args = vec![if copy { "copy" } else { "move" }];
-    args.extend(paths.iter().map(String::as_str));
-    args.push(&target);
-    gio(&args);
+    let job = super::transfers::begin(if copy { "Copy" } else { "Move" }, Path::new(folder));
+    let paths = paths.to_owned();
+    work(
+        move || {
+            std::process::Command::new(GIO)
+                .arg(if copy { "copy" } else { "move" })
+                .arg("--")
+                .args(paths)
+                .arg(target)
+                .status()
+                .is_ok_and(|s| s.success())
+        },
+        move |ok| job.finish_count(usize::from(ok), 1),
+    );
 }
 
 /// The folder a path is in.

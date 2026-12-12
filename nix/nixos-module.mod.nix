@@ -363,6 +363,7 @@
                 pkgs.util-linux
                 pkgs.udisks2
                 pkgs.curl
+                pkgs.zip
                 # The Aero icon theme inherits Oxygen.
                 pkgs.kdePackages.oxygen-icons
                 # The text face of the configuration and the shell.

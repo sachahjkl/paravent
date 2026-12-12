@@ -16,6 +16,7 @@ mod open_with;
 mod preview;
 mod properties;
 mod recycle;
+pub(crate) mod transfers;
 pub mod wallpaper;
 
 use crate::catcher::{self, Reach};

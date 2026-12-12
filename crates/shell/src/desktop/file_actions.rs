@@ -225,6 +225,17 @@ pub fn paste(folder: PathBuf, shortcut: bool, done: impl FnOnce(Vec<PathBuf>) + 
             return;
         }
         let moving = cut && !shortcut;
+        let count = paths.len();
+        let job = super::transfers::begin(
+            if shortcut {
+                "Shortcut"
+            } else if moving {
+                "Move"
+            } else {
+                "Copy"
+            },
+            &folder,
+        );
         files::work(
             move || {
                 if shortcut {
@@ -234,7 +245,8 @@ pub fn paste(folder: PathBuf, shortcut: bool, done: impl FnOnce(Vec<PathBuf>) + 
                 }
             },
             move |made| {
-                if moving {
+                job.finish_count(made.len(), count);
+                if moving && made.len() == count {
                     clipboard().clear();
                 }
                 if !made.is_empty() {
@@ -259,12 +271,14 @@ pub fn create_shortcuts(items: &[Item]) {
 pub fn send_to_documents(items: &[Item]) {
     let paths = paths_of(items);
     let documents = PathBuf::from(crate::apps::user_dir("DOCUMENTS", "Documents"));
+    let job = super::transfers::begin("Copy", &documents);
+    let count = paths.len();
     files::work(
         move || {
             let _ = std::fs::create_dir_all(&documents);
             paste_into(&paths, &documents, false)
         },
-        |_| {},
+        move |made| job.finish_count(made.len(), count),
     );
 }
 
@@ -277,6 +291,7 @@ pub fn compress(items: &[Item], anchor: &Item) {
     };
     let (stem, _) = split_name(&anchor.name, anchor.is_dir());
     let name = format!("{stem}.zip");
+    let job = super::transfers::begin("Archive", &folder.join(&name));
     files::work(
         move || {
             let to = free_path(&folder, &name, false, Clash::Number);
@@ -286,7 +301,7 @@ pub fn compress(items: &[Item], anchor: &Item) {
                 .iter()
                 .filter_map(|p| p.file_name())
                 .map(|n| Path::new(".").join(n));
-            let _ = std::process::Command::new("zip")
+            std::process::Command::new("zip")
                 .args(["-q", "-r", "-y"])
                 .arg(&to)
                 .args(names)
@@ -294,9 +309,10 @@ pub fn compress(items: &[Item], anchor: &Item) {
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
-                .status();
+                .status()
+                .is_ok_and(|s| s.success())
         },
-        |()| {},
+        move |ok| job.finish_count(usize::from(ok), 1),
     );
 }
 

@@ -7,6 +7,13 @@ windows). The menu's layer and placement: [desktop-menu.md](desktop-menu.md).
 
 ## Purpose
 
+The transfer list belongs to the session. Track desktop copies, moves,
+archives and downloads started here, not another application's private queue.
+Keep at most 32 finished operations and never evict a running one. A disabled
+history stops tracking and forgets finished rows without cancelling file work.
+Download to a private temporary file in Downloads. Publish only a complete
+file and refuse to replace any existing name, including a symbolic link.
+
 The right-click menu of a file or a folder on the desktop is Windows 7's, so that a user of that
 system finds every command where it was:
 

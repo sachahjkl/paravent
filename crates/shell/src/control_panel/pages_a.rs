@@ -200,6 +200,21 @@ pub fn files_page() -> Div {
         .gap(18.0)
         .child(heading("Files and Folders"))
         .child(option(
+            "downloads",
+            "Track desktop file transfers",
+            setting(
+                |s| s.transfers,
+                |s, v| {
+                    s.transfers = v;
+                    if !v {
+                        crate::desktop::transfers::clear();
+                    }
+                },
+            ),
+            "Keep a list of copies, moves, archives and downloads for this session.",
+        ))
+        .child(show(|| settings().with(|s| s.transfers), transfer_controls))
+        .child(option(
             "pictures",
             "Preview desktop files with Space",
             setting(|s| s.quick_look, |s, v| s.quick_look = v),
@@ -217,6 +232,34 @@ pub fn files_page() -> Div {
             setting(|s| s.file_search, |s, v| s.file_search = v),
             "Search visible names in your home folder. The index stays in memory.",
         ))
+}
+
+fn transfer_controls() -> Div {
+    use crate::desktop::transfers;
+    let url = signal(String::new());
+    let (frame, input) = field(url, 320.0);
+    let start = move || {
+        let address = url.get_untracked();
+        if transfers::download(address.trim()) {
+            url.set(String::new());
+        }
+    };
+    page(8.0)
+        .child(sub_heading("File transfers"))
+        .child(
+            row(8.0)
+                .child(note("HTTPS URL:"))
+                .child(frame.child(input.on_submit(move |_| start())))
+                .child(cp_button("Download", start)),
+        )
+        .child(
+            row(8.0)
+                .child(cp_button("Open Downloads", || {
+                    crate::apps::open_path(&crate::apps::user_dir("DOWNLOAD", "Downloads"))
+                }))
+                .child(cp_button("Clear finished", transfers::clear)),
+        )
+        .child(transfers::list())
 }
 
 /// A setting as a binding for a control: `get` reads it, `set` writes it.
