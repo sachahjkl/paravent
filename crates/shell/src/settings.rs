@@ -78,6 +78,8 @@ pub struct Settings {
     pub column_weights: [u8; 5],
     pub shake_window: bool,
     pub window_effects: bool,
+    pub flip_3d: bool,
+    pub virtual_desktops: bool,
     pub move_between_screens: bool,
     /// "aero" or "kernel".
     pub theme: String,
@@ -196,6 +198,8 @@ impl Default for Settings {
             column_weights: [5; 5],
             shake_window: false,
             window_effects: true,
+            flip_3d: false,
+            virtual_desktops: false,
             move_between_screens: true,
             theme: "kernel".into(),
             programs: Map::new(),
@@ -302,6 +306,8 @@ const KEYS: &[&str] = &[
     "columnWeights",
     "shakeWindow",
     "windowEffects",
+    "flip3D",
+    "virtualDesktops",
     "moveBetweenScreens",
     "theme",
     "programs",
@@ -438,6 +444,8 @@ impl Settings {
         }
         set!(shake_window, b("shakeWindow"));
         set!(window_effects, b("windowEffects"));
+        set!(flip_3d, b("flip3D"));
+        set!(virtual_desktops, b("virtualDesktops"));
         set!(move_between_screens, b("moveBetweenScreens"));
         set!(theme, st("theme"));
         set!(programs, m("programs"));
@@ -551,6 +559,8 @@ impl Settings {
             "columnWeights": self.column_weights,
             "shakeWindow": self.shake_window,
             "windowEffects": self.window_effects,
+            "flip3D": self.flip_3d,
+            "virtualDesktops": self.virtual_desktops,
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme,
             "programs": self.programs,

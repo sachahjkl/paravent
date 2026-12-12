@@ -12,9 +12,14 @@
  * are and their titles (`announce`).
  */
 
+import { createOverview } from "./overview";
 import {
   COMPOSITOR,
   LayerPopups,
+  Plane,
+  Scene3D,
+  screenCamera,
+  transform3d,
   Layers,
   Solid,
   TextureView,
@@ -54,6 +59,7 @@ const TEXTURE_MARGIN = 40;
 const MAX_WINDOWS = 24;
 
 interface Session {
+  flip: boolean;
   fill?: { source: WaylandWindow; side: "left" | "right" };
   outputName: string;
   windows: WaylandWindow[];
@@ -125,6 +131,8 @@ export interface AltTabTitles {
 }
 
 export interface AltTab {
+  enableDesktops(enabled: boolean): void;
+  enableFlip(enabled: boolean): void;
   /** Open the panel, or step through it when it is already open. */
   open(step: number): void;
   /** The composition of one output, or `null` when the panel is closed. */
@@ -140,6 +148,7 @@ export function createAltTab(
   announce: (titles: AltTabTitles | null) => void,
 ): AltTab {
   const [session, setPanel] = signal<Session | null>(null);
+  const overview = createOverview(manager, announce);
 
   /** Sets the panel's state and tells the shell its titles (null: closed). */
   function setSession(next: Session | null): void {
@@ -147,6 +156,23 @@ export function createAltTab(
     const output = next ? COMPOSITOR.output.get(next.outputName) : undefined;
     if (!next || !output) {
       announce(null);
+      return;
+    }
+    if (next.flip) {
+      const { width, height } = outputLogicalSize(output);
+      announce({
+        output: output.name,
+        selected: 0,
+        titleHeight: PANEL.titleHeight,
+        cells: [
+          {
+            x: Math.round(width * 0.2),
+            y: Math.round(height * 0.91),
+            width: Math.round(width * 0.6),
+            title: next.windows[next.index].title.peek(),
+          },
+        ],
+      });
       return;
     }
     const cells = panelLayout(
@@ -167,6 +193,9 @@ export function createAltTab(
     });
   }
   let grab: InputGrab | null = null;
+  COMPOSITOR.event.onOutputChange(() => {
+    if (session.peek()) close(false);
+  });
   let layout: PanelLayout | null = null;
 
   function close(activate: boolean): void {
@@ -238,6 +267,7 @@ export function createAltTab(
     delta: number,
     fill?: Session["fill"],
     outputName = manager.outputName(),
+    flip = false,
   ): void {
     const current = session.peek();
     if (current) {
@@ -277,6 +307,7 @@ export function createAltTab(
     }
     const count = windows.length;
     setSession({
+      flip,
       fill,
       outputName,
       windows,
@@ -286,13 +317,18 @@ export function createAltTab(
     grab = COMPOSITOR.input.grab({
       onKey(event) {
         if (event.state === "released") {
-          if (!fill && (event.key === "Alt_L" || event.key === "Alt_R")) {
+          const modifier = flip ? "Super" : "Alt";
+          if (
+            !fill &&
+            (event.key === modifier + "_L" || event.key === modifier + "_R")
+          ) {
             close(true);
           }
           return;
         }
         switch (event.key) {
           case "Tab":
+          case "ISO_Left_Tab":
             step(event.modifiers.shift ? -1 : 1);
             break;
           case "Right":
@@ -325,6 +361,10 @@ export function createAltTab(
         if (event.state !== "pressed") {
           return;
         }
+        if (flip) {
+          close(event.button === 272);
+          return;
+        }
         const index = selectAt(event.position.x, event.position.y);
         if (index === null) {
           close(false);
@@ -344,11 +384,7 @@ export function createAltTab(
     });
   }
 
-  function thumbnail(
-    output: OutputInfo,
-    window: WaylandWindow,
-    cell: CellLayout,
-  ): CompositionRenderable {
+  function preview(output: OutputInfo, window: WaylandWindow) {
     const rect = window.rect;
     const textureWidth = rect.width + TEXTURE_MARGIN * 2;
     const textureHeight = rect.height + TEXTURE_MARGIN * 2;
@@ -365,6 +401,15 @@ export function createAltTab(
       ),
     });
 
+    return { texture, textureWidth, textureHeight };
+  }
+
+  function thumbnail(
+    output: OutputInfo,
+    window: WaylandWindow,
+    cell: CellLayout,
+  ): CompositionRenderable {
+    const { texture, textureWidth, textureHeight } = preview(output, window);
     const boxWidth = cell.width - PANEL.cellInset * 2;
     // (the thumbnail's part of the cell: the title is under it)
     const boxHeight = PANEL.cellHeight - PANEL.cellInset * 2;
@@ -387,12 +432,59 @@ export function createAltTab(
     );
   }
 
+  function stack(output: OutputInfo, current: Session): CompositionRenderable {
+    const { width, height } = outputLogicalSize(output);
+    const count = Math.min(6, current.windows.length);
+    return (
+      <>
+        <Layers layers={["background", "bottom"]} />
+        <Solid color="#061526aa" />
+        <Scene3D camera={screenCamera(output)}>
+          {Array.from({ length: count }, (_, i) => {
+            const depth = count - 1 - i;
+            const window =
+              current.windows[(current.index + depth) % current.windows.length];
+            const { texture, textureWidth, textureHeight } = preview(
+              output,
+              window,
+            );
+            const scale = Math.min(
+              (width * 0.57) / textureWidth,
+              (height * 0.61) / textureHeight,
+              1.5,
+            );
+            return (
+              <Plane
+                texture={texture}
+                width={textureWidth * scale}
+                height={textureHeight * scale}
+                opacity={1 - depth * 0.08}
+                transform={transform3d()
+                  .translate(
+                    width * (0.105 - depth * 0.094),
+                    height * (depth * 0.055 - 0.045),
+                    -height * (0.08 + depth * 0.092),
+                  )
+                  .rotateY(-25)}
+              />
+            );
+          })}
+        </Scene3D>
+        <Layers layers={["overlay"]} />
+        <LayerPopups />
+      </>
+    );
+  }
+
   function compose(output: OutputInfo): CompositionRenderable | null {
+    const desktops = overview.compose(output);
+    if (desktops) return desktops;
     const current = session();
     if (!current || current.outputName !== output.name) {
       return null;
     }
 
+    if (current.flip) return stack(output, current);
     const panel = panelLayout(
       output,
       current.windows.length,
@@ -442,6 +534,20 @@ export function createAltTab(
   }
 
   return {
+    enableDesktops: overview.enable,
+    enableFlip(enabled) {
+      if (!enabled && session.peek()?.flip) close(false);
+      COMPOSITOR.key.bind(
+        "flip-forward",
+        enabled ? "Super+Tab" : "VoidSymbol",
+        () => open(1, undefined, manager.outputName(), true),
+      );
+      COMPOSITOR.key.bind(
+        "flip-back",
+        enabled ? "Super+Shift+Tab" : "VoidSymbol",
+        () => open(-1, undefined, manager.outputName(), true),
+      );
+    },
     open,
     compose,
     blurSuspended: computed(() => session() !== null),

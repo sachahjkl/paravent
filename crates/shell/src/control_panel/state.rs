@@ -160,6 +160,11 @@ pub struct Task {
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
     Task {
+        text: "Switch between virtual desktops",
+        page: "placement",
+        words: "workspaces overview preview move window shortcuts",
+    },
+    Task {
         text: "Manage file transfers and downloads",
         page: "files",
         words: "archive zip copy paste move history progress cancel",
@@ -217,7 +222,7 @@ pub const TASKS: &[Task] = &[
     Task {
         text: "Arrange windows on your screens",
         page: "placement",
-        words: "shake minimize snap corners grid thirds quarters columns custom zones widths layout move monitors shortcut always on top opacity transparency thumbnail suggestions free space",
+        words: "flip 3d switch windows super tab shake minimize snap corners grid thirds quarters columns custom zones widths layout move monitors shortcut always on top opacity transparency thumbnail suggestions free space",
     },
     Task {
         text: "Preview files with Space",

@@ -39,6 +39,7 @@ import {
   type ManagerSnapshot,
   WIN_FULLSCREEN,
   WIN_MINIMIZED,
+  WIN_DESKTOP,
   WIN_OPACITY,
   WIN_RECT,
   usesClientDecorationState,
@@ -125,7 +126,7 @@ COMPOSITOR.rendering.framePacing = "throughput";
 const WINDOWS = new FloatingWindowManager();
 // (PEEK is read when the panel changes, after both are made)
 const ALT_TAB = createAltTab(WINDOWS, (titles) => PEEK.tell("alt-tab", titles));
-const PEEK = createPeek(WINDOWS);
+const PEEK = createPeek(WINDOWS, ALT_TAB);
 const ZOOM = createZoom();
 
 const FULLSCREEN_Z_INDEX = 2_000_000_000;
@@ -597,7 +598,11 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   );
   // A tab its group does not show is away: not drawn, not reached (idle
   // takes it out of the pointer's way, over the shown tab at the same place).
-  const away = computed(() => WINDOWS.groups.isAway(window.id));
+  const away = computed(
+    () =>
+      window.state[WIN_DESKTOP]() !== WINDOWS.desktop() ||
+      WINDOWS.groups.isAway(window.id),
+  );
   const idle = computed<boolean>(() => minimized() || away());
   const interactive = computed(() => !minimized() && !away());
   // See-through while dragged over another group's caption it would join,
@@ -618,6 +623,9 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       <ManagedWindow
         rect={rect}
         zIndex={FULLSCREEN_Z_INDEX}
+        visible={computed(() => !away())}
+        idle={idle}
+        interactive={interactive}
         forceRectSize={forceRectSize}
         allowTearing={true}
       >
@@ -656,6 +664,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
         idle={idle}
         interactive={interactive}
         opacity={opacity}
+        visible={computed(() => !away())}
       >
         {clientFrame(window)}
       </ManagedWindow>

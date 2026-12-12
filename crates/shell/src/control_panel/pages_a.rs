@@ -142,6 +142,18 @@ pub fn placement_page() -> Div {
     page(18.0)
         .child(heading("Window Placement"))
         .child(option(
+            "computer",
+            "Four virtual desktops",
+            setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
+            "Super+W shows all four desktops. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
+        ))
+        .child(option(
+            "display",
+            "Flip 3D",
+            setting(|s| s.flip_3d, |s, v| s.flip_3d = v),
+            "Hold Super and press Tab to browse windows. Release Super to switch. Press Esc to cancel.",
+        ))
+        .child(option(
             "display",
             "Allow Always on top and window opacity",
             setting(|s| s.window_effects, |s, v| s.window_effects = v),

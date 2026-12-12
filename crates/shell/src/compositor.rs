@@ -223,6 +223,8 @@ fn send_kept(method: &str, params: Value) {
 /// runs. Call once, from the root. Each message is a memo of the settings: a change of another
 /// setting sends nothing.
 pub fn share_settings() {
+    share("virtualDesktops", || settings().with(|s| json!(s.virtual_desktops)));
+    share("flip3D", || settings().with(|s| json!(s.flip_3d)));
     share("locatePointer", || {
         settings().with(|s| json!(s.locate_pointer))
     });

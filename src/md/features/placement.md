@@ -1,5 +1,16 @@
 # Window placement
 
+Four virtual desktops span all outputs. Membership belongs to a window,
+not its minimized state. Move a whole tab group together. Keep the taskbar
+global: selecting a task changes to its desktop. Disabling desktops returns
+all windows to desktop one without restoring minimized windows. The overview
+uses explicit window lists so it can draw hidden desktops without activating them.
+
+Flip 3D shares the window switcher's recent list, selection and input grab.
+Only Super release accepts the stack. Alt release remains specific to the
+grid. Draw at most six live planes, back to front. Keep the selected title
+on the shell overlay, outside the perspective transform.
+
 Dragging a file over a running task button raises a window after a dwell.
 Never use the click action: it can minimise a focused window or start a
 program. Keep file delivery with the destination window.

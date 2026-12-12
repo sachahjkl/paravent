@@ -93,7 +93,10 @@ export interface Peek {
   tell(event: string, payload: unknown): void;
 }
 
-export function createPeek(manager: FloatingWindowManager): Peek {
+export function createPeek(
+  manager: FloatingWindowManager,
+  switcher: import("./alt-tab").AltTab,
+): Peek {
   const peeking = signal(false);
 
   const server = createIpcServer(SHELL_SOCKET);
@@ -176,6 +179,14 @@ export function createPeek(manager: FloatingWindowManager): Peek {
       const choice = params as { colour?: unknown; strength?: unknown };
       setGlassColour(choice.colour, choice.strength);
     }
+    return true;
+  });
+  setting("virtualDesktops", (enabled) => {
+    switcher.enableDesktops(enabled === true);
+    return true;
+  });
+  setting("flip3D", (enabled) => {
+    switcher.enableFlip(enabled === true);
     return true;
   });
   setting("locatePointer", (enabled) => {

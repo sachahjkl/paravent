@@ -5,9 +5,6 @@
  * windows, and answers the move, resize, maximise, minimise, fullscreen and
  * activate requests that come from the title bar, from a keybinding, or from
  * the taskbar through wlr-foreign-toplevel.
- *
- * It keeps no workspaces and no tiling. That is the whole feature set of the
- * desktop this config reproduces.
  */
 
 import {
@@ -47,6 +44,8 @@ import {
 } from "./groups";
 import { frameMetrics } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
+
+export const WIN_DESKTOP = createWindowState<number>("desktop", { default: 0 });
 
 /** The frame rectangle of a window: the chrome, not the client surface. */
 export const WIN_RECT = createWindowState<ManagedWindowRect>("rect", {
@@ -231,6 +230,7 @@ interface TabDrag {
 
 /** A window's state as kept across a configuration reload. */
 interface WindowSnapshot {
+  desktop: number;
   rect: Rect;
   restoreRect: Rect | null;
   fullscreenRect: Rect | null;
@@ -246,6 +246,7 @@ interface WindowSnapshot {
  * come back through onOpen as if new.
  */
 export interface ManagerSnapshot {
+  desktop: number;
   windows: Record<string, WindowSnapshot>;
   /** Window ids, back to front. */
   stack: string[];
@@ -415,15 +416,45 @@ export class FloatingWindowManager {
    * Every managed window, most recently focused first. A tab its group does
    * not show is left out: it is reached through its group.
    */
-  public recentWindows(): WaylandWindow[] {
+  public recentWindows(desktop = this.desktop.peek()): WaylandWindow[] {
     const windows: WaylandWindow[] = [];
     for (const id of this.mru) {
       const window = this.windowsById.get(id);
-      if (window && !this.groups.isAwayPeek(id)) {
+      if (
+        window &&
+        window.state[WIN_DESKTOP].peek() === desktop &&
+        !this.groups.isAwayPeek(id)
+      ) {
         windows.push(window);
       }
     }
     return windows;
+  }
+
+  public readonly desktop = signal(0);
+
+  public selectDesktop(index: number, move = false): void {
+    const target = (index + 4) % 4;
+    if (target === this.desktop.peek()) return;
+    const previous = this.focusedWindow();
+    const focused = move ? previous : undefined;
+    if (!move) previous?.unfocus();
+    if (focused) {
+      for (const id of this.groups.membersPeek(focused.id)) {
+        this.windowsById.get(id)?.state[WIN_DESKTOP].set(target);
+      }
+    }
+    this.hiddenByShowDesktop = [];
+    this.desktop.set(target);
+    if (focused) focused.focus();
+    else this.focusTopWindow();
+  }
+
+  public mergeDesktops(): void {
+    for (const window of this.windowsById.values())
+      window.state[WIN_DESKTOP].set(0);
+    for (const kept of this.restoring?.windows.values() ?? []) kept.desktop = 0;
+    this.desktop.set(0);
   }
 
   /** A managed window by id. */
@@ -615,6 +646,7 @@ export class FloatingWindowManager {
       }
       const state = window.state;
       windows[id] = {
+        desktop: state[WIN_DESKTOP].peek(),
         rect: snapshotRect(state[WIN_RECT].peek()),
         restoreRect: keptRect(state[WIN_RESTORE_RECT].peek()),
         fullscreenRect: keptRect(state[WIN_FULLSCREEN_RECT].peek()),
@@ -631,6 +663,7 @@ export class FloatingWindowManager {
       windows[id] ??= kept;
     }
     return {
+      desktop: this.desktop.peek(),
       windows,
       stack: this.stack.windows().map((window) => window.id),
       mru: [...this.mru],
@@ -643,6 +676,7 @@ export class FloatingWindowManager {
 
   /** Takes back what `snapshot` kept, before the windows come back. */
   public restoreSnapshot(kept: ManagerSnapshot): void {
+    this.desktop.set(kept.desktop ?? 0);
     this.mru = [...kept.mru];
     this.lastPlace = new Map(kept.lastPlace);
     this.hiddenByShowDesktop = [...kept.hiddenByShowDesktop];
@@ -651,7 +685,10 @@ export class FloatingWindowManager {
       windows: new Map(Object.entries(kept.windows)),
       stack: kept.stack,
       groups: kept.groups,
-      focus: kept.mru[0] ?? null,
+      focus:
+        kept.mru.find(
+          (id) => (kept.windows[id]?.desktop ?? 0) === this.desktop.peek(),
+        ) ?? null,
     };
     // ShojiWM marks every live window dirty on a reload and evaluates them
     // all in the next frame's window pass, which is when onFirstCommit
@@ -701,6 +738,7 @@ export class FloatingWindowManager {
     }
     restoring.windows.delete(window.id);
     const state = window.state;
+    state[WIN_DESKTOP].set(kept.desktop ?? 0);
     state[WIN_RECT].set(kept.rect);
     state[WIN_RESTORE_RECT].set(kept.restoreRect);
     state[WIN_FULLSCREEN_RECT].set(kept.fullscreenRect);
@@ -739,6 +777,7 @@ export class FloatingWindowManager {
       this.reopen(window, kept);
       return;
     }
+    window.state[WIN_DESKTOP].set(this.desktop.peek());
     this.restack();
     this.mru = [window.id, ...this.mru.filter((id) => id !== window.id)];
     // A new window ends Show desktop too.
@@ -802,7 +841,7 @@ export class FloatingWindowManager {
     const wasAway = this.groups.isAwayPeek(window.id);
     const shownNext = this.leaveGroup(window);
     this.mru = this.mru.filter((id) => id !== window.id);
-    if (wasAway) {
+    if (wasAway || window.state[WIN_DESKTOP].peek() !== this.desktop.peek()) {
       return;
     }
     // The next window takes the keyboard now, as on Windows, from the most
@@ -850,7 +889,11 @@ export class FloatingWindowManager {
       ? this.windowsById.get(this.afterClose)
       : undefined;
     this.afterClose = null;
-    if (chosen && !chosen.state[WIN_MINIMIZED]()) {
+    if (
+      chosen &&
+      chosen.state[WIN_DESKTOP].peek() === this.desktop.peek() &&
+      !chosen.state[WIN_MINIMIZED]()
+    ) {
       this.mru = [chosen.id, ...this.mru.filter((id) => id !== chosen.id)];
       chosen.focus();
       return;
@@ -1535,6 +1578,11 @@ export class FloatingWindowManager {
 
   /** Show a window and give it the keyboard. Used by Alt+Tab and the taskbar. */
   public activate(window: WaylandWindow): void {
+    const desktop = window.state[WIN_DESKTOP].peek();
+    if (desktop !== this.desktop.peek()) {
+      this.hiddenByShowDesktop = [];
+      this.desktop.set(desktop);
+    }
     if (this.groups.isAwayPeek(window.id)) {
       this.showTab(window);
       return;
@@ -1675,6 +1723,7 @@ export class FloatingWindowManager {
     for (const window of this.frontToBack) {
       if (
         this.groups.sameGroup(window.id, dragged.id) ||
+        window.state[WIN_DESKTOP].peek() !== this.desktop.peek() ||
         this.closing.has(window.id) ||
         this.groups.isAwayPeek(window.id) ||
         window.state[WIN_MINIMIZED]() ||
@@ -1961,6 +2010,13 @@ export class FloatingWindowManager {
   }
 
   public onMinimizeRequest(event: WindowMinimizeRequestEvent): void {
+    if (
+      !event.minimized &&
+      event.window.state[WIN_DESKTOP].peek() !== this.desktop.peek()
+    ) {
+      this.activate(event.window);
+      return;
+    }
     this.setMinimized(event.window, event.minimized);
   }
 
