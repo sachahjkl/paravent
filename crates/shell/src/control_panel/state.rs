@@ -116,6 +116,26 @@ pub const PAGES: &[Page] = &[
         category: "Appearance and Personalization",
     },
     Page {
+        key: "tasks",
+        title: "Task Manager",
+        category: "System",
+    },
+    Page {
+        key: "fonts",
+        title: "Fonts",
+        category: "System",
+    },
+    Page {
+        key: "certificates",
+        title: "Certificates",
+        category: "System",
+    },
+    Page {
+        key: "maintenance",
+        title: "Maintenance and Recovery",
+        category: "System",
+    },
+    Page {
         key: "about",
         title: "System",
         category: "System",
@@ -143,6 +163,10 @@ pub const SIDE_PAGES: &[&str] = &[
     "sound",
     "defaults",
     "startup",
+    "tasks",
+    "maintenance",
+    "fonts",
+    "certificates",
     "about",
 ];
 
@@ -165,6 +189,31 @@ pub struct Task {
 
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
+    Task {
+        text: "View processes in Task Manager",
+        page: "tasks",
+        words: "end task cpu memory process pid usage",
+    },
+    Task {
+        text: "Install and preview fonts",
+        page: "fonts",
+        words: "font family typeface remove personal",
+    },
+    Task {
+        text: "Inspect and import certificates",
+        page: "certificates",
+        words: "trust CA PEM X509 expiry issuer",
+    },
+    Task {
+        text: "Review reliability and startup",
+        page: "maintenance",
+        words: "history failures crashes journal errors service impact duration performance",
+    },
+    Task {
+        text: "Check storage, backups and updates",
+        page: "maintenance",
+        words: "disk space restore recovery maintenance settings backup packages nix profile",
+    },
     Task {
         text: "Configure the keyboard, mouse and touchpad",
         page: "input",

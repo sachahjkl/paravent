@@ -13,6 +13,7 @@ pub mod pages_a;
 pub mod pages_b;
 pub mod picture_chooser;
 pub mod state;
+mod tools;
 
 use crate::paths::asset;
 use crate::theme::{field_radius, scheme, theme};
@@ -277,6 +278,10 @@ fn page_view(key: &str) -> View {
         "defaults" => pages_b::default_programs_page().into_view(),
         "sound" => pages_b::sound_page().into_view(),
         "devices" => pages_b::devices_page().into_view(),
+        "tasks" => tools::page(tools::Tool::Tasks).into_view(),
+        "fonts" => tools::page(tools::Tool::Fonts).into_view(),
+        "certificates" => tools::page(tools::Tool::Certificates).into_view(),
+        "maintenance" => tools::maintenance::page().into_view(),
         "input" => pages_a::input_page().into_view(),
         "files" => pages_a::files_page().into_view(),
         "placement" => pages_a::placement_page().into_view(),

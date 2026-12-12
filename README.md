@@ -79,6 +79,21 @@ the NixOS snowflake (see "Licence").
 | **Aero Peek**             | Rest on the show-desktop strip and every window turns into a glass outline over the desktop. Click it to put the windows away; click again to bring them back.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | **Start menu**            | Pinned programs, then the ones you start most, and **All Programs** with every program in folders. Type to search, with the launcher's fuzzy matching; the arrow keys and Return pick a result, and Return with nothing found runs what you typed. On the right: your full name, your folders (as `xdg-user-dirs` names them), and a power button whose arrow offers log off, lock, restart, sleep and hibernate. Its search lists, under headings as Windows 7 does, the programs, the Control Panel tasks and the files of your home folder (fd). A program with recent files has an arrow; resting on it shows them in the right column. Recent Items in the right column opens a submenu of the files used lately. Compact by default; Taskbar and Start menu → Use large icons gives Windows 7's large rows. |
 
+## Control Panel shortcuts
+
+- **Window Placement**: save a layout of up to 32 windows. Enable session
+  restoration to reopen those programs at sign-in. Each program manages
+  its documents. Right-click a taskbar thumbnail to pin a live preview.
+- **Keyboard, Mouse and Touchpad**: adjust key repeat, scrolling and
+  pointer speed. Change or disable the five launcher shortcuts.
+- **Desktop Gadgets**: enable Network to see download and upload rates.
+  Drag a gadget to move it. Turning it off keeps its position.
+- **System**: open Task Manager, Fonts or Certificates. Personal certificates
+  stay separate from system trust. Use Maintenance and Recovery to inspect
+  shell crashes, user service startup times, disk space and profile updates.
+  Backups in `$XDG_CONFIG_HOME/shojiwm/backups` contain desktop settings.
+  Restoring a backup first saves your current settings.
+
 ## Screenshots
 
 Every picture here is a capture of this configuration running. None is drawn

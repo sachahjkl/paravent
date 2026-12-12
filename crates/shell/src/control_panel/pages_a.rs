@@ -451,7 +451,7 @@ fn wide_note(label: impl Into<String>) -> Div {
 
 /// A plain text field bound to `value`: its border in the focus colour while it has the
 /// keyboard.
-fn field(value: Signal<String>, width: f32) -> (Div, TextInput) {
+pub(super) fn field(value: Signal<String>, width: f32) -> (Div, TextInput) {
     let focused = signal(false);
     let input = text_input()
         .value(value)

@@ -114,9 +114,38 @@ fn icon_for(name: &str) -> String {
 
 pub fn page() -> Div {
     let devices = signal(Devices::default());
-    task(read_devices).then(move |found| devices.set(found));
+    let failure = signal(String::new());
+    let refresh = move || {
+        crate::background::off_thread(read_devices, move |found| {
+            if devices.is_alive() {
+                devices.set(found)
+            }
+        })
+    };
+    refresh();
     page_column(10.0)
         .child(heading("Devices and Printers"))
+        .child(show(
+            move || !failure.with(String::is_empty),
+            move || crate::control_panel::note_text(move || failure.get()),
+        ))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .gap(8.0)
+                .child(crate::ui::cp_button("Scan for changes", refresh))
+                .child(crate::ui::cp_button("Displays", || {
+                    crate::control_panel::open_page("display")
+                }))
+                .child(crate::ui::cp_button("Input devices", || {
+                    crate::control_panel::open_page("input")
+                }))
+                .child(crate::ui::cp_button("Audio", || {
+                    crate::control_panel::open_page("sound")
+                })),
+        )
         .child(cp_link("Pair and manage Bluetooth devices", false, || {
             crate::control_panel::open_page("bluetooth")
         }))
@@ -169,7 +198,38 @@ pub fn page() -> Div {
                     .into_iter()
                     .map(|p| {
                         let marked = p.name == default;
-                        tile(p.name.replace('_', " "), p.state, icon.clone(), marked)
+                        let card = tile(p.name.replace('_', " "), p.state, icon.clone(), marked);
+                        if marked {
+                            return card;
+                        }
+                        let name = p.name;
+                        div()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .child(card)
+                            .child(cp_link("Set as default", false, move || {
+                                let name = name.clone();
+                                crate::background::off_thread(
+                                    move || {
+                                        std::process::Command::new("lpoptions")
+                                            .args(["-d", &name])
+                                            .output()
+                                    },
+                                    move |result| {
+                                        if devices.is_alive() {
+                                            if result.is_ok_and(|out| out.status.success()) {
+                                                failure.set(String::new());
+                                                refresh()
+                                            } else {
+                                                failure.set(
+                                                    "Cannot change the default printer.".into(),
+                                                );
+                                            }
+                                        }
+                                    },
+                                );
+                            }))
                     })
                     .collect(),
             )
