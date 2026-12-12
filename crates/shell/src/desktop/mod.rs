@@ -9,7 +9,7 @@
 mod file_actions;
 mod file_types;
 mod files;
-mod gadgets;
+pub(crate) mod gadgets;
 mod icons;
 mod notes;
 mod open_with;

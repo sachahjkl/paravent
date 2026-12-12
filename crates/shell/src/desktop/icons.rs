@@ -799,6 +799,11 @@ impl Desk {
             MenuLine::submenu(
                 "Gadgets",
                 vec![
+                    MenuLine::item("Gadget gallery", || {
+                        crate::control_panel::open_page("gadgets")
+                    })
+                    .icon(icon("calendar.png")),
+                    MenuLine::separator(),
                     MenuLine::item("CPU Meter", || {
                         change(|s| s.show_cpu_meter = !s.show_cpu_meter)
                     })

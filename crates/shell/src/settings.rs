@@ -91,6 +91,7 @@ pub struct Settings {
     pub show_cpu_meter: bool,
     pub cpu_meter_place: Place,
     pub show_clock_gadget: bool,
+    pub gadgets: Map<String, Value>,
     pub clock_gadget_place: Place,
     pub slideshow_folder: String,
     pub slideshow_minutes: i64,
@@ -202,6 +203,7 @@ impl Default for Settings {
                 top: 24.0,
             },
             show_clock_gadget: true,
+            gadgets: Map::new(),
             clock_gadget_place: Place {
                 right: 52.0,
                 top: 168.0,
@@ -300,6 +302,7 @@ const KEYS: &[&str] = &[
     "showCpuMeter",
     "cpuMeterPlace",
     "showClockGadget",
+    "gadgets",
     "clockGadgetPlace",
     "slideshowFolder",
     "slideshowMinutes",
@@ -441,6 +444,7 @@ impl Settings {
         set!(show_cpu_meter, b("showCpuMeter"));
         set!(cpu_meter_place, obj.get("cpuMeterPlace").and_then(place));
         set!(show_clock_gadget, b("showClockGadget"));
+        set!(gadgets, m("gadgets"));
         set!(
             clock_gadget_place,
             obj.get("clockGadgetPlace").and_then(place)
@@ -541,6 +545,7 @@ impl Settings {
             "showCpuMeter": self.show_cpu_meter,
             "cpuMeterPlace": place(&self.cpu_meter_place),
             "showClockGadget": self.show_clock_gadget,
+            "gadgets": self.gadgets,
             "clockGadgetPlace": place(&self.clock_gadget_place),
             "slideshowFolder": self.slideshow_folder,
             "slideshowMinutes": self.slideshow_minutes,

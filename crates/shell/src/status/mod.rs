@@ -10,12 +10,14 @@ mod audio;
 mod bluetooth;
 pub(crate) use bluetooth::{cancel_prompt as cancel_bluetooth_prompt, page as bluetooth_page};
 mod calendar;
+pub(crate) use calendar::month_view;
 mod locale;
 
 pub(crate) use locale::{long_date, short_time};
 mod drives;
 mod energy;
 mod network;
+pub(crate) use network::rate_label;
 mod notifications;
 mod privacy;
 pub(crate) use notifications::{presentation_control, presentation_guard, presenting};

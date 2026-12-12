@@ -34,6 +34,7 @@ const CATEGORIES: &[Category] = &[
         links: &[
             ("Choose light or dark", "appearance"),
             ("Change desktop background", "background"),
+            ("Choose desktop gadgets", "gadgets"),
             ("Taskbar and Start menu", "taskbar"),
             ("Arrange windows on your screens", "placement"),
             ("Notification area icons", "notifications"),

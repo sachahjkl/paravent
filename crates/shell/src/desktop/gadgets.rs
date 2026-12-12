@@ -17,6 +17,9 @@ use std::f64::consts::PI;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+mod gallery;
+pub(crate) use gallery::TILES;
+
 /// How often the CPU Meter reads the processor and the memory.
 const STATS_EVERY: Duration = Duration::from_millis(1500);
 /// A CPU reading this soon after the reading handle is made can be the average since boot.
@@ -38,29 +41,33 @@ const TOOL_BORDER: Color = rgba(0xffffff80);
 /// Which gadget, for its setting.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Gadget {
+    Tile(gallery::Tile),
     CpuMeter,
     Clock,
 }
 
 impl Gadget {
     fn place(self) -> Place {
-        settings().with(|s| match self {
-            Gadget::CpuMeter => s.cpu_meter_place,
-            Gadget::Clock => s.clock_gadget_place,
-        })
+        match self {
+            Gadget::Tile(tile) => tile.place(),
+            Gadget::CpuMeter => settings().with(|s| s.cpu_meter_place),
+            Gadget::Clock => settings().with(|s| s.clock_gadget_place),
+        }
     }
 
     fn set_place(self, place: Place) {
-        change(|s| match self {
-            Gadget::CpuMeter => s.cpu_meter_place = place,
-            Gadget::Clock => s.clock_gadget_place = place,
-        });
+        match self {
+            Gadget::Tile(tile) => tile.move_to(place),
+            Gadget::CpuMeter => change(|s| s.cpu_meter_place = place),
+            Gadget::Clock => change(|s| s.clock_gadget_place = place),
+        }
     }
 }
 
 /// The gadgets that are switched on, for the main screen's desktop of size `area`.
 pub fn view(area: Signal<(f32, f32)>) -> impl IntoView {
     fragment([
+        gallery::view(area).into_view(),
         show(
             || settings().with(|s| s.show_cpu_meter),
             move || {
@@ -73,7 +80,8 @@ pub fn view(area: Signal<(f32, f32)>) -> impl IntoView {
                     cpu_meter(),
                 )
             },
-        ),
+        )
+        .into_view(),
         show(
             || settings().with(|s| s.show_clock_gadget),
             move || {
@@ -85,7 +93,8 @@ pub fn view(area: Signal<(f32, f32)>) -> impl IntoView {
                     clock(),
                 )
             },
-        ),
+        )
+        .into_view(),
     ])
 }
 
@@ -136,8 +145,13 @@ fn frame(
         .interaction(ui)
         .dyn_style(move |s| {
             let place = dragged.get().unwrap_or_else(|| gadget.place());
-            let (aw, _) = area.get();
-            let s = s.left(aw - w - place.right).top(bar_above() + place.top);
+            let (aw, ah) = area.get();
+            let top = place
+                .top
+                .clamp(0.0, (ah - bar_above() - bar_below() - h).max(0.0));
+            let s = s
+                .left((aw - w - place.right).max(0.0))
+                .top(bar_above() + top);
             s.cursor(if ui.pressed() {
                 CursorIcon::Grabbing
             } else {

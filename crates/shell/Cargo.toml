@@ -27,6 +27,7 @@ anti-webui = { git = "https://github.com/sachahjkl/AntiWebUI.git", rev = "f11fc0
   "shell-system",
 ] }
 serde_json = "1"
+roxmltree = "0.21"
 nucleo-matcher = "0.3"
 xdg-mime = "0.4"
 

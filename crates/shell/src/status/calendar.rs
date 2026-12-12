@@ -276,6 +276,10 @@ fn days_shown(month: i32, first_weekday: u8) -> Vec<Day> {
 
 /// The calendar.
 fn calendar() -> Div {
+    month_view(true)
+}
+
+pub(crate) fn month_view(show_clocks: bool) -> Div {
     let today = memo(|| {
         let t = local_time(Every::Minute);
         (month_index(t.year, t.month), t.day as i32)
@@ -375,7 +379,7 @@ fn calendar() -> Div {
             .child(header)
             .child(div().flex().flex_col().child(weekdays).child(grid))
             .child(back_to_today)
-            .child(others),
+            .children(show_clocks.then_some(others)),
     )
 }
 

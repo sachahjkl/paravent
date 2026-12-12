@@ -116,7 +116,9 @@ fn screen_turn(current: Signal<String>, folder: String, every: Duration) {
         owner,
         move || choose(pictures(&read), &previous, false, 0),
         move |next| {
-            if let Some(path) = next {
+            if current.is_alive()
+                && let Some(path) = next
+            {
                 current.set(path);
             }
         },
@@ -231,7 +233,12 @@ pub(crate) fn pictures(folder: &str) -> Vec<String> {
 
 /// The picture after `current` in `pictures` (name order), or, shuffled, any other one: `seed`
 /// picks it.
-fn choose(mut pictures: Vec<String>, current: &str, shuffle: bool, seed: usize) -> Option<String> {
+pub(crate) fn choose(
+    mut pictures: Vec<String>,
+    current: &str,
+    shuffle: bool,
+    seed: usize,
+) -> Option<String> {
     if pictures.is_empty() {
         return None;
     }

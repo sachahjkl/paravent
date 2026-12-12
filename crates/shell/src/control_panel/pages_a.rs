@@ -86,6 +86,58 @@ fn column_editor() -> Div {
     }))
 }
 
+pub fn gadgets_page() -> Div {
+    let mut list = page(14.0)
+        .child(heading("Desktop Gadgets"))
+        .child(note(
+            "Drag a gadget to move it. Turn it off to stop updates.",
+        ))
+        .child(option(
+            "computer",
+            "CPU Meter",
+            setting(|s| s.show_cpu_meter, |s, v| s.show_cpu_meter = v),
+            "Processor and memory use.",
+        ))
+        .child(option(
+            "calendar",
+            "Clock",
+            setting(|s| s.show_clock_gadget, |s, v| s.show_clock_gadget = v),
+            "Local time on an analog dial.",
+        ));
+    for tile in crate::desktop::gadgets::TILES {
+        list = list.child(option(
+            tile.icon,
+            tile.title,
+            Binding::new(move || tile.enabled(), move |on| tile.set_enabled(on)),
+            tile.help,
+        ));
+        if let Some(action) = tile.action {
+            let value = signal(untrack(move || tile.value()));
+            let error = signal(String::new());
+            let apply = move || {
+                if let Err(message) = tile.configure(value.get_untracked().trim()) {
+                    error.set(message.into());
+                } else {
+                    error.set(String::new());
+                }
+            };
+            let (frame, input) = field(value, 285.0);
+            list = list
+                .child(
+                    row(8.0)
+                        .ml(44.0)
+                        .child(frame.child(input.on_submit(move |_| apply())))
+                        .child(cp_button(action, apply)),
+                )
+                .child(show(
+                    move || !error.with(String::is_empty),
+                    move || super::note_text(move || error.get()),
+                ));
+        }
+    }
+    list
+}
+
 pub fn placement_page() -> Div {
     page(18.0)
         .child(heading("Window Placement"))

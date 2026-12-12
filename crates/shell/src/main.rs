@@ -6,7 +6,7 @@
 //! `shojiwm-shell` runs the shell; `shojiwm-shell msg <target> <function> [args]` sends it a
 //! command (see `ipc.rs`); `shojiwm-shell pick-source` is the screen-cast portal's picker.
 
-#![recursion_limit = "256"]
+#![recursion_limit = "512"]
 
 mod account;
 mod apps;

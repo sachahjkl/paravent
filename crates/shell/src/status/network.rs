@@ -264,7 +264,7 @@ impl PanelState {
     }
 }
 
-fn rates() -> Div {
+pub(crate) fn rate_label() -> Signal<String> {
     use std::collections::BTreeMap;
     use std::time::Instant;
     type Counters = BTreeMap<String, (u64, u64)>;
@@ -310,6 +310,9 @@ fn rates() -> Div {
         busy.set(true);
         let previous = previous.clone();
         crate::background::off_thread(sample, move |(now, current)| {
+            if !label.is_alive() {
+                return;
+            }
             if let Some((then, old)) = previous.borrow().as_ref() {
                 let elapsed = now.duration_since(*then).as_secs_f64();
                 let mut down = 0;
@@ -332,6 +335,11 @@ fn rates() -> Div {
     };
     update();
     super::every(std::time::Duration::from_secs(1), update);
+    label
+}
+
+fn rates() -> Div {
+    let label = rate_label();
     div().child(small_text(move || label.get(), || scheme().text))
 }
 

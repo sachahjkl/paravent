@@ -13,7 +13,11 @@ pub fn view(width: f32, height: f32) -> Div {
             let slides = signal(None::<Rc<Vec<String>>>);
             crate::background::off_thread(
                 move || crate::desktop::wallpaper::pictures(&path),
-                move |list| slides.set(Some(Rc::new(list))),
+                move |list| {
+                    if slides.is_alive() {
+                        slides.set(Some(Rc::new(list)));
+                    }
+                },
             );
             div().size_full().child(dyn_view(move || {
                 let Some(list) = slides.get() else {

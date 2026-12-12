@@ -57,6 +57,9 @@ fn folder(label: String, path: String, root: bool) -> MenuLine {
         crate::background::off_thread(
             move || entries(&read),
             move |result| {
+                if !lines.is_alive() {
+                    return;
+                }
                 let mut menu = vec![
                     MenuLine::item("Open folder", move || crate::apps::open_path(&open)).bold(),
                 ];

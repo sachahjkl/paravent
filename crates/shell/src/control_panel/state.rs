@@ -26,6 +26,11 @@ pub const PAGES: &[Page] = &[
         category: "Appearance and Personalization",
     },
     Page {
+        key: "gadgets",
+        title: "Desktop Gadgets",
+        category: "Appearance and Personalization",
+    },
+    Page {
         key: "background",
         title: "Desktop Background",
         category: "Appearance and Personalization",
@@ -116,6 +121,7 @@ pub const PAGES: &[Page] = &[
 pub const SIDE_PAGES: &[&str] = &[
     "appearance",
     "placement",
+    "gadgets",
     "background",
     "display",
     "lockscreen",
@@ -153,6 +159,11 @@ pub struct Task {
 
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
+    Task {
+        text: "Choose desktop gadgets",
+        page: "gadgets",
+        words: "gallery clock cpu meter weather forecast RSS feeds calendar disks storage network photos music countdown timer",
+    },
     Task {
         text: "Pin folders and raise windows while dragging files",
         page: "taskbar",

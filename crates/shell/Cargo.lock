@@ -2076,6 +2076,7 @@ dependencies = [
  "anti-webui",
  "libc",
  "nucleo-matcher",
+ "roxmltree 0.21.2",
  "serde_json",
  "xdg-mime",
 ]
