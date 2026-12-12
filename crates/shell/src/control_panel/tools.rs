@@ -1,5 +1,105 @@
+mod chooser;
 pub(super) mod maintenance;
-use super::{heading, note, note_text, pages_a::field, sub_heading};
+pub(super) mod processes;
+use crate::theme::{item_radius, scheme};
+use crate::ui::{cp_link, font};
+use std::rc::Rc;
+const BLUE: Color = rgb(0x398bd4);
+const GREEN: Color = rgb(0x2da77b);
+fn panel() -> Div {
+    column().border(1.0).p(12.0).dyn_style(|s| {
+        s.rounded(item_radius())
+            .border_color(scheme().menu_divider)
+            .bg(scheme().field)
+    })
+}
+fn line() -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(8.0)
+        .self_stretch()
+}
+fn title(label: impl IntoTextSource, size: f32) -> Div {
+    div()
+        .font_weight(FontWeight::BOLD)
+        .text_size(size)
+        .dyn_style(|s| s.text_color(scheme().text).font_family(font()))
+        .child(text(label))
+}
+fn chip(
+    label: impl IntoTextSource,
+    active: impl Fn() -> bool + 'static,
+    click: impl Fn() + 'static,
+) -> Div {
+    let ui = Interaction::new();
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .px(7.0)
+        .h(27.0)
+        .border(1.0)
+        .select_none()
+        .focusable()
+        .interaction(ui)
+        .access(|a| a.role(Role::Button))
+        .on_click(move |_| click())
+        .dyn_style(move |s| {
+            let c = scheme();
+            let on = active();
+            s.rounded(item_radius())
+                .font_family(font())
+                .text_size(13.0)
+                .text_color(if on { c.link2 } else { c.text })
+                .bg(if on {
+                    c.selection
+                } else if ui.hovered() {
+                    c.hover
+                } else {
+                    rgba(0)
+                })
+                .border_color(if on || ui.focus_visible() {
+                    c.selection_border
+                } else {
+                    rgba(0)
+                })
+        })
+        .child(text(label))
+}
+fn bar(fraction: f32, tint: Color) -> Div {
+    let f = fraction.clamp(0.0, 1.0);
+    div()
+        .flex()
+        .flex_row()
+        .w_full()
+        .h(5.0)
+        .rounded(2.0)
+        .overflow_clip()
+        .dyn_style(|s| s.bg(scheme().menu_divider))
+        .child(div().w(0.0).h(5.0).flex_grow(f).bg(tint))
+        .child(div().w(0.0).flex_grow(1.0 - f))
+}
+fn usage(label: String, fraction: f32, tint: Color) -> Div {
+    column()
+        .gap(3.0)
+        .justify_center()
+        .child(title(label, 12.0))
+        .child(bar(fraction, tint))
+}
+fn metric(name: &'static str, value: f32, tint: Color) -> Div {
+    panel()
+        .flex_1()
+        .child(
+            line()
+                .child(note(name))
+                .child(div().flex_1())
+                .child(title(format!("{value:.1}%"), 20.0)),
+        )
+        .child(bar(value / 100.0, tint))
+}
+use super::{heading, note, note_text, pages_a::field};
 use crate::ui::{cp_button, desktop_icon};
 use anti_webui::prelude::*;
 use std::{
@@ -12,13 +112,11 @@ use std::{
 
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Tool {
-    Tasks,
     Fonts,
     Certificates,
 }
 #[derive(Clone, PartialEq)]
 enum Action {
-    End(i32, String),
     Remove(PathBuf),
     Inspect(String),
     None,
@@ -212,53 +310,9 @@ fn install(tool: Tool, input: &str) -> io::Result<String> {
         Ok("Public certificate saved.".into())
     }
 }
-fn list(tool: Tool) -> io::Result<Vec<Item>> {
+fn list(tool: Tool, personal: bool) -> io::Result<Vec<Item>> {
     let mut items = Vec::new();
     match tool {
-        Tool::Tasks => {
-            for line in command(
-                "ps",
-                &[
-                    "-u",
-                    &unsafe { libc::geteuid() }.to_string(),
-                    "-o",
-                    "pid=,pcpu=,rss=,comm=",
-                    "--sort=-rss",
-                ],
-            )?
-            .lines()
-            {
-                let mut fields = line.split_whitespace();
-                let Some(pid) = fields.next().and_then(|v| v.parse::<i32>().ok()) else {
-                    continue;
-                };
-                let cpu = fields.next().unwrap_or("-");
-                let mem = fields
-                    .next()
-                    .and_then(|v| v.parse::<u64>().ok())
-                    .unwrap_or_default()
-                    / 1024;
-                let name = fields.collect::<Vec<_>>().join(" ");
-                if matches!(name.as_str(), "ps" | "timeout") {
-                    continue;
-                }
-                let action = if pid as u32 == std::process::id()
-                    || pid == unsafe { libc::getppid() }
-                    || name.trim_start_matches('.').starts_with("shoji_wm")
-                {
-                    Action::None
-                } else {
-                    stamp(pid).map_or(Action::None, |s| Action::End(pid, s))
-                };
-                items.push(Item {
-                    name,
-                    detail: format!(
-                        "PID {pid}   ·   {mem} MiB   ·   CPU {cpu}% (lifetime average)"
-                    ),
-                    action,
-                });
-            }
-        }
         Tool::Fonts => {
             let dir = folder(tool)?;
             for line in command(
@@ -274,6 +328,9 @@ fn list(tool: Tool) -> io::Result<Vec<Item>> {
                     continue;
                 };
                 let file = PathBuf::from(path);
+                if personal && file.parent() != Some(&dir) {
+                    continue;
+                }
                 let action = if file.parent() == Some(&dir) {
                     Action::Remove(file)
                 } else {
@@ -292,10 +349,19 @@ fn list(tool: Tool) -> io::Result<Vec<Item>> {
                     i.detail.clone(),
                 )
             });
-            items.dedup();
+            items.dedup_by(|a, b| {
+                if a.name != b.name || a.action != b.action {
+                    return false;
+                }
+                if !b.detail.split(" · ").any(|s| s == a.detail) {
+                    b.detail.push_str(" · ");
+                    b.detail.push_str(&a.detail);
+                }
+                true
+            });
         }
         Tool::Certificates => {
-            if let Ok(files) = fs::read_dir(folder(tool)?) {
+            if personal && let Ok(files) = fs::read_dir(folder(tool)?) {
                 for file in files.flatten() {
                     let path = file.path();
                     if path.extension().is_some_and(|e| e == "pem") && file.file_type()?.is_file() {
@@ -309,6 +375,9 @@ fn list(tool: Tool) -> io::Result<Vec<Item>> {
                         });
                     }
                 }
+            }
+            if personal {
+                return Ok(items);
             }
             let bundle = fs::read_to_string("/etc/ssl/certs/ca-certificates.crt")?;
             for part in bundle.split("-----END CERTIFICATE-----") {
@@ -334,6 +403,8 @@ fn list(tool: Tool) -> io::Result<Vec<Item>> {
 const SIZE: usize = 8;
 #[derive(Clone, Copy)]
 struct Browser {
+    sample: Signal<String>,
+    personal: Signal<bool>,
     tool: Tool,
     query: Signal<String>,
     status: Signal<String>,
@@ -351,9 +422,10 @@ impl Browser {
         self.status.set("Reading…".into());
         let query = self.query.get_untracked().to_lowercase();
         let tool = self.tool;
+        let personal = self.personal.get_untracked();
         task(move || {
             let message = operation().unwrap_or_else(|e| e.to_string());
-            let mut items = list(tool)?;
+            let mut items = list(tool, personal)?;
             items.retain(|i| {
                 i.name.to_lowercase().contains(&query) || i.detail.to_lowercase().contains(&query)
             });
@@ -393,150 +465,243 @@ impl Browser {
         self.load(offset, || Ok(String::new()))
     }
     fn item(self, item: Item) -> Div {
-        let mut line = row().child(sub_heading(item.name.clone()));
-        let mut card = column();
-        if self.tool == Tool::Fonts {
-            card = card.child(
-                div()
-                    .font_family(item.name.as_str())
-                    .text_size(20.0)
-                    .dyn_style(|s| s.text_color(crate::theme::scheme().text))
-                    .child(text("Aa Bb Cc   École   0123456789")),
-            );
-        }
-        match item.action {
-            Action::None => (),
-            Action::Inspect(pem) => {
-                let detail = signal(String::new());
-                line = line.child(cp_button("Inspect", move || {
-                    let data = pem.clone();
-                    task(move || certificate(&data, true)).then(move |r| {
-                        if detail.is_alive() {
-                            detail.set(r.unwrap_or_else(|e| e.to_string()))
-                        }
-                    });
-                }));
-                card = card.child(show(
-                    move || !detail.with(String::is_empty),
-                    move || note_text(move || detail.get()),
-                ));
-            }
-            action => {
-                let confirm = signal(false);
-                let label = if self.tool == Tool::Tasks {
-                    "End task"
+        let expanded = signal(false);
+        let mut top = line();
+        if self.tool == Tool::Certificates {
+            top = top.child(desktop_icon(
+                if matches!(item.action, Action::Inspect(_)) {
+                    "computer"
                 } else {
-                    "Remove"
-                };
-                line = line
-                    .child(cp_button(label, move || confirm.set(true)))
-                    .child(show(
-                        move || confirm.get(),
-                        move || {
-                            let action = action.clone();
-                            row()
-                                .child(cp_button("Confirm", move || {
-                                    let action = action.clone();
-                                    confirm.set(false);
-                                    self.load(self.offset.get_untracked(), move || match action {
-                                        Action::End(pid, start) => {
-                                            terminate(pid, &start)?;
-                                            Ok("Termination requested.".into())
-                                        }
-                                        Action::Remove(path) => {
-                                            fs::remove_file(&path)?;
-                                            if self.tool == Tool::Fonts {
-                                                command(
-                                                    "fc-cache",
-                                                    &[&path.parent().unwrap().to_string_lossy()],
-                                                )?;
-                                            }
-                                            Ok("Removed.".into())
-                                        }
-                                        _ => unreachable!(),
-                                    });
-                                }))
-                                .child(cp_button("Cancel", move || confirm.set(false)))
-                        },
-                    ));
-            }
+                    "file"
+                },
+                22.0,
+            ));
         }
-        column().child(line).child(note(item.detail)).child(card)
+        top = top.child(
+            title(item.name.clone(), 14.0)
+                .flex_1()
+                .min_w(0.0)
+                .overflow_clip(),
+        );
+        let mut body = column().gap(6.0);
+        if self.tool == Tool::Fonts {
+            let family = item.name.clone();
+            body = body
+                .child(
+                    div()
+                        .font_family(family.as_str())
+                        .text_size(26.0)
+                        .overflow_clip()
+                        .dyn_style(|s| s.text_color(scheme().text))
+                        .child(
+                            text(move || {
+                                let s = self.sample.get();
+                                if s.is_empty() {
+                                    "The quick brown fox  0123456789".into()
+                                } else {
+                                    s
+                                }
+                            })
+                            .whitespace_nowrap(),
+                        ),
+                )
+                .child(note(item.detail.clone()));
+        }
+        if let Action::Remove(path) = item.action.clone() {
+            let confirm = signal(false);
+            top = top.child(cp_link("Remove", false, move || confirm.set(true)));
+            body = body.child(show(
+                move || confirm.get(),
+                move || {
+                    let path = path.clone();
+                    row()
+                        .child(note(format!(
+                            "Remove {}?",
+                            path.file_name().unwrap_or_default().to_string_lossy()
+                        )))
+                        .child(cp_button("Remove", move || {
+                            let path = path.clone();
+                            self.load(self.offset.get_untracked(), move || {
+                                fs::remove_file(&path)?;
+                                if self.tool == Tool::Fonts {
+                                    command(
+                                        "fc-cache",
+                                        &[&path.parent().unwrap().to_string_lossy()],
+                                    )?;
+                                }
+                                Ok("Removed.".into())
+                            });
+                        }))
+                        .child(cp_button("Cancel", move || confirm.set(false)))
+                },
+            ));
+        }
+        if self.tool == Tool::Certificates {
+            let details = signal(String::new());
+            top = top.child(chip(
+                move || {
+                    if expanded.get() {
+                        "Close ↑"
+                    } else {
+                        "Details ↓"
+                    }
+                },
+                move || expanded.get(),
+                move || {
+                    expanded.update(|v| *v = !*v);
+                    if !expanded.get_untracked() || !details.with_untracked(String::is_empty) {
+                        return;
+                    }
+                    if let Action::Inspect(pem) = &item.action {
+                        details.set("Reading…".into());
+                        let pem = pem.clone();
+                        crate::background::off_thread(
+                            move || certificate(&pem, true),
+                            move |r| {
+                                if details.is_alive() {
+                                    details.set(r.unwrap_or_else(|e| e.to_string()))
+                                }
+                            },
+                        );
+                    } else {
+                        details.set(item.detail.clone())
+                    }
+                },
+            ));
+            body = body.child(show(
+                move || expanded.get(),
+                move || {
+                    dyn_view(move || {
+                        let data = details.get();
+                        let mut fields = column().gap(5.0);
+                        for detail in data.lines() {
+                            let (key, value) = if let Some(v) = detail.strip_prefix("subject=") {
+                                ("Issued to", v)
+                            } else if let Some(v) = detail.strip_prefix("issuer=") {
+                                ("Issued by", v)
+                            } else if let Some(v) = detail.strip_prefix("notBefore=") {
+                                ("Valid from", v)
+                            } else if let Some(v) = detail.strip_prefix("notAfter=") {
+                                ("Valid until", v)
+                            } else if detail.contains("Fingerprint:") {
+                                ("SHA-256", "")
+                            } else {
+                                ("", detail)
+                            };
+                            fields = fields.child(
+                                line()
+                                    .child(note(key).w(94.0))
+                                    .child(title(value.to_string(), 13.0).flex_1().min_w(0.0)),
+                            );
+                        }
+                        fields
+                    })
+                },
+            ));
+        }
+        panel().py(8.0).gap(3.0).child(top).child(body)
     }
 }
 pub(super) fn page(tool: Tool) -> Div {
     let b = Browser {
         tool,
         query: signal(String::new()),
+        sample: signal(String::new()),
+        personal: signal(false),
         status: signal(String::new()),
         rows: signal(Vec::new()),
         offset: signal(0),
         more: signal(false),
         busy: signal(false),
     };
-    let (title, icon, hint) = match tool {
-        Tool::Tasks => (
-            "Task Manager",
-            "computer",
-            "Your processes, by resident memory. Refresh to update the readings.",
-        ),
-        Tool::Fonts => (
-            "Fonts",
-            "documents",
-            "Enter the full path of a TTF, TTC or OTF file.",
-        ),
-        Tool::Certificates => (
-            "Certificates",
-            "file",
-            "Enter the full path of a PEM file. Import saves a personal copy without changing system trust.",
-        ),
+    let fonts = tool == Tool::Fonts;
+    let (label, icon, action) = if fonts {
+        ("Fonts", "documents", "Install font…")
+    } else {
+        ("Certificates", "file", "Import certificate…")
     };
+    let (frame, input) = field(b.query, 175.0);
+    let picker = signal(false);
     let mut view = column()
-        .child(row().child(desktop_icon(icon, 32.0)).child(heading(title)))
-        .child(note(hint));
-    if tool != Tool::Tasks {
-        let path = signal(String::new());
-        let (frame, input) = field(path, 310.0);
-        view = view.child(row().child(frame.child(input)).child(cp_button(
-            if tool == Tool::Fonts {
-                "Install"
-            } else {
-                "Import"
-            },
-            move || {
-                let path = path.get_untracked();
-                b.query.set(String::new());
-                b.load(0, move || install(tool, &path));
-            },
-        )));
+        .child(
+            row()
+                .child(desktop_icon(icon, 32.0))
+                .child(heading(label))
+                .child(div().flex_1())
+                .child(crate::ui::cp_default_button(action, move || {
+                    picker.set(true)
+                })),
+        )
+        .child(show(move || picker.get(), move || chooser::view(b, picker)))
+        .child(
+            row()
+                .child(chip(
+                    if fonts {
+                        "All families"
+                    } else {
+                        "System trust"
+                    },
+                    move || !b.personal.get(),
+                    move || {
+                        if !b.busy.get_untracked() {
+                            b.personal.set(false);
+                            b.refresh(0)
+                        }
+                    },
+                ))
+                .child(chip(
+                    if fonts { "Installed by me" } else { "Personal" },
+                    move || b.personal.get(),
+                    move || {
+                        if !b.busy.get_untracked() {
+                            b.personal.set(true);
+                            b.refresh(0)
+                        }
+                    },
+                ))
+                .child(div().flex_1())
+                .child(frame.child(input.on_submit(move |_| b.refresh(0))))
+                .child(cp_button("Search", move || b.refresh(0))),
+        );
+    if fonts {
+        let (frame, input) = field(b.sample, 320.0);
+        view = view.child(
+            row()
+                .child(note("Preview text"))
+                .child(frame.child(input))
+                .child(cp_link("Reset", false, move || b.sample.set(String::new()))),
+        );
+    } else {
+        view=view.child(note_text(move ||if b.personal.get(){"Personal copies do not change system trust."}else{"System trust is read-only. Select Details to check validity and the SHA-256 fingerprint."}));
     }
-    let (frame, input) = field(b.query, 190.0);
     b.refresh(0);
     view.child(
         row()
-            .child(frame.child(input.on_submit(move |_| b.refresh(0))))
-            .child(cp_button("Search", move || b.refresh(0)))
-            .child(cp_button("Refresh", move || {
-                b.refresh(b.offset.get_untracked())
-            }))
+            .child(note_text(move || b.status.get()))
+            .child(div().flex_1())
             .child(show(
                 move || b.offset.get() > 0,
                 move || {
-                    cp_button("Previous", move || {
+                    cp_link("← Previous", false, move || {
                         b.refresh(b.offset.get_untracked().saturating_sub(SIZE))
                     })
                 },
             ))
             .child(show(
                 move || b.more.get(),
-                move || cp_button("Next", move || b.refresh(b.offset.get_untracked() + SIZE)),
+                move || {
+                    cp_link("Next →", false, move || {
+                        b.refresh(b.offset.get_untracked() + SIZE)
+                    })
+                },
             )),
     )
-    .child(note_text(move || b.status.get()))
     .child(dyn_view(move || {
-        b.rows
-            .get()
-            .into_iter()
-            .fold(column(), |view, i| view.child(b.item(i)))
+        let rows = b.rows.get();
+        if rows.is_empty() && !b.busy.get() {
+            return panel().child(note("No matches in this collection."));
+        }
+        rows.into_iter()
+            .fold(column().gap(5.0), |view, i| view.child(b.item(i)))
     }))
 }

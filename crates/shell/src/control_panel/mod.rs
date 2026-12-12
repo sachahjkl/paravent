@@ -278,7 +278,7 @@ fn page_view(key: &str) -> View {
         "defaults" => pages_b::default_programs_page().into_view(),
         "sound" => pages_b::sound_page().into_view(),
         "devices" => pages_b::devices_page().into_view(),
-        "tasks" => tools::page(tools::Tool::Tasks).into_view(),
+        "tasks" => tools::processes::page().into_view(),
         "fonts" => tools::page(tools::Tool::Fonts).into_view(),
         "certificates" => tools::page(tools::Tool::Certificates).into_view(),
         "maintenance" => tools::maintenance::page().into_view(),

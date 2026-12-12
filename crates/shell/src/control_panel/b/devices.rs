@@ -18,7 +18,7 @@ const ICON_SIZE: f32 = 48.0;
 const ICON_ROOM: f32 = 52.0;
 
 /// The USB devices, the printers and the default one, as one script prints them.
-const LIST_SCRIPT: &str = "echo '#usb'; lsusb 2>/dev/null | cut -d' ' -f7- | grep -v -i 'hub'; \
+const LIST_SCRIPT: &str = "echo '#usb'; lsusb 2>/dev/null | grep -v -i 'hub'; \
      echo '#printers'; lpstat -p 2>/dev/null | awk '/^printer/ {print $2 \"\\t\" $4}'; \
      echo '#default'; lpstat -d 2>/dev/null | sed -n 's/.*: //p'";
 
@@ -54,7 +54,7 @@ struct Printer {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Devices {
     /// The name of each USB device, and its icon.
-    usb: Vec<(String, String)>,
+    usb: Vec<(String, String, String)>,
     /// The icons of a screen and of a printer.
     display_icon: String,
     printer_icon: String,
@@ -81,9 +81,23 @@ fn read_devices() -> Devices {
         }
         match section {
             "usb" => {
-                let name = line.trim().to_owned();
+                let fields = line.split_whitespace().collect::<Vec<_>>();
+                if fields.len() < 6 {
+                    continue;
+                }
+                let id = format!(
+                    "USB {} · Bus {} · Device {}",
+                    fields[5],
+                    fields[1],
+                    fields[3].trim_end_matches(':')
+                );
+                let name = if fields.len() > 6 {
+                    fields[6..].join(" ")
+                } else {
+                    fields[5].into()
+                };
                 let icon = icon_for(&name);
-                devices.usb.push((name, icon));
+                devices.usb.push((name, icon, id));
             }
             "printers" => {
                 let (name, state) = line.split_once('\t').unwrap_or((line, ""));
@@ -96,28 +110,83 @@ fn read_devices() -> Devices {
             _ => {}
         }
     }
-    devices.display_icon = icon_or("video-display", "computer");
-    devices.printer_icon = icon_or("printer", "document-print");
+    devices.display_icon = device_icon("video-display", "display");
+    devices.printer_icon = device_icon("printer", "documents");
     devices
 }
 
 /// An icon of the theme that fits a device's name. It looks in the theme: call it on a worker
 /// thread only.
+fn device_icon(icon: &str, asset: &str) -> String {
+    icon_or(
+        icon,
+        &crate::paths::asset(&format!("icons/{asset}.png")).to_string_lossy(),
+    )
+}
+
 fn icon_for(name: &str) -> String {
     let lower = name.to_lowercase();
     let icon = KINDS
         .iter()
         .find(|(word, _)| lower.contains(word))
         .map_or("drive-harddisk-usb", |(_, icon)| icon);
-    icon_or(icon, "drive-harddisk")
+    let asset = match icon {
+        "audio-input-microphone" => "microphone",
+        "audio-headset" => "headset",
+        "audio-card" => "sound-card",
+        "camera-web" => "webcam",
+        "video-display" => "display",
+        "drive-removable-media" => "folder",
+        _ => "control-panel",
+    };
+    device_icon(icon, asset)
 }
 
+fn interactive(tile: Div, action: impl Fn() + 'static) -> Div {
+    let ui = Interaction::new();
+    tile.p(5.0)
+        .border(1.0)
+        .focusable()
+        .select_none()
+        .interaction(ui)
+        .access(|a| a.role(Role::Button))
+        .dyn_style(move |s| {
+            let c = scheme();
+            if ui.hovered() || ui.focus_visible() {
+                s.bg(c.selection).border_color(c.selection_border)
+            } else {
+                s.border_color(rgba(0))
+            }
+        })
+        .on_click(move |_| action())
+}
+fn usb_settings(name: &str) -> (&'static str, &'static str) {
+    let lower = name.to_lowercase();
+    let has = |words: &[&str]| words.iter().any(|word| lower.contains(word));
+    if has(&["mouse", "keyboard", "dongle", "receiver", "touchpad"]) {
+        ("Input settings", "input")
+    } else if has(&["audio", "headset", "microphone", "mixer"]) {
+        ("Sound settings", "sound")
+    } else if has(&["bluetooth"]) {
+        ("Bluetooth settings", "bluetooth")
+    } else if has(&["network", "ethernet", "wireless", "wi-fi"]) {
+        ("Network settings", "network")
+    } else if has(&["storage", "flash", "disk"]) {
+        ("Storage information", "maintenance")
+    } else {
+        ("System information", "about")
+    }
+}
 pub fn page() -> Div {
     let devices = signal(Devices::default());
+    let selected = signal(None::<(String, String, String)>);
+    let queue = signal(None::<(String, String)>);
     let failure = signal(String::new());
     let refresh = move || {
         crate::background::off_thread(read_devices, move |found| {
             if devices.is_alive() {
+                selected.set(None);
+                queue.set(None);
                 devices.set(found)
             }
         })
@@ -150,14 +219,17 @@ pub fn page() -> Div {
             crate::control_panel::open_page("bluetooth")
         }))
         .child(dyn_view(move || {
-            let count = devices.with(|d| d.usb.len()) + outputs().len();
+            let count = devices.with(|d| d.usb.len()) + outputs().len() + 1;
             sub_heading(format!("Devices ({count})"))
         }))
         .child(dyn_view(move || {
             let computer = crate::paths::asset("icons/computer.png")
                 .display()
                 .to_string();
-            let mut tiles = vec![tile("Computer".into(), String::new(), computer, false)];
+            let mut tiles = vec![interactive(
+                tile("Computer".into(), "System info".into(), computer, false),
+                || crate::control_panel::open_page("about"),
+            )];
             for output in outputs() {
                 // Some screens do not say their model.
                 let label = if output.model.is_empty() || output.model == "Unknown" {
@@ -169,17 +241,49 @@ pub fn page() -> Div {
                     "{} · {} × {}",
                     output.name, output.logical_size.width, output.logical_size.height
                 );
-                tiles.push(tile(
-                    label,
-                    detail,
-                    devices.with(|d| d.display_icon.clone()),
-                    false,
+                tiles.push(interactive(
+                    tile(
+                        label,
+                        detail,
+                        devices.with(|d| d.display_icon.clone()),
+                        false,
+                    ),
+                    || crate::control_panel::open_page("display"),
                 ));
             }
-            for (name, icon) in devices.with(|d| d.usb.clone()) {
-                tiles.push(tile(name, "USB".into(), icon, false));
+            for (name, icon, id) in devices.with(|d| d.usb.clone()) {
+                tiles.push(interactive(
+                    tile(name.clone(), "Properties".into(), icon.clone(), false),
+                    move || selected.set(Some((name.clone(), id.clone(), icon.clone()))),
+                ));
             }
             flow(tiles)
+        }))
+        .child(dyn_view(move || {
+            let Some((name, id, icon)) = selected.get() else {
+                return div();
+            };
+            let (action, page) = usb_settings(&name);
+            div()
+                .flex()
+                .flex_row()
+                .gap(12.0)
+                .p(12.0)
+                .border(1.0)
+                .w_full()
+                .dyn_style(|s| s.bg(scheme().field).border_color(scheme().menu_divider))
+                .child(shell_icon(icon, 36.0))
+                .child(
+                    page_column(4.0)
+                        .flex_1()
+                        .min_w(0.0)
+                        .child(sub_heading(name))
+                        .child(note(id))
+                        .child(cp_link(action, false, move || {
+                            crate::control_panel::open_page(page)
+                        })),
+                )
+                .child(cp_link("Close", false, move || selected.set(None)))
         }))
         .child(dyn_view(move || {
             let count = devices.with(|d| d.printers.len());
@@ -198,7 +302,53 @@ pub fn page() -> Div {
                     .into_iter()
                     .map(|p| {
                         let marked = p.name == default;
-                        let card = tile(p.name.replace('_', " "), p.state, icon.clone(), marked);
+                        let printer = p.name.clone();
+                        let card = interactive(
+                            tile(
+                                p.name.replace('_', " "),
+                                format!("{} · Queue", p.state),
+                                icon.clone(),
+                                marked,
+                            ),
+                            move || {
+                                let name = printer.clone();
+                                queue.set(Some((name.clone(), "Reading…".into())));
+                                let target = name.clone();
+                                crate::background::off_thread(
+                                    move || {
+                                        std::process::Command::new("lpstat")
+                                            .args(["-o", &target])
+                                            .output()
+                                    },
+                                    move |out| {
+                                        if !queue.is_alive()
+                                            || !queue.with_untracked(|v| {
+                                                v.as_ref().is_some_and(|(n, _)| n == &name)
+                                            })
+                                        {
+                                            return;
+                                        }
+                                        let jobs = match out {
+                                            Ok(result)
+                                                if result.status.success()
+                                                    && result.stdout.is_empty() =>
+                                            {
+                                                "No pending jobs.".to_owned()
+                                            }
+                                            Ok(result) if result.status.success() => {
+                                                String::from_utf8_lossy(&result.stdout)
+                                                    .lines()
+                                                    .take(20)
+                                                    .collect::<Vec<_>>()
+                                                    .join("\n")
+                                            }
+                                            _ => "Cannot read this print queue.".into(),
+                                        };
+                                        queue.set(Some((name, jobs)));
+                                    },
+                                );
+                            },
+                        );
                         if marked {
                             return card;
                         }
@@ -233,6 +383,15 @@ pub fn page() -> Div {
                     })
                     .collect(),
             )
+        }))
+        .child(dyn_view(move || {
+            let Some((name, jobs)) = queue.get() else {
+                return div();
+            };
+            page_column(6.0)
+                .child(sub_heading(format!("Print queue · {name}")))
+                .child(note(jobs))
+                .child(cp_link("Close", false, move || queue.set(None)))
         }))
         .child(show(
             move || devices.with(|d| d.printers.is_empty()),

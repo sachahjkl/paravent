@@ -366,7 +366,6 @@
                 pkgs.zip
                 pkgs.openssl
                 pkgs.fontconfig
-                pkgs.procps
                 pkgs.usbutils
                 pkgs.cups
                 # The Aero icon theme inherits Oxygen.

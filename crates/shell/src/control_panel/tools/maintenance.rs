@@ -214,6 +214,181 @@ fn backups() -> io::Result<Vec<(String, PathBuf)>> {
         })
         .collect())
 }
+fn duration(label: &str) -> Option<f32> {
+    if let Some(ms) = label.strip_suffix("ms") {
+        return ms.parse().ok();
+    }
+    if let Some(minutes) = label.strip_suffix("min") {
+        return Some(minutes.parse::<f32>().ok()? * 60000.0);
+    }
+    Some(label.strip_suffix('s')?.parse::<f32>().ok()? * 1000.0)
+}
+fn report_view(topic: &str, rows: Vec<String>) -> Div {
+    if rows.is_empty() {
+        return panel().child(note("No entries."));
+    }
+    if rows.len() == 1
+        && (rows[0] == "Reading…"
+            || rows[0].starts_with("Failed")
+            || rows[0].starts_with("No ")
+            || rows[0].starts_with("--"))
+    {
+        return panel().child(
+            row()
+                .child(desktop_icon("calendar", 28.0))
+                .child(note(rows[0].clone())),
+        );
+    }
+    let mut list = column().gap(6.0);
+    if topic == "Startup" {
+        let services = rows
+            .iter()
+            .filter_map(|s| {
+                let (time, name) = s.trim().split_once(' ')?;
+                Some((duration(time)?, time, name.trim()))
+            })
+            .collect::<Vec<_>>();
+        let peak = services.first().map_or(1.0, |s| s.0.max(1.0));
+        list = list.child(
+            row()
+                .child(note("User services · longest activation first"))
+                .child(div().flex_1())
+                .child(cp_link("Startup programs", false, || {
+                    crate::control_panel::open_page("startup")
+                })),
+        );
+        let mut chart = panel().gap(12.0);
+        for (ms, time, name) in services {
+            chart = chart.child(
+                column()
+                    .gap(4.0)
+                    .child(
+                        line()
+                            .child(
+                                title(name.trim_end_matches(".service").to_string(), 13.0).flex_1(),
+                            )
+                            .child(note(time)),
+                    )
+                    .child(bar(
+                        ms / peak,
+                        if ms >= 1000.0 { rgb(0xd99538) } else { BLUE },
+                    )),
+            );
+        }
+        return list.child(chart);
+    }
+    if topic == "Storage" {
+        for entry in rows.iter().skip(1) {
+            let mut fields = entry.split_whitespace().rev();
+            let Some(percent) = fields
+                .next()
+                .and_then(|v| v.trim_end_matches('%').parse::<f32>().ok())
+            else {
+                continue;
+            };
+            let free = fields.next().unwrap_or("-");
+            let used = fields.next().unwrap_or("-");
+            let mount = fields.rev().collect::<Vec<_>>().join(" ");
+            let info = format!("{used} used  ·  {free} free");
+            list = list.child(
+                panel()
+                    .child(
+                        line()
+                            .child(desktop_icon("computer", 28.0))
+                            .child(title(mount.clone(), 15.0).flex_1())
+                            .child(title(format!("{percent:.0}%"), 17.0)),
+                    )
+                    .child(bar(
+                        percent / 100.0,
+                        if percent >= 90.0 {
+                            rgb(0xda644a)
+                        } else {
+                            GREEN
+                        },
+                    ))
+                    .child(row().child(note(info)).child(div().flex_1()).child(cp_link(
+                        "Open folder",
+                        false,
+                        move || {
+                            let path = mount.clone();
+                            crate::background::off_thread(
+                                move || Command::new("xdg-open").arg(path).status(),
+                                |_| {},
+                            );
+                        },
+                    ))),
+            );
+        }
+        return list;
+    }
+    if topic == "Updates" {
+        for entry in rows {
+            let (name, value) = entry
+                .split_once(": ")
+                .unwrap_or(("User profile", entry.as_str()));
+            let label = if name.starts_with("upgrading ") {
+                "Update available"
+            } else {
+                name
+            };
+            list = list.child(
+                panel()
+                    .child(
+                        line()
+                            .child(desktop_icon(
+                                if label == "Installed system" {
+                                    "computer"
+                                } else {
+                                    "downloads"
+                                },
+                                26.0,
+                            ))
+                            .child(title(label.to_string(), 15.0)),
+                    )
+                    .child(note(value.replace("&", "\n&"))),
+            );
+        }
+        return list;
+    }
+    let mut events = rows.into_iter().peekable();
+    while let Some(entry) = events.next() {
+        if entry.is_empty() {
+            continue;
+        }
+        let (at, source) = entry
+            .split_once(" · ")
+            .or_else(|| entry.split_once(' '))
+            .unwrap_or(("", entry.as_str()));
+        let body = if entry.contains(" · ") {
+            events.next().unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let mut card = panel()
+            .flex_1()
+            .gap(4.0)
+            .child(note(at))
+            .child(title(source.to_string(), 13.0));
+        if !body.is_empty() {
+            card = card.child(note(body))
+        }
+        list = list.child(
+            line()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .self_stretch()
+                        .child(div().w(2.0).h(15.0).bg(BLUE))
+                        .child(div().w(10.0).h(10.0).rounded(5.0).bg(rgb(0xd87b44)))
+                        .child(div().w(2.0).flex_1().bg(BLUE)),
+                )
+                .child(card),
+        );
+    }
+    list
+}
 pub(in crate::control_panel) fn page() -> Div {
     let status = signal(String::new());
     let saved = signal(Vec::<(String, PathBuf)>::new());
@@ -283,55 +458,69 @@ pub(in crate::control_panel) fn page() -> Div {
     };
     load("Startup");
     let mut tabs = row();
-    for label in ["Startup", "Reliability", "Crashes", "Storage", "Updates"] {
-        tabs = tabs.child(cp_button(label, move || load(label)));
+    for label in [
+        "Startup",
+        "Reliability",
+        "Crashes",
+        "Storage",
+        "Updates",
+        "Recovery",
+    ] {
+        tabs = tabs.child(chip(
+            label,
+            move || topic.get() == label,
+            move || {
+                if label == "Recovery" {
+                    topic.set(label);
+                    refresh()
+                } else {
+                    load(label)
+                }
+            },
+        ));
     }
+    let recovery = move || {
+        let backup=panel().child(row().child(desktop_icon("folder",32.0)).child(title("Desktop settings",16.0)).child(div().flex_1()).child(crate::ui::cp_default_button("Back up now", move || save(None))))
+        .child(note("Save preferences and layouts. Restoring a backup saves the current settings first."));
+        column()
+            .child(backup)
+            .child(note_text(move || status.get()))
+            .child(dyn_view(move || {
+                saved
+                    .get()
+                    .into_iter()
+                    .fold(column(), |list, (date, path)| {
+                        let confirm = signal(false);
+                        let summary = row()
+                            .child(desktop_icon("calendar", 24.0))
+                            .child(title(date, 14.0))
+                            .child(div().flex_1())
+                            .child(cp_button("Restore", move || confirm.set(true)));
+                        list.child(panel().child(summary).child(show(
+                            move || confirm.get(),
+                            move || {
+                                let path = path.clone();
+                                row()
+                                    .child(cp_button("Replace settings", move || {
+                                        confirm.set(false);
+                                        save(Some(path.clone()))
+                                    }))
+                                    .child(cp_button("Cancel", move || confirm.set(false)))
+                            },
+                        )))
+                    })
+            }))
+    };
     column()
         .child(
             row()
                 .child(desktop_icon("computer", 32.0))
                 .child(heading("Maintenance and Recovery")),
         )
-        .child(
-            row()
-                .child(sub_heading("Desktop settings"))
-                .child(cp_button("Back up now", move || save(None))),
-        )
-        .child(note(
-            "Backups include desktop preferences and saved layouts. They do not include documents.",
-        ))
-        .child(note_text(move || status.get()))
-        .child(dyn_view(move || {
-            saved
-                .get()
-                .into_iter()
-                .fold(column(), |list, (date, path)| {
-                    let confirm = signal(false);
-                    list.child(
-                        row()
-                            .child(note(date))
-                            .child(cp_button("Restore", move || confirm.set(true)))
-                            .child(show(
-                                move || confirm.get(),
-                                move || {
-                                    let path = path.clone();
-                                    row()
-                                        .child(cp_button("Replace settings", move || {
-                                            confirm.set(false);
-                                            save(Some(path.clone()))
-                                        }))
-                                        .child(cp_button("Cancel", move || confirm.set(false)))
-                                },
-                            )),
-                    )
-                })
-        }))
         .child(tabs)
-        .child(dyn_view(move || sub_heading(topic.get())))
-        .child(dyn_view(move || {
-            result
-                .get()
-                .into_iter()
-                .fold(column(), |list, line| list.child(note(line)))
-        }))
+        .child(show(move || topic.get() == "Recovery", recovery))
+        .child(show(
+            move || topic.get() != "Recovery",
+            move || dyn_view(move || report_view(topic.get(), result.get())),
+        ))
 }
