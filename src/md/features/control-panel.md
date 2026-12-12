@@ -30,7 +30,9 @@ home page shows the categories in two columns when the window is wide enough, el
 - **The gadget gallery and desktop use one catalogue.** Each entry has a
   stable key, a title, an icon, a default position and a view. Keep positions
   when the user turns gadgets off. Stop refresh timers while the desktop is
-  covered. Fetch weather only for coordinates the user supplies. Read feeds as
+  covered. Each timer must check the original view before each refresh.
+  Saving a position can replace that view after the first timer fires.
+  Fetch weather only for coordinates the user supplies. Read feeds as
   text, never as executable markup. Countdown deadlines survive a restart.
 
 - **Pinned folders share one taskbar button.** Enumerate only the submenu

@@ -25,6 +25,7 @@ pub(crate) use notifications::{
     do_not_disturb, presentation_control, presentation_guard, presenting,
 };
 
+use crate::background::every;
 use crate::settings::motion;
 use crate::theme::{Align, away_from_bar, corner, item_radius, popup_radius, scheme, theme};
 use crate::ui::{dark_look, font};
@@ -516,17 +517,6 @@ pub(crate) fn output_lines(program: &str, args: &[std::ffi::OsString]) -> Vec<St
                 .collect()
         })
         .unwrap_or_default()
-}
-
-/// Runs `f` every `every`, from now on, for as long as the shell runs.
-fn every(every: Duration, f: impl Fn() + 'static) {
-    fn again(every: Duration, f: std::rc::Rc<dyn Fn()>) {
-        set_timeout(every, move || {
-            f();
-            again(every, f);
-        });
-    }
-    again(every, std::rc::Rc::new(f));
 }
 
 /// A string as one word of `sh`.

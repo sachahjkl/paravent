@@ -6,6 +6,20 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
+/// A view can rebuild its children under the same owner. Tie the timer
+/// to the current render so a queued tick cannot read the old signals.
+pub fn every(delay: Duration, update: impl Fn() + 'static) {
+    fn schedule(delay: Duration, lifetime: Signal<()>, update: Rc<dyn Fn()>) {
+        set_timeout(delay, move || {
+            if lifetime.is_alive() {
+                update();
+                schedule(delay, lifetime, update);
+            }
+        });
+    }
+    schedule(delay, signal(()), Rc::new(update));
+}
+
 /// Runs `work` on a worker, then `done` with its result on the interface thread, under the owner
 /// that is current now; nothing runs if that owner is gone by then.
 pub fn off_thread<T: Send + 'static>(
@@ -93,4 +107,32 @@ pub fn watch_folder(dir: &std::path::Path, on_change: impl Fn() + 'static) {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anti_webui::core::Ui;
+    use std::time::Instant;
+
+    #[test]
+    fn rebuilding_a_view_stops_its_previous_timer() {
+        let revision = signal(0);
+        let ticks = signal(Vec::new());
+        let mut ui = Ui::new(move || {
+            effect(move || {
+                let local = signal(revision.get());
+                every(Duration::ZERO, move || {
+                    ticks.update(|seen| seen.push(local.get_untracked()));
+                });
+            });
+            div()
+        });
+        ui.tick(Instant::now());
+        ui.tick(Instant::now());
+        revision.set(1);
+        ui.tick(Instant::now());
+        ui.tick(Instant::now());
+        assert_eq!(ticks.get_untracked(), [0, 0, 1, 1]);
+    }
 }

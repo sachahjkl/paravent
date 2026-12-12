@@ -276,7 +276,10 @@ fn card(tile: Tile, input: String) -> Div {
         }
         "photos" => {
             let picture = signal(String::new());
-            next_picture(input, picture);
+            next_picture(input.clone(), picture);
+            crate::background::every(Duration::from_secs(30), move || {
+                next_picture(input.clone(), picture)
+            });
             body = body.child(dyn_view(move || {
                 let path = picture.get();
                 if path.is_empty() {
@@ -287,7 +290,11 @@ fn card(tile: Tile, input: String) -> Div {
         }
         "weather" | "feed" => {
             let label = signal("Updating…".to_owned());
-            refresh(tile, input, label);
+            refresh(tile, input.clone(), label);
+            let seconds = if tile.key == "weather" { 1800 } else { 900 };
+            crate::background::every(Duration::from_secs(seconds), move || {
+                refresh(tile, input.clone(), label)
+            });
             body = body.child(text(move || label.get()));
         }
         _ => {}
@@ -297,7 +304,7 @@ fn card(tile: Tile, input: String) -> Div {
 
 fn next_picture(folder: String, current: Signal<String>) {
     let previous = current.get_untracked();
-    let path = folder.clone();
+    let path = folder;
     crate::background::off_thread(
         move || {
             use crate::desktop::wallpaper::{choose, pictures};
@@ -309,9 +316,6 @@ fn next_picture(folder: String, current: Signal<String>) {
             }
         },
     );
-    set_timeout(Duration::from_secs(30), move || {
-        next_picture(folder, current)
-    });
 }
 
 fn coordinates(input: &str) -> Option<(f64, f64)> {
@@ -323,7 +327,7 @@ fn coordinates(input: &str) -> Option<(f64, f64)> {
 
 fn refresh(tile: Tile, input: String, label: Signal<String>) {
     let weather = tile.key == "weather";
-    let query = input.clone();
+    let query = input;
     crate::background::off_thread(
         move || fetch(weather, &query),
         move |result| {
@@ -334,10 +338,6 @@ fn refresh(tile: Tile, input: String, label: Signal<String>) {
                 result.unwrap_or_else(|| "Cannot update. Check Desktop Gadgets.".into()),
             );
         },
-    );
-    set_timeout(
-        Duration::from_secs(if weather { 1800 } else { 900 }),
-        move || refresh(tile, input, label),
     );
 }
 
