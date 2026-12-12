@@ -20,7 +20,9 @@ mod network;
 pub(crate) use network::rate_label;
 mod notifications;
 mod privacy;
-pub(crate) use notifications::{presentation_control, presentation_guard, presenting};
+pub(crate) use notifications::{
+    do_not_disturb, presentation_control, presentation_guard, presenting,
+};
 
 use crate::settings::motion;
 use crate::theme::{Align, away_from_bar, corner, item_radius, popup_radius, scheme, theme};

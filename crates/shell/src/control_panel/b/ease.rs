@@ -24,6 +24,17 @@ pub fn page() -> Div {
     let off = Binding::new(|| !animations(), |on: bool| set_animations(!on));
     page_column(10.0)
         .child(heading("Make the computer easier to see"))
+        .child(
+            control_row(10.0)
+                .child(crate::ui::desktop_icon("display", 28.0))
+                .child(cp_check(
+                    "Show the pointer when I tap Ctrl twice",
+                    Binding::new(
+                        || settings().with(|s| s.locate_pointer),
+                        |on| change(|s| s.locate_pointer = on),
+                    ),
+                )),
+        )
         .child(cp_check(
             "Turn off all unnecessary animations (when possible)",
             off,

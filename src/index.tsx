@@ -569,14 +569,18 @@ COMPOSITOR.rendering.composition = (output) => {
     PEEK.compose(output) ??
     ZOOM.compose(output) ?? <DefaultComposition />;
   const level = nightLight();
-  if (!level) return content;
+  const marker = ZOOM.marker(output);
+  if (!level && !marker) return content;
   const { width, height } = outputLogicalSize(output);
   const color =
     level === 1 ? "#ff8b3014" : level === 2 ? "#ff781d26" : "#ff670038";
   return (
     <>
       {content}
-      <Solid color={color} x={0} y={0} width={width} height={height} />
+      {level ? (
+        <Solid color={color} x={0} y={0} width={width} height={height} />
+      ) : null}
+      {marker}
     </>
   );
 };

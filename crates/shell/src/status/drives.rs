@@ -177,8 +177,16 @@ pub(super) fn install() {
         }
         let stop = Arc::new(AtomicBool::new(false));
         let done = stop.clone();
-        let updates = ui_channel(move |found| {
+        let previous = Cell::new(None);
+        let updates = ui_channel(move |found: bool| {
             if !done.load(Ordering::Acquire) {
+                if previous
+                    .replace(Some(found))
+                    .is_some_and(|old| old != found)
+                {
+                    use crate::sound::{Cue, cue};
+                    cue(if found { Cue::Connect } else { Cue::Disconnect });
+                }
                 present.set_if_changed(found);
             }
         });

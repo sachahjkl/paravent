@@ -10,6 +10,12 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Pointer location** uses two bare modifier releases. A chord must not
+  trigger it. Reuse zoom's pointer coordinates. Draw a high-contrast marker
+  in the output composition for one second without taking input.
+- **Sound schemes** use original notes rendered on a worker. Allow one cue at
+  a time. Respect Do Not Disturb, the presentation and silent notifications.
+
 - **The gadget gallery and desktop use one catalogue.** Each entry has a
   stable key, a title, an icon, a default position and a view. Keep positions
   when the user turns gadgets off. Stop refresh timers while the desktop is

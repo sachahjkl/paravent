@@ -44,6 +44,7 @@ import {
   WIN_OPACITY,
   WIN_RECT,
 } from "./window-manager";
+import { enableLocator } from "./zoom";
 import { setAnimationSpeed, setAnimations } from "./motion";
 import { setSquareCorners } from "./themes/aero/corners";
 import { setTabSettings } from "./groups";
@@ -175,6 +176,10 @@ export function createPeek(manager: FloatingWindowManager): Peek {
       const choice = params as { colour?: unknown; strength?: unknown };
       setGlassColour(choice.colour, choice.strength);
     }
+    return true;
+  });
+  setting("locatePointer", (enabled) => {
+    enableLocator(enabled === true);
     return true;
   });
   setting("nightLight", (level) => {

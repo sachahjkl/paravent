@@ -282,6 +282,13 @@ fn add(line: &str) {
         return;
     }
     let h = history();
+    if data[1].as_u64() == Some(0)
+        && hints.pointer("/suppress-sound/data") != Some(&Value::Bool(true))
+        && hints.get("sound-file").is_none()
+        && hints.get("sound-name").is_none()
+    {
+        crate::sound::cue(crate::sound::Cue::Notification);
+    }
     h.entries.update(|e| {
         e.insert(0, entry);
         e.truncate(KEEP);
@@ -320,7 +327,7 @@ fn mark_read() {
     }
 }
 
-fn do_not_disturb() -> bool {
+pub(crate) fn do_not_disturb() -> bool {
     history().do_not_disturb.get()
 }
 

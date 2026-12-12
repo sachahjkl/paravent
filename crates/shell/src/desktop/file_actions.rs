@@ -237,6 +237,9 @@ pub fn paste(folder: PathBuf, shortcut: bool, done: impl FnOnce(Vec<PathBuf>) + 
                 if moving {
                     clipboard().clear();
                 }
+                if !made.is_empty() {
+                    crate::sound::cue(crate::sound::Cue::Complete);
+                }
                 done(made);
             },
         );

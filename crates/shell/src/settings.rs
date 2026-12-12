@@ -66,6 +66,8 @@ pub struct Settings {
     pub power_panel: bool,
     pub network_rates: bool,
     pub indicators: bool,
+    pub locate_pointer: bool,
+    pub sound_scheme: String,
     pub privacy_panel: bool,
     pub media_controls: bool,
     pub snap_corners: bool,
@@ -180,6 +182,8 @@ impl Default for Settings {
             power_panel: true,
             network_rates: true,
             indicators: true,
+            locate_pointer: false,
+            sound_scheme: "off".into(),
             privacy_panel: true,
             media_controls: true,
             snap_corners: true,
@@ -282,6 +286,8 @@ const KEYS: &[&str] = &[
     "powerPanel",
     "networkRates",
     "indicators",
+    "locatePointer",
+    "soundScheme",
     "privacyPanel",
     "mediaControls",
     "snapCorners",
@@ -405,6 +411,8 @@ impl Settings {
         set!(power_panel, b("powerPanel"));
         set!(network_rates, b("networkRates"));
         set!(indicators, b("indicators"));
+        set!(locate_pointer, b("locatePointer"));
+        set!(sound_scheme, st("soundScheme"));
         set!(privacy_panel, b("privacyPanel"));
         set!(media_controls, b("mediaControls"));
         set!(snap_corners, b("snapCorners"));
@@ -523,6 +531,8 @@ impl Settings {
             "powerPanel": self.power_panel,
             "networkRates": self.network_rates,
             "indicators": self.indicators,
+            "locatePointer": self.locate_pointer,
+            "soundScheme": self.sound_scheme,
             "privacyPanel": self.privacy_panel,
             "mediaControls": self.media_controls,
             "snapCorners": self.snap_corners,

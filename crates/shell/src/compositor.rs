@@ -223,6 +223,9 @@ fn send_kept(method: &str, params: Value) {
 /// runs. Call once, from the root. Each message is a memo of the settings: a change of another
 /// setting sends nothing.
 pub fn share_settings() {
+    share("locatePointer", || {
+        settings().with(|s| json!(s.locate_pointer))
+    });
     share("windowEffects", || {
         settings().with(|s| json!(s.window_effects))
     });

@@ -10,6 +10,7 @@
 import {
   COMPOSITOR,
   DefaultComposition,
+  Solid,
   TextureView,
   outputLogicalSize,
   renderTexture,
@@ -22,7 +23,32 @@ import {
 const STEP = 1.25;
 const MAX_FACTOR = 10;
 
+const locating = signal(false);
+let lastTap = 0;
+let hide: ReturnType<typeof setTimeout> | undefined;
+
+export function enableLocator(enabled: boolean): void {
+  lastTap = 0;
+  if (hide !== undefined) clearTimeout(hide);
+  locating.set(false);
+  COMPOSITOR.key.bind(
+    "locate-pointer",
+    enabled ? "Ctrl" : "VoidSymbol",
+    () => {
+      const now = Date.now();
+      if (lastTap && now >= lastTap && now - lastTap <= 420) {
+        lastTap = 0;
+        locating.set(true);
+        if (hide !== undefined) clearTimeout(hide);
+        hide = setTimeout(() => locating.set(false), 1000);
+      } else lastTap = now;
+    },
+    enabled ? { on: "release", within: 260 } : {},
+  );
+}
+
 export interface Zoom {
+  marker(output: OutputInfo): CompositionRenderable | null;
   /** The output composition while zoomed, or null. */
   compose(output: OutputInfo): CompositionRenderable | null;
 }
@@ -30,11 +56,13 @@ export interface Zoom {
 export function createZoom(): Zoom {
   const factor = signal(1);
   const centre = signal({ x: 0, y: 0 });
+  const marker = signal({ x: 0, y: 0 });
 
   // The pointer, always: the zoom starts where the pointer is.
   let pointer = { x: 0, y: 0 };
   COMPOSITOR.event.onPointerMove((event) => {
     pointer = { x: event.position.x, y: event.position.y };
+    if (locating.peek()) marker.set(pointer);
     if (factor.peek() > 1) {
       centre.set(pointer);
     }
@@ -56,6 +84,54 @@ export function createZoom(): Zoom {
   COMPOSITOR.key.bind("zoom-reset", "Super+Shift+0", () => factor.set(1));
 
   return {
+    marker(output) {
+      if (!locating()) return null;
+      marker();
+      const x = Math.round(pointer.x - output.position.x);
+      const y = Math.round(pointer.y - output.position.y);
+      const { width, height } = outputLogicalSize(output);
+      if (x < 0 || y < 0 || x >= width || y >= height) return null;
+      return (
+        <>
+          {[-1, 1].map((side) => {
+            const dx = x + (side < 0 ? -68 : 18),
+              dy = y + (side < 0 ? -68 : 18);
+            return (
+              <>
+                <Solid
+                  x={dx - 2}
+                  y={y - 4}
+                  width={54}
+                  height={8}
+                  color="#07121fff"
+                />
+                <Solid
+                  x={x - 4}
+                  y={dy - 2}
+                  width={8}
+                  height={54}
+                  color="#07121fff"
+                />
+                <Solid
+                  x={dx}
+                  y={y - 2}
+                  width={50}
+                  height={4}
+                  color="#ffec62ff"
+                />
+                <Solid
+                  x={x - 2}
+                  y={dy}
+                  width={4}
+                  height={50}
+                  color="#ffec62ff"
+                />
+              </>
+            );
+          })}
+        </>
+      );
+    },
     compose(output) {
       const scale = factor();
       if (scale <= 1) {

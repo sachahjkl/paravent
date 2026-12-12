@@ -160,6 +160,16 @@ pub struct Task {
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
     Task {
+        text: "Locate the pointer with two taps of Ctrl",
+        page: "ease",
+        words: "cursor mouse find double control crosshair",
+    },
+    Task {
+        text: "Change desktop sounds",
+        page: "sound",
+        words: "scheme theme chime notifications events usb",
+    },
+    Task {
         text: "Choose desktop gadgets",
         page: "gadgets",
         words: "gallery clock cpu meter weather forecast RSS feeds calendar disks storage network photos music countdown timer",

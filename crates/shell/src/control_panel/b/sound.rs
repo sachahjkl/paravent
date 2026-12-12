@@ -18,6 +18,8 @@ pub fn page() -> Div {
     let sound = audio();
     page_column(10.0)
         .child(heading("Sound"))
+        .child(sub_heading("Desktop sounds"))
+        .child(crate::sound::scheme_controls())
         .child(sub_heading("Playback"))
         .child(for_each(
             move || sound.sinks(),

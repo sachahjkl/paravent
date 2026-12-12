@@ -16,6 +16,8 @@
 //! `recording`, `outputs`, `inputs` and `configuration`.
 
 mod cards;
+mod cues;
+pub(crate) use cues::{Cue, cue, scheme_controls};
 mod devices;
 mod streams;
 
