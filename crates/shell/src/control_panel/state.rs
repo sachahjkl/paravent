@@ -154,6 +154,11 @@ pub struct Task {
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
     Task {
+        text: "Pin folders and raise windows while dragging files",
+        page: "taskbar",
+        words: "directory cascade navigation hover drag drop",
+    },
+    Task {
         text: "Show microphone and camera activity",
         page: "notifications",
         words: "privacy recording webcam capture disconnect access",

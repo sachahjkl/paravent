@@ -13,6 +13,8 @@
 //! pointer reaches it; windows then have the whole screen.
 
 mod buttons;
+mod folders;
+pub(crate) use folders::{pin_folder, pin_line};
 mod jump_list;
 mod launcher_entries;
 mod media;
@@ -81,6 +83,7 @@ pub(crate) struct Bar {
     pub context_menu: Signal<Option<&'static str>>,
     pub context_at: Signal<Option<RectI>>,
     pub overflow_open: Signal<bool>,
+    folder_open: Signal<bool>,
     /// The key of the notification-area item whose menu is open.
     pub tray_menu: Signal<Option<String>>,
     /// A notification-area icon dragged over the bar: its id, and the shown icon it would go
@@ -111,6 +114,7 @@ impl Bar {
             context_menu: signal(None),
             context_at: signal(None),
             overflow_open: signal(false),
+            folder_open: signal(false),
             tray_menu: signal(None),
             tray_drop: signal(None),
             tray_row: node_ref(),
@@ -129,6 +133,7 @@ impl Bar {
         self.jump_list.set(None);
         self.context_menu.set(None);
         self.overflow_open.set(false);
+        self.folder_open.set(false);
         self.tray_menu.set(None);
     }
 
@@ -137,6 +142,7 @@ impl Bar {
         self.jump_list.with(Option::is_some)
             || self.context_menu.with(Option::is_some)
             || self.overflow_open.get()
+            || self.folder_open.get()
             || self.tray_menu.with(Option::is_some)
             || crate::status::popup_open_on(&self.name)
     }
@@ -635,6 +641,7 @@ fn contents(bar: Bar) -> Div {
                 .dyn_style(|s| s.ml(theme().orb_left))
                 .child(orb::start_button(bar.clone())),
         )
+        .child(folders::button(bar.clone()))
         .child(buttons::buttons(bar))
         .child(status)
 }

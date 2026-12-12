@@ -10,7 +10,6 @@
 
 - **Window controls**: add Flip 3D, virtual desktops and interactive previews. Restore groups and placement at sign-in.
 - **Transfers**: group file operations, downloads and archives. Send and receive Bluetooth files with confirmation.
-- **Taskbar folders**: browse pinned folders and raise a window when a file hovers over its button.
 - **Desktop gallery**: add weather, feeds, calendars, disks, network, photos, music and countdowns. Add sound schemes and pointer location.
 
 - **Libadwaita programs in the desktop's look**: GTK 4 programs that use libadwaita (Ghostty among them) ignore the GTK themes; give them the look through their own style sheet.

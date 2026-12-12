@@ -197,6 +197,25 @@ pub(super) fn buttons(bar: Bar) -> Div {
         set_timeout(Duration::ZERO, move || pin_dropped_at(&id, before));
     };
     let (pin_typed, pin_file, pin_data) = (pin_at, pin_at, pin_at);
+    let hover = signal(None::<String>);
+    effect(move || {
+        let Some(key) = hover.get() else { return };
+        if !settings().with(|s| s.raise_on_drag) {
+            return;
+        }
+        let timer = set_timeout(Duration::from_millis(550), move || {
+            groups.with(|list| {
+                if let Some(window) = list
+                    .iter()
+                    .find(|g| g.key == key)
+                    .and_then(|g| g.windows.first())
+                {
+                    let _ = window.activate();
+                }
+            });
+        });
+        on_cleanup(move || timer.cancel());
+    });
     div()
         .relative()
         .flex_1()
@@ -213,16 +232,31 @@ pub(super) fn buttons(bar: Bar) -> Div {
         .on_drag_over::<ProgramDrag>(move |_, e| row.drop_before.set(Some(row.place(local_x(e)))))
         .on_drag_over::<ExternalDrag>(move |drag, e| {
             if drag.has_files() {
-                row.drop_before.set(Some(row.place(local_x(e))));
+                let x = local_x(e);
+                let target = slots.with(|slots| {
+                    slots
+                        .iter()
+                        .find(|slot| x >= slot.x && x < slot.x + slot.w)
+                        .map(|slot| slot.key.clone())
+                });
+                hover.set_if_changed(target);
+                row.drop_before
+                    .set(if hover.with_untracked(Option::is_some) {
+                        None
+                    } else {
+                        Some(row.place(x))
+                    });
             }
         })
         .on_drag_hover(move |over| {
             if !over {
+                hover.set(None);
                 row.drop_before.set(None);
             }
         })
         .drop_target::<ProgramDrag>(move |drag, e| pin_typed(drag.0.clone(), row.place(local_x(e))))
         .on_drop_files(move |files, e| {
+            hover.set(None);
             if let Some(id) = dropped_program_id(files) {
                 pin_file(id, row.place(local_x(e)));
             }

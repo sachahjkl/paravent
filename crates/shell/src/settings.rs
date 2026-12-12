@@ -47,6 +47,9 @@ pub struct Settings {
     pub combine_windows: bool,
     /// Taskbar buttons show the icon alone, as Windows 7's "hide labels".
     pub taskbar_compact: bool,
+    pub raise_on_drag: bool,
+    pub folder_menu: bool,
+    pub pinned_folders: Vec<String>,
     /// The blur behind the glass: 0 for none, up to 4.
     pub glass_blur: i64,
     /// The square variant of Aero.
@@ -162,6 +165,9 @@ impl Default for Settings {
             user_picture: String::new(),
             combine_windows: true,
             taskbar_compact: true,
+            raise_on_drag: true,
+            folder_menu: true,
+            pinned_folders: Vec::new(),
             glass_blur: 2,
             square_corners: false,
             tabs_everywhere: true,
@@ -260,6 +266,9 @@ const KEYS: &[&str] = &[
     "userPicture",
     "combineWindows",
     "taskbarCompact",
+    "raiseOnDrag",
+    "folderMenu",
+    "pinnedFolders",
     "glassBlur",
     "squareCorners",
     "tabsEverywhere",
@@ -379,6 +388,9 @@ impl Settings {
         set!(user_picture, st("userPicture"));
         set!(combine_windows, b("combineWindows"));
         set!(taskbar_compact, b("taskbarCompact"));
+        set!(raise_on_drag, b("raiseOnDrag"));
+        set!(folder_menu, b("folderMenu"));
+        set!(pinned_folders, l("pinnedFolders"));
         set!(glass_blur, i("glassBlur"));
         set!(square_corners, b("squareCorners"));
         set!(tabs_everywhere, b("tabsEverywhere"));
@@ -493,6 +505,9 @@ impl Settings {
             "userPicture": self.user_picture,
             "combineWindows": self.combine_windows,
             "taskbarCompact": self.taskbar_compact,
+            "raiseOnDrag": self.raise_on_drag,
+            "folderMenu": self.folder_menu,
+            "pinnedFolders": self.pinned_folders,
             "glassBlur": self.glass_blur,
             "squareCorners": self.square_corners,
             "tabsEverywhere": self.tabs_everywhere,

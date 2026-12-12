@@ -1,5 +1,9 @@
 # Window placement
 
+Dragging a file over a running task button raises a window after a dwell.
+Never use the click action: it can minimise a focused window or start a
+program. Keep file delivery with the destination window.
+
 After a half-screen snap, optionally offer the opposite half through the
 window switcher. Skip an occupied half. Never accept on modifier release.
 Only a click or an explicit keyboard choice moves the second window.

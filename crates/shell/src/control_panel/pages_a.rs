@@ -1304,6 +1304,66 @@ pub fn taskbar_page() -> Div {
         .child(heading("Taskbar and Start menu"))
         .child(sub_heading("Taskbar"))
         .child(check(
+            "Raise a window when I hold a file over its button",
+            |s| s.raise_on_drag,
+            |s, v| s.raise_on_drag = v,
+        ))
+        .child(check(
+            "Show pinned folders on the taskbar",
+            |s| s.folder_menu,
+            |s, v| s.folder_menu = v,
+        ))
+        .child(show(
+            || settings().with(|s| s.folder_menu),
+            || {
+                let path = signal(String::new());
+                let error = signal(String::new());
+                let (frame, input) = field(path, 290.0);
+                let owner = Owner::current();
+                let pin = move || {
+                    let folder = path.get_untracked().trim().to_owned();
+                    crate::background::off_thread_in(
+                        owner,
+                        move || {
+                            let p = std::path::Path::new(&folder);
+                            (p.is_absolute() && p.is_dir()).then_some(folder)
+                        },
+                        move |folder| {
+                            if let Some(folder) = folder {
+                                crate::taskbar::pin_folder(&folder, true);
+                                path.set(String::new());
+                                error.set(String::new());
+                            } else {
+                                error.set("Enter the full path of a folder.".into());
+                            }
+                        },
+                    );
+                };
+                page(5.0)
+                    .child(
+                        row(8.0)
+                            .child(crate::ui::desktop_icon("folder", 24.0))
+                            .child(frame.child(input.on_submit(move |_| pin())))
+                            .child(cp_button("Pin folder", pin)),
+                    )
+                    .child(show(
+                        move || !error.with(String::is_empty),
+                        move || super::note_text(move || error.get()),
+                    ))
+                    .child(dyn_view(|| {
+                        let mut list = page(4.0);
+                        for folder in settings().with(|s| s.pinned_folders.clone()) {
+                            list = list.child(row(8.0).child(note(folder.clone()).w(300.0)).child(
+                                cp_button("Unpin", move || {
+                                    crate::taskbar::pin_folder(&folder, false)
+                                }),
+                            ));
+                        }
+                        list
+                    }))
+            },
+        ))
+        .child(check(
             "Combine the windows of a program into one button",
             |s| s.combine_windows,
             |s, v| s.combine_windows = v,

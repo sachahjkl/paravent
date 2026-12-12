@@ -846,6 +846,9 @@ impl Desk {
                 lines.push(
                     MenuLine::item("Open", move || opened.iter().for_each(files::open)).bold(),
                 );
+                if one && item.is_dir() && settings().with_untracked(|s| s.folder_menu) {
+                    lines.push(crate::taskbar::pin_line(item.path.clone()));
+                }
                 if one && let Some(target) = &item.link {
                     let location = files::parent_of(target);
                     lines.push(MenuLine::item("Open file location", move || {

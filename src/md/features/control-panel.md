@@ -10,6 +10,10 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Pinned folders share one taskbar button.** Enumerate only the submenu
+  the user opens, on a worker. Bound the menu size and always provide an
+  action to open the full directory. Do not follow symbolic links recursively.
+
 - **Privacy reports active PipeWire links.** A stream can record a speaker
   monitor or a shared screen. Only label links from microphone and camera
   sources. Check the link serials again before disconnecting. A client can

@@ -53,8 +53,11 @@ pub struct MenuLine {
     bold: bool,
     run: Option<Rc<dyn Fn()>>,
     lines: Rc<Vec<MenuLine>>,
+    load: Option<SubmenuLoader>,
     pin: Option<(bool, Rc<dyn Fn()>)>,
 }
+
+type SubmenuLoader = Rc<dyn Fn() -> Signal<Rc<Vec<MenuLine>>>>;
 
 impl MenuLine {
     fn new(kind: Kind, label: String) -> Self {
@@ -68,6 +71,7 @@ impl MenuLine {
             bold: false,
             run: None,
             lines: Rc::new(Vec::new()),
+            load: None,
             pin: None,
         }
     }
@@ -94,6 +98,16 @@ impl MenuLine {
     pub fn submenu(label: impl Into<String>, lines: Vec<MenuLine>) -> Self {
         Self {
             lines: Rc::new(lines),
+            ..Self::new(Kind::Submenu, label.into())
+        }
+    }
+
+    pub fn lazy_submenu(
+        label: impl Into<String>,
+        load: impl Fn() -> Signal<Rc<Vec<MenuLine>>> + 'static,
+    ) -> Self {
+        Self {
+            load: Some(Rc::new(load)),
             ..Self::new(Kind::Submenu, label.into())
         }
     }
@@ -274,6 +288,7 @@ fn menu_line(state: MenuState, i: usize, line: &MenuLine, gutter: bool) -> View 
         }
         Kind::Submenu => {
             let lines = line.lines.clone();
+            let load = line.load.clone();
             let row = line_row(state, i, line, gutter, true);
             if !line.enabled {
                 return state
@@ -283,7 +298,14 @@ fn menu_line(state: MenuState, i: usize, line: &MenuLine, gutter: bool) -> View 
             state
                 .submenu(i, row, move |child| {
                     let shown = fade_in(child);
-                    move || menu_surface(child, lines.clone(), shown)
+                    move || {
+                        if let Some(load) = &load {
+                            let loaded = load();
+                            div().child(dyn_view(move || menu_surface(child, loaded.get(), shown)))
+                        } else {
+                            menu_surface(child, lines.clone(), shown)
+                        }
+                    }
                 })
                 .into_view()
         }
