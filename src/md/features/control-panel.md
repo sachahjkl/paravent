@@ -11,14 +11,20 @@ home page shows the categories in two columns when the window is wide enough, el
 ## Design
 
 - **System tools** read data only while requested. Filter, sort and page
-  results on a worker. Bind process actions to the original PID and start
+  results on a worker. Show processes as sortable usage columns, fonts as
+  specimens, and certificates as separate personal and system collections.
+  Use the file chooser for imports. Chart service times and disk space;
+  present failures in time order. Give each device an action on its tile.
+  Bind process actions to the original PID and start
   tick, then use a pidfd so the signal cannot reach a replacement process.
   Separate personal certificates from system trust. Import only the public
   certificate. Install fonts per user. Do not overwrite an existing file.
   Keep settings backups outside the live configuration. Validate before
   restoration and save the current settings first.
 
-- **Input** keeps system defaults until the user chooses a value. Reset
+- **Input** sends both repeat values together. The compositor only applies
+  the delay when it receives a rate. Store keys per second and milliseconds
+  directly. Reset to 50 keys per second and 200 ms. For pointing devices, reset
   removes the overrides. Register one input factory so hotplug and manual
   changes use the same configuration. Each launcher owns a distinct choice
   of shortcuts. Turning it off releases the binding.

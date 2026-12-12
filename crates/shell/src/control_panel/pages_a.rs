@@ -114,6 +114,63 @@ fn input_choice(key: &'static str, label: &str, options: &[&str]) -> Div {
         .child(cp_combo(labels(options), selected).w(210.0))
 }
 
+fn repeat_control(
+    key: &'static str,
+    label: &str,
+    unit: &'static str,
+    default: u64,
+    max: u64,
+) -> Div {
+    let value = memo(move || {
+        settings().with(|s| {
+            s.input
+                .get(key)
+                .and_then(|v| v.as_u64())
+                .filter(|v| *v <= max)
+                .unwrap_or(default)
+        })
+    });
+    let current = move || untrack(|| value.get());
+    let draft = signal(current().to_string());
+    effect(move || draft.set_if_changed(value.get().to_string()));
+    let set = move |v: u64| {
+        draft.set_if_changed(v.to_string());
+        if v != current() {
+            change(|s| {
+                s.input.insert(key.into(), v.into());
+            });
+        }
+    };
+    let commit = move || {
+        let n = draft
+            .with_untracked(|s| s.trim().parse::<u64>().ok())
+            .filter(|n| *n <= max)
+            .unwrap_or_else(current);
+        set(n);
+    };
+    let (frame, input) = field(draft, 68.0);
+    flow(10.0)
+        .child(note(label.to_owned()).w(130.0))
+        .child(slider(
+            210.0,
+            move || value.get() as f32 / max as f32,
+            move |x| set((x * max as f32).round() as u64),
+        ))
+        .child(
+            frame.child(
+                input
+                    .on_submit(move |_| commit())
+                    .on_focus_change(move |focused| {
+                        if !focused {
+                            commit()
+                        }
+                    }),
+            ),
+        )
+        .child(note(unit).w(55.0))
+        .child(cp_link("Reset", false, move || set(default)))
+}
+
 pub fn input_page() -> Div {
     let speed = &[
         "System default",
@@ -129,25 +186,31 @@ pub fn input_page() -> Div {
             .child(crate::ui::desktop_icon(icon, 24.0))
             .child(sub_heading(label))
     };
+    let (test, typing) = field(signal(String::new()), 360.0);
     page(10.0)
         .child(heading("Keyboard, Mouse and Touchpad"))
         .child(section("computer", "Keyboard"))
-        .child(input_choice(
-            "rate",
+        .child(repeat_control(
+            "repeatRate",
             "Key repeat rate",
-            &[
-                "System default",
-                "Off",
-                "15 keys/s",
-                "25 keys/s",
-                "40 keys/s",
-                "60 keys/s",
-            ],
+            "keys/s",
+            50,
+            200,
         ))
-        .child(input_choice(
-            "delay",
+        .child(repeat_control(
+            "repeatDelay",
             "Repeat delay",
-            &["System default", "200 ms", "350 ms", "500 ms", "750 ms"],
+            "ms",
+            200,
+            2000,
+        ))
+        .child(
+            flow(10.0)
+                .child(note("Test repeat").w(130.0))
+                .child(test.child(typing)),
+        )
+        .child(note(
+            "Hold a key to test it. Set the rate to 0 to turn repeat off.",
         ))
         .child(section("display", "Mouse"))
         .child(input_choice("speed", "Pointer speed", speed))

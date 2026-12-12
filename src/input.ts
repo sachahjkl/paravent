@@ -30,11 +30,20 @@ export function installInput(actions: Record<Action, () => void>) {
     }
     const speed = [-0.8, -0.4, 0, 0.4, 0.8];
     const toggle = [true, false];
+    function repeat(key: string, maximum: number, fallback: number) {
+      const value = values[key];
+      return typeof value === "number" &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= maximum
+        ? value
+        : fallback;
+    }
     devices = {
       keyboard: {
         numLock,
-        repeatRate: pick("rate", [0, 15, 25, 40, 60]),
-        repeatDelay: pick("delay", [200, 350, 500, 750]),
+        repeatRate: repeat("repeatRate", 200, 50),
+        repeatDelay: repeat("repeatDelay", 2000, 200),
       },
       pointer: {
         pointerAccel: pick("speed", speed),

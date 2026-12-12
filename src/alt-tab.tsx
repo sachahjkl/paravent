@@ -193,8 +193,14 @@ export function createAltTab(
     });
   }
   let grab: InputGrab | null = null;
-  COMPOSITOR.event.onOutputChange(() => {
-    if (session.peek()) close(false);
+  COMPOSITOR.event.onOutputChange(({ outputs, changed }) => {
+    const current = session.peek();
+    if (!current) return;
+    if (!outputs.some((output) => output.name === current.outputName)) {
+      close(false);
+    } else if (changed.some((output) => output.name === current.outputName)) {
+      setSession(current);
+    }
   });
   let layout: PanelLayout | null = null;
 
@@ -286,7 +292,7 @@ export function createAltTab(
             !w.state[WIN_FULLSCREEN].peek()),
       )
       .slice(0, MAX_WINDOWS);
-    if (windows.length < (fill ? 1 : 2)) {
+    if (windows.length < (fill || flip ? 1 : 2)) {
       return;
     }
     if (!outputName) {

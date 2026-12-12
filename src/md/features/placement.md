@@ -22,6 +22,8 @@ Flip 3D shares the window switcher's recent list, selection and input grab.
 Only Super release accepts the stack. Alt release remains specific to the
 grid. Draw at most six live planes, back to front. Keep the selected title
 on the shell overlay, outside the perspective transform.
+Output notifications can arrive during the grab. Cancel only if the
+selected screen disappears. Recompute the overlay on a mode change.
 
 Dragging a file over a running task button raises a window after a dwell.
 Never use the click action: it can minimise a focused window or start a

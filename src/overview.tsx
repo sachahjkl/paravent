@@ -34,8 +34,11 @@ export function createOverview(
   const selected = signal<number | null>(null);
   let grab: InputGrab | null = null;
   let screen = "";
-  COMPOSITOR.event.onOutputChange(() => {
-    if (selected.peek() !== null) close(false);
+  COMPOSITOR.event.onOutputChange(({ outputs, changed }) => {
+    const index = selected.peek();
+    if (index === null) return;
+    if (!outputs.some((output) => output.name === screen)) close(false);
+    else if (changed.some((output) => output.name === screen)) show(index);
   });
   function show(index: number) {
     const output = COMPOSITOR.output.get(screen);
