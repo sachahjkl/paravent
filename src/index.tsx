@@ -28,6 +28,7 @@ import { clientFrame, tabStrip, windowFrame } from "./themes/frames";
 import { frameMetrics } from "./themes/choice";
 import { forgetHighlight, highlightZIndex } from "./highlight";
 import { createAltTab } from "./alt-tab";
+import { installInput } from "./input";
 import { SHELL_SOCKET, createPeek, nightLight } from "./peek";
 import { createZoom } from "./zoom";
 import { program, startProgram } from "./programs";
@@ -69,19 +70,6 @@ COMPOSITOR.env.apply({
   XCURSOR_SIZE: 24,
 });
 COMPOSITOR.env.publish();
-
-// Num Lock when the session starts: as it was at the end of the last session
-// unless the session says otherwise (SHOJIWM_DESKTOP_NUM_LOCK: on, off,
-// restore). The keymap itself comes from XKB_DEFAULT_*, so only this is set.
-const numLockChoice = COMPOSITOR.env.get("SHOJIWM_DESKTOP_NUM_LOCK");
-const numLock: "on" | "off" | "restore" =
-  numLockChoice === "on" || numLockChoice === "off" ? numLockChoice : "restore";
-COMPOSITOR.input.configure((input) => {
-  input.global = {
-    ...input.global,
-    keyboard: { ...input.global?.keyboard, numLock },
-  };
-});
 
 // The shell (crates/shell): the taskbar, the Start menu, the desktop and the
 // rest of what is not a window frame.
@@ -126,7 +114,18 @@ COMPOSITOR.rendering.framePacing = "throughput";
 const WINDOWS = new FloatingWindowManager();
 // (PEEK is read when the panel changes, after both are made)
 const ALT_TAB = createAltTab(WINDOWS, (titles) => PEEK.tell("alt-tab", titles));
-const PEEK = createPeek(WINDOWS, ALT_TAB);
+const applyInput = installInput({
+  terminal: () => startProgram(program("terminal")),
+  files: () => startProgram(program("fileManager")),
+  browser: () => startProgram(BROWSER),
+  tasks: () => startProgram(program("taskManager")),
+  run: () => {
+    COMPOSITOR.process.spawn({
+      command: shellCall("run", "toggleOn", WINDOWS.outputName() ?? ""),
+    });
+  },
+});
+const PEEK = createPeek(WINDOWS, ALT_TAB, applyInput);
 const ZOOM = createZoom();
 
 const FULLSCREEN_Z_INDEX = 2_000_000_000;
@@ -199,15 +198,6 @@ function toggleStartMenu(): void {
 COMPOSITOR.key.bind("start-menu", "Super", toggleStartMenu, {
   on: "release",
   within: 300,
-});
-COMPOSITOR.key.bind("terminal", "Super+Return", () => {
-  startProgram(program("terminal"));
-});
-COMPOSITOR.key.bind("files", "Super+E", () => {
-  startProgram(program("fileManager"));
-});
-COMPOSITOR.key.bind("browser", "Super+B", () => {
-  startProgram(BROWSER);
 });
 /** Ask the shell for "Shut Down Windows" on the current monitor. */
 function openShutdownDialog(): void {
@@ -444,20 +434,6 @@ COMPOSITOR.key.bind("clipboard-history", "Super+V", () => {
   if (command) {
     COMPOSITOR.process.spawn({ command });
   }
-});
-
-// Super+R: the Run dialog, above the focused screen's Start button, with
-// its history.
-COMPOSITOR.key.bind("run", "Super+R", () => {
-  const monitor = WINDOWS.outputName() ?? "";
-  COMPOSITOR.process.spawn({
-    command: shellCall("run", "toggleOn", monitor),
-  });
-});
-
-// Ctrl+Shift+Escape: the task manager, btop in the terminal.
-COMPOSITOR.key.bind("task-manager", "Ctrl+Shift+Escape", () => {
-  startProgram(program("taskManager"));
 });
 
 // The media keys: the volume of the default output (the speaker in the

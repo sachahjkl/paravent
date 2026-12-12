@@ -14,7 +14,6 @@
 
 ## Later
 
-- **Input**: edit shortcuts and configure the keyboard, mouse and touchpad.
 - **System tools**: manage processes, devices, fonts and certificates. Show crash history, startup impact, storage, backup and update status.
 
 - **Window tabs for windows with their own title bar**: today they never become tabs. A tab strip that takes the place of their bar would let them join a group.

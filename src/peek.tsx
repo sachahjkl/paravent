@@ -96,6 +96,7 @@ export interface Peek {
 export function createPeek(
   manager: FloatingWindowManager,
   switcher: import("./alt-tab").AltTab,
+  applyInput: (params: unknown) => boolean,
 ): Peek {
   const peeking = signal(false);
 
@@ -189,6 +190,7 @@ export function createPeek(
     }
     return true;
   });
+  setting("input", applyInput);
   setting("virtualDesktops", (enabled) => {
     switcher.enableDesktops(enabled === true);
     return true;

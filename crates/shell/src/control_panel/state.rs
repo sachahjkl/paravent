@@ -96,6 +96,11 @@ pub const PAGES: &[Page] = &[
         category: "Files and Folders",
     },
     Page {
+        key: "input",
+        title: "Keyboard, Mouse and Touchpad",
+        category: "Hardware and Sound",
+    },
+    Page {
         key: "devices",
         title: "Devices and Printers",
         category: "Hardware and Sound",
@@ -134,6 +139,7 @@ pub const SIDE_PAGES: &[&str] = &[
     "bluetooth",
     "files",
     "devices",
+    "input",
     "sound",
     "defaults",
     "startup",
@@ -159,6 +165,16 @@ pub struct Task {
 
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
+    Task {
+        text: "Configure the keyboard, mouse and touchpad",
+        page: "input",
+        words: "speed acceleration pointer left handed natural scrolling repeat delay tap click typing",
+    },
+    Task {
+        text: "Change keyboard shortcuts",
+        page: "input",
+        words: "terminal browser files task manager launcher run hotkeys",
+    },
     Task {
         text: "Restore a saved session at sign-in",
         page: "placement",

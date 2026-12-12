@@ -90,6 +90,7 @@ const CATEGORIES: &[Category] = &[
         links: &[
             ("Pair and manage Bluetooth devices", "bluetooth"),
             ("View devices and printers", "devices"),
+            ("Keyboard, mouse and touchpad", "input"),
             ("Manage audio devices", "sound"),
         ],
     },

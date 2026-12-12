@@ -89,6 +89,7 @@ pub struct Settings {
     /// The programs the desktop starts, by key (terminal, fileManager, taskManager, clipboard,
     /// screenshot, ...): command lines. A key missing or empty: the session's.
     pub programs: Map<String, Value>,
+    pub input: Map<String, Value>,
     /// 1 is normal, 2 twice as fast.
     pub animation_speed: f64,
     /// Mode and scale per screen, by connector: `{ "DP-2": { width, height, refreshRate, scale } }`.
@@ -209,6 +210,7 @@ impl Default for Settings {
             move_between_screens: true,
             theme: "kernel".into(),
             programs: Map::new(),
+            input: Map::new(),
             animation_speed: 1.0,
             display_choices: Map::new(),
             display_profiles: Map::new(),
@@ -320,6 +322,7 @@ const KEYS: &[&str] = &[
     "moveBetweenScreens",
     "theme",
     "programs",
+    "input",
     "animationSpeed",
     "displayChoices",
     "displayProfiles",
@@ -463,6 +466,7 @@ impl Settings {
         set!(move_between_screens, b("moveBetweenScreens"));
         set!(theme, st("theme"));
         set!(programs, m("programs"));
+        set!(input, m("input"));
         set!(animation_speed, f("animationSpeed"));
         set!(display_choices, m("displayChoices"));
         set!(display_profiles, m("displayProfiles"));
@@ -581,6 +585,7 @@ impl Settings {
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme,
             "programs": self.programs,
+            "input": self.input,
             "animationSpeed": self.animation_speed,
             "displayChoices": self.display_choices,
             "displayProfiles": self.display_profiles,

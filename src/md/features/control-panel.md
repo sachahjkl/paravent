@@ -10,6 +10,11 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Input** keeps system defaults until the user chooses a value. Reset
+  removes the overrides. Register one input factory so hotplug and manual
+  changes use the same configuration. Each launcher owns a distinct choice
+  of shortcuts. Turning it off releases the binding.
+
 - **Tray panels open on the first click.** A popup can take the second
   press. Keep settings on right click instead of delaying each single click.
 

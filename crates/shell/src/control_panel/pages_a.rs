@@ -86,6 +86,114 @@ fn column_editor() -> Div {
     }))
 }
 
+fn input_choice(key: &'static str, label: &str, options: &[&str]) -> Div {
+    let len = options.len();
+    let selected = Binding::new(
+        move || {
+            settings().with(|s| {
+                s.input
+                    .get(key)
+                    .and_then(|v| v.as_u64())
+                    .map(|n| n as usize)
+                    .filter(|n| *n < len)
+                    .unwrap_or(0)
+            })
+        },
+        move |index: usize| {
+            change(|s| {
+                if index == 0 {
+                    s.input.remove(key);
+                } else {
+                    s.input.insert(key.into(), index.into());
+                }
+            })
+        },
+    );
+    row(10.0)
+        .child(note(label.to_owned()).w(212.0))
+        .child(cp_combo(labels(options), selected).w(210.0))
+}
+
+pub fn input_page() -> Div {
+    let speed = &[
+        "System default",
+        "Slower",
+        "Slow",
+        "Normal",
+        "Fast",
+        "Faster",
+    ];
+    let switch = &["System default", "On", "Off"];
+    let section = |icon: &'static str, label: &'static str| {
+        row(8.0)
+            .child(crate::ui::desktop_icon(icon, 24.0))
+            .child(sub_heading(label))
+    };
+    page(10.0)
+        .child(heading("Keyboard, Mouse and Touchpad"))
+        .child(section("computer", "Keyboard"))
+        .child(input_choice(
+            "rate",
+            "Key repeat rate",
+            &[
+                "System default",
+                "Off",
+                "15 keys/s",
+                "25 keys/s",
+                "40 keys/s",
+                "60 keys/s",
+            ],
+        ))
+        .child(input_choice(
+            "delay",
+            "Repeat delay",
+            &["System default", "200 ms", "350 ms", "500 ms", "750 ms"],
+        ))
+        .child(section("display", "Mouse"))
+        .child(input_choice("speed", "Pointer speed", speed))
+        .child(input_choice(
+            "profile",
+            "Acceleration",
+            &["System default", "Adaptive", "Flat"],
+        ))
+        .child(input_choice("left", "Swap mouse buttons", switch))
+        .child(input_choice("scroll", "Natural scrolling", switch))
+        .child(section("control-panel", "Touchpad"))
+        .child(input_choice("padSpeed", "Pointer speed", speed))
+        .child(input_choice("tap", "Tap to click", switch))
+        .child(input_choice("padScroll", "Natural scrolling", switch))
+        .child(input_choice("typing", "Disable while typing", switch))
+        .child(section("run", "Keyboard shortcuts"))
+        .child(input_choice(
+            "terminal",
+            "Terminal",
+            &["Super+Return", "Ctrl+Alt+T", "Off"],
+        ))
+        .child(input_choice(
+            "files",
+            "File manager",
+            &["Super+E", "Ctrl+Alt+E", "Off"],
+        ))
+        .child(input_choice(
+            "browser",
+            "Browser",
+            &["Super+B", "Ctrl+Alt+B", "Off"],
+        ))
+        .child(input_choice(
+            "run",
+            "Run",
+            &["Super+R", "Ctrl+Alt+R", "Off"],
+        ))
+        .child(input_choice(
+            "tasks",
+            "Task Manager",
+            &["Ctrl+Shift+Escape", "Ctrl+Alt+Escape", "Off"],
+        ))
+        .child(row(10.0).child(cp_button("Restore defaults", || {
+            change(|s| s.input.clear())
+        })))
+}
+
 pub fn gadgets_page() -> Div {
     let mut list = page(14.0)
         .child(heading("Desktop Gadgets"))

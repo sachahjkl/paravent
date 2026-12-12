@@ -277,6 +277,7 @@ fn page_view(key: &str) -> View {
         "defaults" => pages_b::default_programs_page().into_view(),
         "sound" => pages_b::sound_page().into_view(),
         "devices" => pages_b::devices_page().into_view(),
+        "input" => pages_a::input_page().into_view(),
         "files" => pages_a::files_page().into_view(),
         "placement" => pages_a::placement_page().into_view(),
         "gadgets" => pages_a::gadgets_page().into_view(),
