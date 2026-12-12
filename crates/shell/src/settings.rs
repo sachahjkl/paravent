@@ -63,6 +63,7 @@ pub struct Settings {
     pub power_panel: bool,
     pub network_rates: bool,
     pub indicators: bool,
+    pub privacy_panel: bool,
     pub media_controls: bool,
     pub snap_corners: bool,
     pub snap_columns: i64,
@@ -172,6 +173,7 @@ impl Default for Settings {
             power_panel: true,
             network_rates: true,
             indicators: true,
+            privacy_panel: true,
             media_controls: true,
             snap_corners: true,
             snap_columns: 3,
@@ -269,6 +271,7 @@ const KEYS: &[&str] = &[
     "powerPanel",
     "networkRates",
     "indicators",
+    "privacyPanel",
     "mediaControls",
     "snapCorners",
     "snapColumns",
@@ -387,6 +390,7 @@ impl Settings {
         set!(power_panel, b("powerPanel"));
         set!(network_rates, b("networkRates"));
         set!(indicators, b("indicators"));
+        set!(privacy_panel, b("privacyPanel"));
         set!(media_controls, b("mediaControls"));
         set!(snap_corners, b("snapCorners"));
         set!(snap_suggestions, b("snapSuggestions"));
@@ -500,6 +504,7 @@ impl Settings {
             "powerPanel": self.power_panel,
             "networkRates": self.network_rates,
             "indicators": self.indicators,
+            "privacyPanel": self.privacy_panel,
             "mediaControls": self.media_controls,
             "snapCorners": self.snap_corners,
             "snapColumns": self.snap_columns,

@@ -9,7 +9,6 @@
 ## Next
 
 - **Window controls**: add Flip 3D, virtual desktops and interactive previews. Restore groups and placement at sign-in.
-- **Status panels**: show microphone and camera use and offer privacy controls.
 - **Transfers**: group file operations, downloads and archives. Send and receive Bluetooth files with confirmation.
 - **Taskbar folders**: browse pinned folders and raise a window when a file hovers over its button.
 - **Desktop gallery**: add weather, feeds, calendars, disks, network, photos, music and countdowns. Add sound schemes and pointer location.

@@ -1433,6 +1433,9 @@ const OVERRIDDEN_OPACITY: f32 = 0.5;
 pub fn notifications_page() -> Div {
     page(10.0)
         .child(heading("Select which icons appear on the taskbar"))
+        .child(option("microphone", "Show microphone and camera activity",
+            setting(|s|s.privacy_panel, |s,v|s.privacy_panel=v),
+            "See which programs capture through PipeWire and disconnect a capture stream."))
         .child(option("display", "Show on-screen indicators",
             setting(|s|s.indicators, |s,v|s.indicators=v),
             "Show changes to volume, microphone, audio output, brightness and Caps Lock."))

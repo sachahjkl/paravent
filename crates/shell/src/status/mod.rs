@@ -17,6 +17,7 @@ mod drives;
 mod energy;
 mod network;
 mod notifications;
+mod privacy;
 pub(crate) use notifications::{presentation_control, presentation_guard, presenting};
 
 use crate::settings::motion;
@@ -35,6 +36,7 @@ pub enum Panel {
     Notifications,
     Drives,
     Energy,
+    Privacy,
     Bluetooth,
     Network,
     Volume,
@@ -114,6 +116,7 @@ pub fn area(output: Output) -> Div {
         .child(notifications::icon(&output.name))
         .child(drives::icon(&output.name))
         .child(energy::icon(&output.name))
+        .child(privacy::icon(&output.name))
         .child(bluetooth::icon(&output.name))
         .child(network::icon(&output.name))
         .child(audio::icon(&output.name))
@@ -130,11 +133,24 @@ pub fn clock(output: Output) -> Div {
 /// are set in.
 pub fn install() {
     drives::install();
+    privacy::install();
     bluetooth::install();
     locale::install();
     notifications::install();
     action_center::install();
     calendar::install();
+    crate::ipc::handle("privacy", |function, _| match function {
+        "open" if crate::settings::settings().with_untracked(|s| s.privacy_panel) => {
+            open(&crate::desktop::primary_output_name(), Panel::Privacy);
+            Ok(String::new())
+        }
+        "close" => {
+            close(Panel::Privacy);
+            Ok(String::new())
+        }
+        "open" => Err("Enable microphone and camera activity in Notification Area.".into()),
+        _ => Err(format!("no function {function}")),
+    });
     crate::ipc::handle("volume", |function, _| match function {
         "open" => {
             open(&crate::desktop::primary_output_name(), Panel::Volume);

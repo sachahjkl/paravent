@@ -154,6 +154,11 @@ pub struct Task {
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
     Task {
+        text: "Show microphone and camera activity",
+        page: "notifications",
+        words: "privacy recording webcam capture disconnect access",
+    },
+    Task {
         text: "Show on-screen indicators",
         page: "notifications",
         words: "osd volume microphone mute audio output brightness caps lock",

@@ -10,6 +10,11 @@ home page shows the categories in two columns when the window is wide enough, el
 
 ## Design
 
+- **Privacy reports active PipeWire links.** A stream can record a speaker
+  monitor or a shared screen. Only label links from microphone and camera
+  sources. Check the link serials again before disconnecting. A client can
+  reconnect, so the control describes a disconnect, not a permission change.
+
 - **Indicators report changes, not initial values.** Use the audio service for
   the default devices and a cancellable worker for backlight and keyboard LEDs.
   Leave the pointer and keyboard with the application. Follow power profile
