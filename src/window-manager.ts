@@ -240,6 +240,15 @@ interface WindowSnapshot {
   fullscreen: boolean;
 }
 
+interface SavedWindow extends Rect {
+  app: string;
+  output: string;
+  desktop: number;
+  group: number;
+  order: number;
+  active: boolean;
+}
+
 /**
  * What the manager keeps across a configuration reload (Super+Shift+R): a
  * reload starts the configuration afresh, and the windows, open all along,
@@ -432,6 +441,146 @@ export class FloatingWindowManager {
   }
 
   public readonly desktop = signal(0);
+  public desktopsEnabled = false;
+  private sessionSlots: { layout: SavedWindow; id?: string }[] = [];
+  private sessionExpiry?: ReturnType<typeof setTimeout>;
+
+  public saveSession(): SavedWindow[] {
+    const result: SavedWindow[] = [];
+    const groups = this.groups.snapshot();
+    for (const window of this.openWindows()) {
+      const app = window.appId.peek();
+      if (!app || app === SHELL_APP_ID || window.isTransient.peek()) continue;
+      const group = groups.findIndex((g) => g.members.includes(window.id));
+      const tabs = groups[group];
+      const shown = this.windowById(tabs?.active) ?? window;
+      const output = this.outputOf(shown);
+      const area = this.workArea(output);
+      if (!output || !area || area.width <= 0 || area.height <= 0) continue;
+      const rect = snapshotRect(shown.state[WIN_RECT].peek());
+      result.push({
+        app,
+        output,
+        group,
+        order: tabs?.members.indexOf(window.id) ?? 0,
+        active: shown === window,
+        desktop: shown.state[WIN_DESKTOP].peek(),
+        x: (rect.x - area.x) / area.width,
+        y: (rect.y - area.y) / area.height,
+        width: rect.width / area.width,
+        height: rect.height / area.height,
+      });
+      if (result.length === 32) break;
+    }
+    return result;
+  }
+
+  public startSession(params: unknown): string[] {
+    if (!Array.isArray(params)) return [];
+    const running = new Set(this.openWindows().map((w) => w.appId.peek()));
+    this.sessionSlots = params
+      .slice(0, 32)
+      .filter(
+        (row): row is SavedWindow =>
+          row &&
+          typeof row.app === "string" &&
+          row.app &&
+          row.app !== SHELL_APP_ID &&
+          !running.has(row.app) &&
+          typeof row.output === "string" &&
+          [row.x, row.y, row.width, row.height].every(Number.isFinite) &&
+          row.width > 0 &&
+          row.height > 0 &&
+          Number.isInteger(row.group) &&
+          Number.isInteger(row.order) &&
+          typeof row.active === "boolean" &&
+          Number.isInteger(row.desktop) &&
+          row.desktop >= 0 &&
+          row.desktop < 4,
+      )
+      .map((layout) => ({ layout }));
+    if (this.sessionSlots.length) {
+      this.sessionExpiry = setTimeout(() => {
+        this.sessionSlots = [];
+      }, 60000);
+    }
+    return this.sessionSlots.map((s) => s.layout.app);
+  }
+
+  private placeSaved(window: WaylandWindow): boolean {
+    if (!this.sessionSlots.length || window.isTransient.peek()) return false;
+    const slot = this.sessionSlots.find(
+      (s) => !s.id && s.layout.app === window.appId.peek(),
+    );
+    if (!slot) return false;
+    const saved = slot.layout;
+    const area =
+      this.workArea(saved.output) ?? this.workArea(this.outputName());
+    if (!area) return false;
+    slot.id = window.id;
+    const width = Math.min(
+      area.width,
+      Math.max(1, Math.round(saved.width * area.width)),
+    );
+    const height = Math.min(
+      area.height,
+      Math.max(1, Math.round(saved.height * area.height)),
+    );
+    const rect = {
+      width,
+      height,
+      x:
+        area.x +
+        Math.max(
+          0,
+          Math.min(area.width - width, Math.round(saved.x * area.width)),
+        ),
+      y:
+        area.y +
+        Math.max(
+          0,
+          Math.min(area.height - height, Math.round(saved.y * area.height)),
+        ),
+    };
+    window.state[WIN_RECT].set(rect);
+    if (this.desktopsEnabled) window.state[WIN_DESKTOP].set(saved.desktop);
+    const group = this.sessionSlots.filter(
+      (s) => saved.group >= 0 && s.layout.group === saved.group,
+    );
+    if (
+      group.length > 1 &&
+      group.every(
+        (s) =>
+          s.id &&
+          this.windowById(s.id)?.state[WIN_DESKTOP].peek() ===
+            window.state[WIN_DESKTOP].peek(),
+      )
+    ) {
+      group.sort((a, b) => a.layout.order - b.layout.order);
+      const members = group.map((s) => s.id!);
+      const active = group.find((s) => s.layout.active)?.id ?? members[0];
+      if (
+        canGroup(
+          [saved.app],
+          group.map((s) => s.layout.app),
+        ) &&
+        this.drawnByUs(members)
+      ) {
+        this.groups.restore({ members, active, first: 0, follow: true });
+        if (window.state[WIN_DESKTOP].peek() === this.desktop.peek())
+          this.windowById(active)?.focus();
+      }
+    }
+    if (this.sessionSlots.every((s) => s.id)) {
+      this.sessionSlots = [];
+      clearTimeout(this.sessionExpiry);
+    }
+    if (window.state[WIN_DESKTOP].peek() !== this.desktop.peek()) {
+      window.unfocus();
+      this.focusTopWindow();
+    }
+    return true;
+  }
 
   public selectDesktop(index: number, move = false): void {
     const target = (index + 4) % 4;
@@ -804,6 +953,7 @@ export class FloatingWindowManager {
     }
     window.state[WIN_PLACED].set(true);
 
+    if (this.placeSaved(window)) return;
     if (window.isFullscreen()) {
       this.setFullscreen(window, true);
     } else if (window.isMaximized()) {

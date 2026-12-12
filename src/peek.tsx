@@ -108,6 +108,13 @@ export function createPeek(
    * theme, the glass, the corners, tabs everywhere) whatever the user chose.
    */
   const settings = new Map<string, unknown>();
+  let firstSession = true;
+  server.handle("saveSession", () => manager.saveSession());
+  server.handle("startSession", (params) => {
+    if (!firstSession) return [];
+    firstSession = false;
+    return manager.startSession(params);
+  });
   const SETTINGS_STATE = "desktop.shell-settings";
   /** Every handler of a setting, to replay the kept ones on a reload. */
   const appliers = new Map<string, (params: unknown) => unknown>();
@@ -135,6 +142,7 @@ export function createPeek(
       return;
     }
     const kept = event.restore<[string, unknown][]>(SETTINGS_STATE) ?? [];
+    firstSession = false;
     for (const [method, params] of kept) {
       const apply = appliers.get(method);
       // A setting the new configuration no longer knows is dropped; one the

@@ -142,6 +142,13 @@ pub fn placement_page() -> Div {
     page(18.0)
         .child(heading("Window Placement"))
         .child(option(
+            "folder",
+            "Restore a saved session at sign-in",
+            setting(|s| s.restore_session, |s,v| s.restore_session=v),
+            "Reopen installed programs in their saved positions and tab groups. Programs manage their own documents.",
+        ))
+        .child(crate::session::controls())
+        .child(option(
             "pictures",
             "Pinned live preview",
             setting(|s| s.pinned_preview, |s, v| s.pinned_preview = v),

@@ -131,6 +131,7 @@ export function createOverview(
     });
   }
   function enable(enabled: boolean) {
+    manager.desktopsEnabled = enabled;
     if (!enabled) {
       close(false);
       manager.mergeDesktops();

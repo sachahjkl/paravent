@@ -1,5 +1,12 @@
 # Window placement
 
+Session restoration is explicit. Save application IDs, relative work-area
+rectangles and tab membership on request. Do not retain titles, document
+paths or command lines. Launch only installed desktop entries. A new
+compositor accepts the saved layout once. A shell restart or compositor
+reload must never launch a second copy. Match new windows in arrival order
+within each app for at most 60 seconds. Leave existing windows alone.
+
 Pin a live preview per taskbar output. Capture only the selected toplevel
 and stop while covered. Identify the source by its foreign toplevel ID.
 Controls act on the original window, not whichever task is focused. Moving

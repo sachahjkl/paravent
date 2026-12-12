@@ -24,6 +24,7 @@ mod paths;
 mod power;
 mod programs;
 mod savers;
+mod session;
 mod settings;
 mod sound;
 mod spawn;
@@ -77,6 +78,7 @@ fn main() {
             sun::install();
             tab_preview::install();
             apps::install();
+            session::install();
             status::install();
             taskbar::install();
             dialogs::install();

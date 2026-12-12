@@ -160,6 +160,11 @@ pub struct Task {
 /// Every task the pages hold: the Control Panel's search box and the Start menu's find them.
 pub const TASKS: &[Task] = &[
     Task {
+        text: "Restore a saved session at sign-in",
+        page: "placement",
+        words: "startup reopen programs layout groups tabs login",
+    },
+    Task {
         text: "Pin a live window preview",
         page: "placement",
         words: "miniature thumbnail picture in picture corner floating",

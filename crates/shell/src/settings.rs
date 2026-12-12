@@ -81,6 +81,8 @@ pub struct Settings {
     pub flip_3d: bool,
     pub pinned_preview: bool,
     pub virtual_desktops: bool,
+    pub restore_session: bool,
+    pub saved_session: Vec<Value>,
     pub move_between_screens: bool,
     /// "aero" or "kernel".
     pub theme: String,
@@ -202,6 +204,8 @@ impl Default for Settings {
             flip_3d: false,
             pinned_preview: true,
             virtual_desktops: false,
+            restore_session: false,
+            saved_session: Vec::new(),
             move_between_screens: true,
             theme: "kernel".into(),
             programs: Map::new(),
@@ -311,6 +315,8 @@ const KEYS: &[&str] = &[
     "flip3D",
     "pinnedPreview",
     "virtualDesktops",
+    "restoreSession",
+    "savedSession",
     "moveBetweenScreens",
     "theme",
     "programs",
@@ -450,6 +456,10 @@ impl Settings {
         set!(flip_3d, b("flip3D"));
         set!(pinned_preview, b("pinnedPreview"));
         set!(virtual_desktops, b("virtualDesktops"));
+        set!(restore_session, b("restoreSession"));
+        if let Some(items) = obj.get("savedSession").and_then(Value::as_array) {
+            s.saved_session = items.iter().take(32).cloned().collect();
+        }
         set!(move_between_screens, b("moveBetweenScreens"));
         set!(theme, st("theme"));
         set!(programs, m("programs"));
@@ -566,6 +576,8 @@ impl Settings {
             "flip3D": self.flip_3d,
             "pinnedPreview": self.pinned_preview,
             "virtualDesktops": self.virtual_desktops,
+            "restoreSession": self.restore_session,
+            "savedSession": self.saved_session,
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme,
             "programs": self.programs,
