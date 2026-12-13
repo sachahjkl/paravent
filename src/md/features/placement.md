@@ -22,7 +22,12 @@ Flip 3D shares the window switcher's recent list, selection and input grab.
 Super release accepts the front window. Alt release remains specific to the
 grid. The wheel rotates the stack. Accumulate partial wheel and touchpad
 steps within a grab. Hover highlights a plane without moving the target
-under the pointer. A left click accepts that plane. A miss or right click cancels.
+under the pointer. A left click accepts that plane. A miss cancels.
+Right-click pins a menu to the picked window, even while the stack moves.
+Keep the grab when Super is released so the user can choose at leisure.
+The compositor draws and picks the same rows. The shell supplies their text
+through the title overlay. Check the captured window again before acting.
+Close only that window, as for Alt+F4.
 The target index changes immediately. Animate a continuous position toward
 it, without wrapping at the ends of the list or queuing wheel events.
 Six previews rest in the stack. During a step one extra plane fades in at

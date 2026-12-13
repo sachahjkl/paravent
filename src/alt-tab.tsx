@@ -42,6 +42,8 @@ import {
 } from "shoji_wm";
 import {
   WIN_FULLSCREEN,
+  WIN_MAXIMIZED,
+  WIN_MINIMIZED,
   WIN_SNAPPED,
   type FloatingWindowManager,
 } from "./window-manager";
@@ -78,6 +80,51 @@ interface Session {
   windows: WaylandWindow[];
   index: number;
   hovered?: number;
+  menu?: ActionMenu;
+}
+
+interface ActionMenu {
+  x: number;
+  y: number;
+  width: number;
+  row: number;
+  selected: number;
+  window: WaylandWindow;
+  actions: { title: string; run: () => void }[];
+}
+
+function menuView(menu: ActionMenu): CompositionRenderable {
+  const { x, y, width, row, actions, selected } = menu;
+  const height = row * (actions.length + 1);
+  return (
+    <>
+      <Solid
+        x={x + 3}
+        y={y + 4}
+        width={width}
+        height={height}
+        color="#00000055"
+      />
+      <Solid
+        x={x - 1}
+        y={y - 1}
+        width={width + 2}
+        height={height + 2}
+        color="#9fbacc"
+      />
+      <Solid x={x} y={y} width={width} height={height} color="#102337" />
+      <Solid x={x} y={y + row} width={width} height={1} color="#53728b" />
+      {selected >= 0 ? (
+        <Solid
+          x={x + 2}
+          y={y + (selected + 1) * row + 1}
+          width={width - 4}
+          height={row - 2}
+          color={selected === actions.length - 1 ? "#a43c36" : "#236497"}
+        />
+      ) : null}
+    </>
+  );
 }
 
 interface CellLayout {
@@ -197,6 +244,24 @@ export function createAltTab(
       announce(null);
       return;
     }
+    if (next.menu) {
+      const { x, y, width, row, window, actions, selected } = next.menu;
+      announce({
+        output: output.name,
+        selected: selected + 1,
+        titleHeight: row,
+        cells: [
+          window.title.peek(),
+          ...actions.map((action) => action.title),
+        ].map((title, i) => ({
+          x,
+          y: y + i * row,
+          width,
+          title,
+        })),
+      });
+      return;
+    }
     if (next.flip) {
       const { width, height } = outputLogicalSize(output);
       announce({
@@ -238,7 +303,8 @@ export function createAltTab(
     if (!outputs.some((output) => output.name === current.outputName)) {
       close(false);
     } else if (changed.some((output) => output.name === current.outputName)) {
-      setSession(current);
+      if (current.menu) close(false);
+      else setSession(current);
     }
   });
   let layout: PanelLayout | null = null;
@@ -246,7 +312,7 @@ export function createAltTab(
 
   function close(activate: boolean, clicked?: number): void {
     const current = session.peek();
-    if (current?.flip) exitFlip(current);
+    if (current?.flip) exitFlip({ ...current, menu: undefined });
     setSession(null);
     layout = null;
     pickStack = null;
@@ -324,6 +390,89 @@ export function createAltTab(
     return null;
   }
 
+  function showMenu(
+    current: Session,
+    index: number,
+    x: number,
+    y: number,
+  ): void {
+    const output = COMPOSITOR.output.get(current.outputName);
+    const window = current.windows[index];
+    if (!output || manager.windowById(window.id) !== window)
+      return close(false);
+    const actions: ActionMenu["actions"] = [
+      { title: "Switch to", run: () => manager.activate(window) },
+    ];
+    if (!window.state[WIN_MINIMIZED].peek()) {
+      actions.push({
+        title: "Minimize",
+        run: () => manager.setMinimized(window, true),
+      });
+    }
+    if (window.state[WIN_FULLSCREEN].peek()) {
+      actions.push({
+        title: "Exit full screen",
+        run: () => manager.setFullscreen(window, false),
+      });
+    } else if (window.isResizable.peek() && !window.isTransient.peek()) {
+      const maximized = window.state[WIN_MAXIMIZED].peek();
+      actions.push({
+        title: maximized ? "Restore" : "Maximize",
+        run: () => {
+          manager.activate(window);
+          manager.setMaximized(window, !maximized);
+        },
+      });
+      for (const side of ["left", "right"] as const) {
+        actions.push({
+          title: "Snap " + side,
+          run: () => {
+            manager.activate(window);
+            manager.snap(window, side, current.outputName);
+          },
+        });
+      }
+    }
+    actions.push({ title: "Close window", run: () => window.close() });
+    const size = outputLogicalSize(output);
+    const width = Math.min(224, size.width - 12);
+    const row = Math.min(
+      30,
+      Math.floor((size.height - 12) / (actions.length + 1)),
+    );
+    const menu = {
+      x: Math.max(6, Math.min(x - output.position.x, size.width - width - 6)),
+      y: Math.max(
+        6,
+        Math.min(
+          y - output.position.y,
+          size.height - row * (actions.length + 1) - 6,
+        ),
+      ),
+      width,
+      row,
+      window,
+      actions,
+      selected: -1,
+    };
+    setSession({ ...current, hovered: index, menu });
+  }
+
+  function menuRow(menu: ActionMenu, x: number, y: number): number {
+    const current = session.peek();
+    const output = current && COMPOSITOR.output.get(current.outputName);
+    if (!output) return -1;
+    const dx = x - output.position.x - menu.x;
+    const index = Math.floor((y - output.position.y - menu.y) / menu.row) - 1;
+    return dx >= 0 && dx < menu.width && menu.actions[index] ? index : -1;
+  }
+
+  function choose(menu: ActionMenu, index: number): void {
+    close(false);
+    if (manager.windowById(menu.window.id) === menu.window)
+      menu.actions[index]?.run();
+  }
+
   manager.suggest = (source, side, output) => {
     if (!session.peek()) open(0, { source, side }, output);
   };
@@ -398,6 +547,26 @@ export function createAltTab(
     let scroll = 0;
     grab = COMPOSITOR.input.grab({
       onKey(event) {
+        const current = session.peek();
+        if (current?.menu) {
+          if (event.state === "released") return;
+          const menu = current.menu;
+          const count = menu.actions.length;
+          if (event.key === "Escape") {
+            if (event.modifiers.super)
+              setSession({ ...current, menu: undefined, hovered: undefined });
+            else close(false);
+          } else if (event.key === "Return" || event.key === "space") {
+            choose(menu, Math.max(0, menu.selected));
+          } else if (event.key === "Down" || event.key === "Up") {
+            const selected =
+              event.key === "Down"
+                ? wrap(menu.selected + 1, count)
+                : wrap(Math.max(0, menu.selected) - 1, count);
+            setSession({ ...current, menu: { ...menu, selected } });
+          }
+          return;
+        }
         if (event.state === "released") {
           const modifier = flip ? "Super" : "Alt";
           if (
@@ -433,6 +602,7 @@ export function createAltTab(
         }
       },
       onScroll(event) {
+        if (session.peek()?.menu) return;
         const vertical = Math.abs(event.deltaY) >= Math.abs(event.deltaX);
         const ticks = vertical ? event.discreteY : event.discreteX;
         const pixels = vertical ? event.deltaY : event.deltaX;
@@ -446,9 +616,19 @@ export function createAltTab(
         }
       },
       onPointerMotion(event) {
-        const index = selectAt(event.position.x, event.position.y);
         const current = session.peek();
         if (!current) return;
+        if (current.menu) {
+          const selected = menuRow(
+            current.menu,
+            event.position.x,
+            event.position.y,
+          );
+          if (selected !== current.menu.selected)
+            setSession({ ...current, menu: { ...current.menu, selected } });
+          return;
+        }
+        const index = selectAt(event.position.x, event.position.y);
         if (current.flip) {
           const hovered = index ?? undefined;
           if (current.hovered !== hovered) setSession({ ...current, hovered });
@@ -460,7 +640,21 @@ export function createAltTab(
         if (event.state !== "pressed") {
           return;
         }
-        const index = selectAt(event.position.x, event.position.y);
+        const current = session.peek();
+        if (!current) return;
+        const { x, y } = event.position;
+        if (current.menu) {
+          choose(
+            current.menu,
+            event.button === 272 ? menuRow(current.menu, x, y) : -1,
+          );
+          return;
+        }
+        const index = selectAt(x, y);
+        if (flip && event.button === 273 && index !== null) {
+          showMenu(current, index, x, y);
+          return;
+        }
         if (index === null || (flip && event.button !== 272)) {
           close(false);
           return;
@@ -622,6 +816,7 @@ export function createAltTab(
             />
           ))}
         </Scene3D>
+        {current.menu ? menuView(current.menu) : null}
         <Layers layers={["overlay"]} />
         <LayerPopups />
       </>

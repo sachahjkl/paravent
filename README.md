@@ -470,7 +470,7 @@ running one.
 | `Alt`+`F4`                        | Close the focused window; on the desktop, Shut Down Windows                                           |
 | `Super`+`Shift`+`E`               | Shut Down Windows                                                                                     |
 | `Alt`+`Tab` / `Alt`+`Shift`+`Tab` | Switch window                                                                                         |
-| `Super`+`Tab`                     | Flip 3D (enable in Window Placement). Hold Super and scroll or click a preview. Right-click cancels   |
+| `Super`+`Tab`                     | Flip 3D (enable in Window Placement). Scroll or click a preview. Right-click for window actions       |
 | `Super`+`Up`                      | Maximise                                                                                              |
 | `Super`+`Down`                    | Restore a maximised window, else minimise                                                             |
 | `Super`+`Left` / `Super`+`Right`  | Snap to that side; again, to the next screen; from the other side, restore                            |
