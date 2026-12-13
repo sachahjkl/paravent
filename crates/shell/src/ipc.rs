@@ -260,29 +260,29 @@ fn wait(
     }
 }
 
-/// Listens for commands. Call once, from the root.
-pub fn serve() {
+/// Hold the lock for the shell's lifetime, including stale socket cleanup.
+pub fn listen() -> std::io::Result<(std::fs::File, UnixListener)> {
     let path = socket();
-    // Someone else listening means another shell is running; a file with no one behind it is
-    // left over from one that died.
-    if UnixStream::connect(&path).is_ok() {
-        eprintln!(
-            "shojiwm-shell: another one is running at {}",
-            path.display()
-        );
-        return;
-    }
-    let _ = std::fs::remove_file(&path);
+    let lock = std::fs::File::options()
+        .create(true)
+        .append(true)
+        .open(path.with_extension("lock"))?;
+    lock.try_lock().map_err(std::io::Error::from)?;
     let listener = match UnixListener::bind(&path) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!(
-                "shojiwm-shell: no command socket at {}: {e}",
-                path.display()
-            );
-            return;
-        }
+        Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => match UnixStream::connect(&path) {
+            Err(err) if err.kind() == std::io::ErrorKind::ConnectionRefused => {
+                std::fs::remove_file(&path)?;
+                UnixListener::bind(&path)?
+            }
+            _ => return Err(e),
+        },
+        result => result?,
     };
+    Ok((lock, listener))
+}
+
+/// Listens for commands. Call once, from the root.
+pub fn serve(listener: UnixListener) {
     let calls = ui_channel(receive);
     std::thread::Builder::new()
         .name("shojiwm-shell ipc".into())

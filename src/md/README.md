@@ -17,6 +17,9 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
 
 ## Subtleties
 
+- **One shell per Wayland display.** Claim the command socket before opening any surfaces.
+  Serialize stale socket cleanup so two starts cannot both create taskbars.
+
 - **The shell talks to the compositor configuration** over a socket (`compositor.rs` `share(...)`
   to `peek.tsx` `server.handle(...)`). Every value has a default on the TypeScript side, so the
   compositor behaves well before the shell sends anything.

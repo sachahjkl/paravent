@@ -42,6 +42,12 @@ use anti_webui::shell::prelude::*;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
+        println!(
+            "Usage: shojiwm-shell [msg TARGET FUNCTION [ARGS...] | greeter | pick-source | presentation-guard]"
+        );
+        return;
+    }
     if args.first().map(String::as_str) == Some("presentation-guard") {
         if let Err(e) = status::presentation_guard() {
             eprintln!("Presentation mode: {e}");
@@ -67,13 +73,24 @@ fn main() {
         }
         return;
     }
+    if !args.is_empty() {
+        eprintln!("shojiwm-shell: unknown command. Use --help for usage.");
+        std::process::exit(2);
+    }
+    let (_lock, listener) = match ipc::listen() {
+        Ok(instance) => instance,
+        Err(e) => {
+            eprintln!("shojiwm-shell: {e}");
+            std::process::exit(1);
+        }
+    };
     // Read on the settings thread while the shell connects to the compositor.
     settings::preload();
     let result = Shell::new()
         .namespace("shojiwm-shell")
         .app_id("shojiwm-shell")
-        .run(|| {
-            ipc::serve();
+        .run(move || {
+            ipc::serve(listener);
             compositor::share_settings();
             sun::install();
             tab_preview::install();
