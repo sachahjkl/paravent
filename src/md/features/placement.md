@@ -19,9 +19,13 @@ all windows to desktop one without restoring minimized windows. The overview
 uses explicit window lists so it can draw hidden desktops without activating them.
 
 Flip 3D shares the window switcher's recent list, selection and input grab.
-Only Super release accepts the stack. Alt release remains specific to the
-grid. Draw at most six live planes, back to front. Keep the selected title
-on the shell overlay, outside the perspective transform.
+Super release accepts the front window. Alt release remains specific to the
+grid. The wheel rotates the stack. Accumulate partial wheel and touchpad
+steps within a grab. Hover highlights a plane without moving the target
+under the pointer. A left click accepts that plane. A miss or right click cancels.
+Draw at most six live planes, back to front. Pick with the same camera and
+transforms, excluding the transparent texture margin. Keep the title on
+the shell overlay, outside the perspective transform.
 Output notifications can arrive during the grab. Cancel only if the
 selected screen disappears. Recompute the overlay on a mode change.
 

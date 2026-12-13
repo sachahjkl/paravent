@@ -18,6 +18,7 @@ import {
   LayerPopups,
   Plane,
   Scene3D,
+  pickPlane,
   screenCamera,
   transform3d,
   Layers,
@@ -64,6 +65,7 @@ interface Session {
   outputName: string;
   windows: WaylandWindow[];
   index: number;
+  hovered?: number;
 }
 
 interface CellLayout {
@@ -169,7 +171,7 @@ export function createAltTab(
             x: Math.round(width * 0.2),
             y: Math.round(height * 0.91),
             width: Math.round(width * 0.6),
-            title: next.windows[next.index].title.peek(),
+            title: next.windows[next.hovered ?? next.index].title.peek(),
           },
         ],
       });
@@ -203,17 +205,19 @@ export function createAltTab(
     }
   });
   let layout: PanelLayout | null = null;
+  let pickStack: ((x: number, y: number) => number | null) | null = null;
 
-  function close(activate: boolean): void {
+  function close(activate: boolean, clicked?: number): void {
     const current = session.peek();
     setSession(null);
     layout = null;
+    pickStack = null;
     grab?.release();
     grab = null;
     if (!current) {
       return;
     }
-    const window = current.windows[current.index];
+    const window = current.windows[clicked ?? current.index];
     if (activate && window && manager.windowById(window.id) === window) {
       if (current.fill) {
         const { source, side } = current.fill;
@@ -238,12 +242,12 @@ export function createAltTab(
     }
     const count = current.windows.length;
     const index = (((current.index + delta) % count) + count) % count;
-    setSession({ ...current, index });
+    setSession({ ...current, index, hovered: undefined });
   }
 
   function selectAt(x: number, y: number): number | null {
     const current = session.peek();
-    if (!current || !layout) {
+    if (!current) {
       return null;
     }
     const output = COMPOSITOR.output.get(current.outputName);
@@ -252,6 +256,8 @@ export function createAltTab(
     }
     const localX = x - output.position.x;
     const localY = y - output.position.y;
+    if (current.flip) return pickStack?.(localX, localY) ?? null;
+    if (!layout) return null;
     for (const [index, cell] of layout.cells.entries()) {
       if (
         localX >= cell.x &&
@@ -320,6 +326,7 @@ export function createAltTab(
       index: ((delta % count) + count) % count,
     });
 
+    let scroll = 0;
     grab = COMPOSITOR.input.grab({
       onKey(event) {
         if (event.state === "released") {
@@ -356,10 +363,27 @@ export function createAltTab(
             break;
         }
       },
+      onScroll(event) {
+        const vertical = Math.abs(event.deltaY) >= Math.abs(event.deltaX);
+        const ticks = vertical ? event.discreteY : event.discreteX;
+        const pixels = vertical ? event.deltaY : event.deltaX;
+        const delta = ticks ? ticks / 120 : pixels / 48;
+        if (scroll * delta < 0 || !delta) scroll = 0;
+        scroll += delta;
+        const steps = Math.trunc(scroll);
+        if (steps) {
+          scroll -= steps;
+          step(steps);
+        }
+      },
       onPointerMotion(event) {
         const index = selectAt(event.position.x, event.position.y);
         const current = session.peek();
-        if (index !== null && current && index !== current.index) {
+        if (!current) return;
+        if (current.flip) {
+          const hovered = index ?? undefined;
+          if (current.hovered !== hovered) setSession({ ...current, hovered });
+        } else if (index !== null && index !== current.index) {
           setSession({ ...current, index });
         }
       },
@@ -367,25 +391,18 @@ export function createAltTab(
         if (event.state !== "pressed") {
           return;
         }
-        if (flip) {
-          close(event.button === 272);
-          return;
-        }
         const index = selectAt(event.position.x, event.position.y);
-        if (index === null) {
+        if (index === null || (flip && event.button !== 272)) {
           close(false);
           return;
         }
-        const current = session.peek();
-        if (current) {
-          setSession({ ...current, index });
-        }
-        close(true);
+        close(true, index);
       },
       onCancel() {
         grab = null;
         setSession(null);
         layout = null;
+        pickStack = null;
       },
     });
   }
@@ -441,40 +458,63 @@ export function createAltTab(
   function stack(output: OutputInfo, current: Session): CompositionRenderable {
     const { width, height } = outputLogicalSize(output);
     const count = Math.min(6, current.windows.length);
+    const camera = screenCamera(output);
+    const planes = Array.from({ length: count }, (_, i) => {
+      const depth = count - 1 - i;
+      const index = (current.index + depth) % current.windows.length;
+      const window = current.windows[index];
+      const { texture, textureWidth, textureHeight } = preview(output, window);
+      const scale = Math.min(
+        (width * 0.57) / textureWidth,
+        (height * 0.61) / textureHeight,
+        1.5,
+      );
+      const transform = transform3d()
+        .translate(
+          width * (0.105 - depth * 0.094),
+          height * (depth * 0.055 - 0.045),
+          -height * (0.08 + depth * 0.092),
+        )
+        .rotateY(-25);
+      return {
+        index,
+        depth,
+        texture,
+        transform,
+        width: textureWidth * scale,
+        height: textureHeight * scale,
+        hit: {
+          transform,
+          width: window.rect.width * scale,
+          height: window.rect.height * scale,
+        },
+      };
+    });
+    const targets = planes.map((plane) => plane.hit);
+    pickStack = (x, y) => {
+      const hit = pickPlane(camera, { width, height }, targets, x, y);
+      return hit === null ? null : planes[hit].index;
+    };
     return (
       <>
         <Layers layers={["background", "bottom"]} />
         <Solid color="#061526aa" />
-        <Scene3D camera={screenCamera(output)}>
-          {Array.from({ length: count }, (_, i) => {
-            const depth = count - 1 - i;
-            const window =
-              current.windows[(current.index + depth) % current.windows.length];
-            const { texture, textureWidth, textureHeight } = preview(
-              output,
-              window,
-            );
-            const scale = Math.min(
-              (width * 0.57) / textureWidth,
-              (height * 0.61) / textureHeight,
-              1.5,
-            );
-            return (
-              <Plane
-                texture={texture}
-                width={textureWidth * scale}
-                height={textureHeight * scale}
-                opacity={1 - depth * 0.08}
-                transform={transform3d()
-                  .translate(
-                    width * (0.105 - depth * 0.094),
-                    height * (depth * 0.055 - 0.045),
-                    -height * (0.08 + depth * 0.092),
-                  )
-                  .rotateY(-25)}
-              />
-            );
-          })}
+        <Scene3D camera={camera}>
+          {planes.map((plane) => (
+            <Plane
+              texture={plane.texture}
+              width={plane.width}
+              height={plane.height}
+              opacity={
+                current.hovered === undefined
+                  ? 1 - plane.depth * 0.08
+                  : current.hovered === plane.index
+                    ? 1
+                    : 0.65
+              }
+              transform={plane.transform}
+            />
+          ))}
         </Scene3D>
         <Layers layers={["overlay"]} />
         <LayerPopups />
