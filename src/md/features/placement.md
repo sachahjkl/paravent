@@ -23,7 +23,12 @@ Super release accepts the front window. Alt release remains specific to the
 grid. The wheel rotates the stack. Accumulate partial wheel and touchpad
 steps within a grab. Hover highlights a plane without moving the target
 under the pointer. A left click accepts that plane. A miss or right click cancels.
-Draw at most six live planes, back to front. Pick with the same camera and
+The target index changes immediately. Animate a continuous position toward
+it, without wrapping at the ends of the list or queuing wheel events.
+Six previews rest in the stack. During a step one extra plane fades in at
+the back as the front one flies past. Reuse its texture on short lists.
+Give focus back before the exit animation. A new grab interrupts that exit.
+Pick with the same camera and
 transforms, excluding the transparent texture margin. Keep the title on
 the shell overlay, outside the perspective transform.
 Output notifications can arrive during the grab. Cancel only if the

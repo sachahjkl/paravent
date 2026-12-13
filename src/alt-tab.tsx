@@ -13,6 +13,7 @@
  */
 
 import { createOverview } from "./overview";
+import { motion } from "./motion";
 import {
   COMPOSITOR,
   LayerPopups,
@@ -25,7 +26,11 @@ import {
   Solid,
   TextureView,
   Windows,
+  animationVariable,
   computed,
+  createAnimationController,
+  cubicBezier,
+  markRuntimeDirty,
   outputLogicalSize,
   renderTexture,
   signal,
@@ -58,6 +63,13 @@ const PANEL = {
 const TEXTURE_MARGIN = 40;
 /** A composition may declare at most 64 textures. Stay well under it. */
 const MAX_WINDOWS = 24;
+const REVEAL = animationVariable("flip-reveal");
+const POSITION = animationVariable("flip-position");
+const glide = cubicBezier(0.32, 0.18, 0.28, 1);
+
+function wrap(index: number, count: number): number {
+  return ((index % count) + count) % count;
+}
 
 interface Session {
   flip: boolean;
@@ -150,7 +162,32 @@ export function createAltTab(
   announce: (titles: AltTabTitles | null) => void,
 ): AltTab {
   const [session, setPanel] = signal<Session | null>(null);
+  const [leaving, setLeaving] = signal<Session | null>(null);
+  const animation = createAnimationController(markRuntimeDirty);
+  const reveal = animation.variable(REVEAL);
+  const position = animation.variable(POSITION);
+  let destination = 0;
   const overview = createOverview(manager, announce);
+
+  function resetFlip(): void {
+    animation.stop(REVEAL);
+    animation.stop(POSITION);
+    setLeaving(null);
+  }
+
+  function exitFlip(current: Session): void {
+    const duration = motion(190 * reveal.peek());
+    if (!duration || !COMPOSITOR.output.get(current.outputName)) {
+      resetFlip();
+      return;
+    }
+    setLeaving(current);
+    void animation
+      .start(REVEAL, { duration, to: 0, easing: glide })
+      .then((done) => {
+        if (done && leaving.peek() === current) resetFlip();
+      });
+  }
 
   /** Sets the panel's state and tells the shell its titles (null: closed). */
   function setSession(next: Session | null): void {
@@ -209,6 +246,7 @@ export function createAltTab(
 
   function close(activate: boolean, clicked?: number): void {
     const current = session.peek();
+    if (current?.flip) exitFlip(current);
     setSession(null);
     layout = null;
     pickStack = null;
@@ -241,7 +279,22 @@ export function createAltTab(
       return;
     }
     const count = current.windows.length;
-    const index = (((current.index + delta) % count) + count) % count;
+    if (count === 1) return;
+    const index = wrap(current.index + delta, count);
+    if (current.flip) {
+      // Keep the destination unwrapped so a step across zero travels one slot.
+      destination += delta;
+      const duration = motion(285);
+      if (duration) {
+        void animation.start(POSITION, {
+          to: destination,
+          duration,
+          easing: glide,
+        });
+      } else {
+        animation.set(POSITION, destination);
+      }
+    }
     setSession({ ...current, index, hovered: undefined });
   }
 
@@ -318,12 +371,28 @@ export function createAltTab(
       windows.length = visible.length;
     }
     const count = windows.length;
+    resetFlip();
+    if (flip) {
+      destination = wrap(delta, count);
+      animation.set(POSITION, destination);
+      const duration = motion(300);
+      if (duration) {
+        void animation.start(REVEAL, {
+          from: 0,
+          to: 1,
+          duration,
+          easing: glide,
+        });
+      } else {
+        animation.set(REVEAL, 1);
+      }
+    }
     setSession({
       flip,
       fill,
       outputName,
       windows,
-      index: ((delta % count) + count) % count,
+      index: wrap(delta, count),
     });
 
     let scroll = 0;
@@ -400,6 +469,7 @@ export function createAltTab(
       },
       onCancel() {
         grab = null;
+        resetFlip();
         setSession(null);
         layout = null;
         pickStack = null;
@@ -457,28 +527,51 @@ export function createAltTab(
 
   function stack(output: OutputInfo, current: Session): CompositionRenderable {
     const { width, height } = outputLogicalSize(output);
+    const progress = reveal();
+    const cursor = position();
+    const front = Math.floor(cursor);
     const count = Math.min(6, current.windows.length);
+    const last = cursor === front ? count - 1 : count;
     const camera = screenCamera(output);
-    const planes = Array.from({ length: count }, (_, i) => {
-      const depth = count - 1 - i;
-      const index = (current.index + depth) % current.windows.length;
+    const previews = new Map<number, ReturnType<typeof preview>>();
+    const planes = Array.from({ length: last + 1 }, (_, i) => {
+      const slot = front + last - i;
+      const depth = slot - cursor;
+      const index = wrap(slot, current.windows.length);
       const window = current.windows[index];
-      const { texture, textureWidth, textureHeight } = preview(output, window);
-      const scale = Math.min(
+      const image = previews.get(index) ?? preview(output, window);
+      previews.set(index, image);
+      const { texture, textureWidth, textureHeight } = image;
+      const fit = Math.min(
         (width * 0.57) / textureWidth,
         (height * 0.61) / textureHeight,
         1.5,
       );
+      const scale = 1 + (fit - 1) * progress;
+      const fly = Math.max(0, -depth);
+      const rect = window.rect;
+      const x = rect.x - output.position.x + rect.width / 2 - width / 2;
+      const y = height / 2 - (rect.y - output.position.y + rect.height / 2);
+      const opacity = Math.min(1, count - depth, 1 - fly * fly);
       const transform = transform3d()
         .translate(
-          width * (0.105 - depth * 0.094),
-          height * (depth * 0.055 - 0.045),
-          -height * (0.08 + depth * 0.092),
+          x * (1 - progress) +
+            width * (0.105 - depth * 0.094 + fly * 0.32) * progress,
+          y * (1 - progress) +
+            height * (depth * 0.055 - 0.045 - fly * 0.14) * progress,
+          -height * (0.08 + depth * 0.092 - fly * 0.16) * progress,
         )
-        .rotateY(-25);
+        .rotateY((-25 - fly * 18) * progress);
       return {
         index,
-        depth,
+        opacity:
+          opacity *
+          progress *
+          (current.hovered === undefined
+            ? 1 - Math.max(0, depth) * 0.08
+            : current.hovered === index
+              ? 1
+              : 0.65),
         texture,
         transform,
         width: textureWidth * scale,
@@ -490,28 +583,41 @@ export function createAltTab(
         },
       };
     });
-    const targets = planes.map((plane) => plane.hit);
-    pickStack = (x, y) => {
-      const hit = pickPlane(camera, { width, height }, targets, x, y);
-      return hit === null ? null : planes[hit].index;
-    };
+    if (!leaving()) {
+      const visible = planes.filter((plane) => plane.opacity > 0.1);
+      const targets = visible.map((plane) => plane.hit);
+      pickStack = (x, y) => {
+        const hit = pickPlane(camera, { width, height }, targets, x, y);
+        return hit === null ? null : visible[hit].index;
+      };
+    }
     return (
       <>
         <Layers layers={["background", "bottom"]} />
-        <Solid color="#061526aa" />
+        {progress < 1 ? (
+          <TextureView
+            texture={renderTexture({
+              key: "flip-desktop",
+              content: (
+                <>
+                  <Windows />
+                  <Layers layers={["top"]} />
+                </>
+              ),
+            })}
+            width={width}
+            height={height}
+            opacity={1 - progress}
+          />
+        ) : null}
+        <Solid color={[0.024, 0.082, 0.149, (progress * 2) / 3]} />
         <Scene3D camera={camera}>
           {planes.map((plane) => (
             <Plane
               texture={plane.texture}
               width={plane.width}
               height={plane.height}
-              opacity={
-                current.hovered === undefined
-                  ? 1 - plane.depth * 0.08
-                  : current.hovered === plane.index
-                    ? 1
-                    : 0.65
-              }
+              opacity={plane.opacity}
               transform={plane.transform}
             />
           ))}
@@ -525,7 +631,7 @@ export function createAltTab(
   function compose(output: OutputInfo): CompositionRenderable | null {
     const desktops = overview.compose(output);
     if (desktops) return desktops;
-    const current = session();
+    const current = session() ?? leaving();
     if (!current || current.outputName !== output.name) {
       return null;
     }
@@ -596,7 +702,7 @@ export function createAltTab(
     },
     open,
     compose,
-    blurSuspended: computed(() => session() !== null),
+    blurSuspended: computed(() => session() !== null || leaving() !== null),
     selectedWindowId: computed(() => {
       const current = session();
       return current ? (current.windows[current.index]?.id ?? null) : null;
