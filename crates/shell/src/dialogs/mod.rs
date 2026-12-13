@@ -270,19 +270,47 @@ pub fn install() {
     });
 }
 
-/// Whether nothing has been touched for the screen saver's minutes, while a screen saver is
-/// chosen. The watch is made again when the minutes change.
+fn steam_game(app_id: &str, minimized: bool) -> bool {
+    !minimized
+        && app_id.strip_prefix("steam_app_").is_some_and(|id| {
+            id.bytes().all(|b| b.is_ascii_digit()) && id.bytes().any(|b| b != b'0')
+        })
+}
+
 fn follow_idle() -> Signal<bool> {
+    // Title and output changes must not restart the idle watch.
+    let playing = memo(|| {
+        toplevels()
+            .active()
+            .is_some_and(|window| steam_game(&window.app_id, window.minimized))
+    });
+    watch_idle(
+        move || {
+            let (chosen, minutes) =
+                settings().with(|s| (s.screensaver != "none", s.screensaver_minutes));
+            (chosen && !crate::status::presenting() && !playing.get())
+                .then(|| Duration::from_secs(minutes.max(1) as u64 * 60))
+        },
+        |delay| {
+            let away = idle(delay);
+            move || away.is_idle()
+        },
+    )
+}
+
+fn watch_idle<F: Fn() -> bool + 'static>(
+    delay: impl Fn() -> Option<Duration> + 'static,
+    start: impl Fn(Duration) -> F + 'static,
+) -> Signal<bool> {
     let idle_now = signal(false);
     effect(move || {
-        let (chosen, minutes) =
-            settings().with(|s| (s.screensaver != "none", s.screensaver_minutes));
-        if !chosen || crate::status::presenting() {
+        // Re-running this effect drops the child and its Idle before a new timeout starts.
+        if let Some(delay) = delay() {
+            let is_idle = start(delay);
+            effect(move || idle_now.set(is_idle()));
+        } else {
             idle_now.set(false);
-            return;
         }
-        let away = idle(Duration::from_secs(minutes.max(1) as u64 * 60));
-        effect(move || idle_now.set(away.is_idle()));
     });
     idle_now
 }
@@ -352,4 +380,63 @@ fn install_ipc() {
         }
         _ => Err(format!("no function {function}")),
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn only_visible_steam_games_suspend_the_saver() {
+        assert!(steam_game("steam_app_1426210", false));
+        assert!(!steam_game("steam_app_1426210", true));
+        for id in [
+            "steam",
+            "steam_app_",
+            "steam_app_00",
+            "steam_app_+1",
+            "steam_app_1x",
+        ] {
+            assert!(!steam_game(id, false), "{id}");
+        }
+    }
+
+    #[test]
+    fn leaving_a_game_replaces_the_idle_watch() {
+        let (_, owner) = create_root(|| {
+            let active = signal(Some("editor"));
+            let playing = memo(move || active.get().is_some_and(|id| steam_game(id, false)));
+            let delay = Duration::from_secs(300);
+            let timers = [signal(false), signal(false), signal(false)];
+            let starts = Rc::new(Cell::new(0));
+            let count = starts.clone();
+            let away = watch_idle(
+                move || (!playing.get()).then_some(delay),
+                move |timeout| {
+                    assert_eq!(timeout, delay);
+                    let index = count.get();
+                    count.set(index + 1);
+                    move || timers[index].get()
+                },
+            );
+            active.set(Some("browser"));
+            assert_eq!(starts.get(), 1);
+            for (index, next) in [Some("editor"), None].into_iter().enumerate() {
+                timers[index].set(true);
+                assert!(away.get());
+                active.set(Some("steam_app_1426210"));
+                assert!(!away.get());
+                active.set(next);
+                assert_eq!(starts.get(), index + 2);
+                assert!(!away.get());
+                timers[index].set(false);
+                timers[index].set(true);
+                assert!(!away.get());
+            }
+            timers[2].set(true);
+            assert!(away.get());
+        });
+        owner.dispose();
+    }
 }

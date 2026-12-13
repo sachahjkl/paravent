@@ -4,6 +4,12 @@ The screen saver runs after the chosen minutes without input, on every screen, u
 moves or a key is pressed (`dialogs/mod.rs`, one overlay layer per screen). The Control Panel's
 Lock screen page chooses it, shows it live in a small monitor, and holds its options.
 
+Controller input can leave the Wayland seat idle. While a Steam game has focus and is not
+minimized, drop the automatic saver's idle watch. Match `steam_app_` followed by a positive
+decimal number, even in a window. Track only changes to this decision: a title change must
+not restart the delay. When the game loses focus or closes, a new Wayland idle notification
+starts the full delay. Manual previews and the lock screen have their own triggers.
+
 ## One saver, one module
 
 Aquarium uses the shared mesh batches for fish, moving fins, leaves, stones
