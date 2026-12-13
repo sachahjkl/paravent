@@ -356,7 +356,7 @@ pub fn cp_link(label: impl IntoTextSource, large: bool, on_click: impl Fn() + 's
     cp_link_tinted(label, large, || scheme().link2, on_click)
 }
 
-/// A link in a colour of its own, as a Kernel category gives its links.
+/// A link with a custom text colour.
 pub fn cp_link_tinted(
     label: impl IntoTextSource,
     large: bool,

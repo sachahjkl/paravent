@@ -6,7 +6,7 @@ Code: `crates/shell/src/control_panel/` (`mod.rs` the window, `home.rs` the home
 ## Purpose
 
 Windows 7's Control Panel: a normal window that the compositor frames, moves and resizes. Its
-home page shows the categories in two columns when the window is wide enough, else in one.
+home page gives each category one icon, a heading and links to common tasks.
 
 ## Design
 
@@ -115,17 +115,20 @@ home page shows the categories in two columns when the window is wide enough, el
   Each running item has its own row, but instances of one program share a visibility setting.
 - **The first size comes from the screen.** The window opens at 1000 × 680 logical pixels, at
   most 90 % of the main screen's width and 85 % of its height less the taskbar, and at least its
-  minimum size. 1000 pixels show the home page in two columns: the pane of links (210), the
-  page's margins (56), the scroll bar's gutter (17) and two columns of 300 with their gap of 40.
-  The old 860 pixels gave the page 594 pixels, below the two columns' 640.
+  minimum size. The initial width leaves room for two columns on the home page.
 - **The last size is kept** in memory (`state::kept_size`), for the next time the window opens
   in the session. The compositor keeps the place (`window-manager.ts`, `lastPlace`, per program
   and, for the shell's windows, per title).
 - **A minimum size** (640 × 420) goes to the compositor with the window (`min_size`): the frame
   stops there.
-- **The layout decides the column count, in the pass that gives the width.** Each category is
-  a flex item with a basis of 300 pixels and a grow of 1, in a row that wraps. Two fit from
-  640 pixels, and then each takes half. No code reads a width to choose the columns.
+- **Show navigation once.** Home and search use the full page. Settings pages keep a
+  separate scrolling pane so the last link stays reachable in a short window.
+- **Balance by task count.** Pair the two seven-task lists. Divide the shorter lists
+  between two independent stacks in a second pair. Wrap whole pairs first, then stacks,
+  to get four, two or one column in one layout pass. If each half wraps first, an odd
+  width can give only one half room for two columns.
+  Shared rows left gaps below short lists and stretched the last two categories.
+  Icons distinguish categories. Use one heading colour so all category links look alike.
 - **The page's scroll bar always has its gutter** (`aero_scroll_gutter`): the width of the
   page does not change when the bar comes or goes.
 

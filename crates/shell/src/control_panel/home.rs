@@ -4,17 +4,12 @@
 use super::state::{self, FoundTask};
 use super::{heading, heading_text, note_box, path_steps};
 use crate::paths::asset;
-use crate::theme::{scheme, theme};
-use crate::ui::{cp_link, cp_link_marked, cp_link_tinted};
+use crate::ui::{cp_link, cp_link_marked};
 use anti_webui::prelude::*;
 
-/// The room between the two columns of categories, and between their rows.
-const COLUMN_GAP: f32 = 40.0;
-const ROW_GAP: f32 = 26.0;
-/// The width a category asks for. Two of them and the gap fit from 640 pixels: the row then
-/// holds two columns, each half of it; below that, one.
-const CATEGORY_BASIS: f32 = 300.0;
-/// The side of a category's icon.
+const COLUMN_GAP: f32 = 32.0;
+const CATEGORY_GAP: f32 = 20.0;
+const COLUMN_WIDTH: f32 = 370.0;
 const CATEGORY_ICON: f32 = 48.0;
 
 /// A category of the home page: its icon (a picture of `assets/icons`), its name, the page its
@@ -26,87 +21,88 @@ struct Category {
     links: &'static [(&'static str, &'static str)],
 }
 
-const CATEGORIES: &[Category] = &[
-    Category {
-        icon: "pictures",
-        name: "Appearance and Personalization",
-        target: "appearance",
-        links: &[
-            ("Choose light or dark", "appearance"),
-            ("Change desktop background", "background"),
-            ("Choose desktop gadgets", "gadgets"),
-            ("Taskbar and Start menu", "taskbar"),
-            ("Arrange windows on your screens", "placement"),
-            ("Notification area icons", "notifications"),
-        ],
-    },
-    Category {
-        icon: "control-panel",
-        name: "User Accounts",
-        target: "account",
-        links: &[
-            ("Change your account picture", "account"),
-            ("Lock screen and its picture", "lockscreen"),
-        ],
-    },
-    Category {
-        icon: "folder-open",
-        name: "Files and Folders",
-        target: "files",
-        links: &[
-            ("Preview files with Space", "files"),
-            ("Recycle Bin and Start menu search", "files"),
-        ],
-    },
-    Category {
-        icon: "calendar",
-        name: "Clock and Region",
-        target: "clock",
-        links: &[("Change the clock format", "clock")],
-    },
-    Category {
-        icon: "run",
-        name: "Ease of Access",
-        target: "ease",
-        links: &[("Turn off all unnecessary animations", "ease")],
-    },
-    Category {
-        icon: "computer",
-        name: "System",
-        target: "about",
-        links: &[
-            (
-                "Choose the programs that open your files and links",
-                "defaults",
-            ),
-            ("Choose the programs that start when you log on", "startup"),
-            ("Task Manager", "tasks"),
-            ("Maintenance and recovery", "maintenance"),
-            ("Fonts", "fonts"),
-            ("Certificates", "certificates"),
-            ("About this desktop", "about"),
-        ],
-    },
-    Category {
-        icon: "headphones",
-        name: "Hardware and Sound",
-        target: "devices",
-        links: &[
-            ("Pair and manage Bluetooth devices", "bluetooth"),
-            ("View devices and printers", "devices"),
-            ("Keyboard, mouse and touchpad", "input"),
-            ("Manage audio devices", "sound"),
-        ],
-    },
-    Category {
-        icon: "network",
-        name: "Network and Internet",
-        target: "network",
-        links: &[
-            ("View network status and tasks", "network"),
-            ("Manage saved network connections", "network"),
-        ],
-    },
+const APPEARANCE: Category = Category {
+    icon: "pictures",
+    name: "Appearance and Personalization",
+    target: "appearance",
+    links: &[
+        ("Choose light or dark", "appearance"),
+        ("Change desktop background", "background"),
+        ("Adjust display settings", "display"),
+        ("Choose desktop gadgets", "gadgets"),
+        ("Taskbar and Start menu", "taskbar"),
+        ("Arrange windows on your screens", "placement"),
+        ("Notification area icons", "notifications"),
+    ],
+};
+const ACCOUNTS: Category = Category {
+    icon: "control-panel",
+    name: "User Accounts",
+    target: "account",
+    links: &[
+        ("Change your account picture", "account"),
+        ("Lock screen and its picture", "lockscreen"),
+    ],
+};
+const FILES: Category = Category {
+    icon: "folder-open",
+    name: "Files and Folders",
+    target: "files",
+    links: &[
+        ("Preview files with Space", "files"),
+        ("Recycle Bin and Start menu search", "files"),
+    ],
+};
+const CLOCK: Category = Category {
+    icon: "calendar",
+    name: "Clock and Region",
+    target: "clock",
+    links: &[("Change the clock format", "clock")],
+};
+const ACCESS: Category = Category {
+    icon: "run",
+    name: "Ease of Access",
+    target: "ease",
+    links: &[("Turn off all unnecessary animations", "ease")],
+};
+const SYSTEM: Category = Category {
+    icon: "computer",
+    name: "System",
+    target: "about",
+    links: &[
+        ("Choose default programs", "defaults"),
+        ("Change startup programs", "startup"),
+        ("Task Manager", "tasks"),
+        ("Maintenance and recovery", "maintenance"),
+        ("Fonts", "fonts"),
+        ("Certificates", "certificates"),
+        ("About this desktop", "about"),
+    ],
+};
+const HARDWARE: Category = Category {
+    icon: "headphones",
+    name: "Hardware and Sound",
+    target: "devices",
+    links: &[
+        ("Pair and manage Bluetooth devices", "bluetooth"),
+        ("View devices and printers", "devices"),
+        ("Keyboard, mouse and touchpad", "input"),
+        ("Manage audio devices", "sound"),
+    ],
+};
+const NETWORK: Category = Category {
+    icon: "network",
+    name: "Network and Internet",
+    target: "network",
+    links: &[
+        ("View network status and tasks", "network"),
+        ("Manage saved network connections", "network"),
+    ],
+};
+
+const PAIRS: [[&[Category]; 2]; 2] = [
+    [&[APPEARANCE], &[SYSTEM]],
+    [&[HARDWARE, NETWORK, ACCESS], &[ACCOUNTS, FILES, CLOCK]],
 ];
 
 /// `link` with its text wrapped at the width of its column, so that a long one is never cut off.
@@ -117,8 +113,6 @@ fn wrapping(link: Div) -> Div {
     })
 }
 
-/// "Adjust your computer's settings": the categories in two columns, each half the page, or in
-/// one in a narrow window.
 pub fn home_page() -> Div {
     div()
         .flex()
@@ -128,59 +122,52 @@ pub fn home_page() -> Div {
         .child(categories())
 }
 
-/// The categories in a row that wraps. The layout chooses the columns in the pass that gives
-/// the row its width: nothing reads a width back (see `src/md/features/control-panel.md`).
-fn categories() -> Div {
+fn wrapping_row() -> Div {
     div()
         .flex()
         .flex_row()
         .flex_wrap()
         .items_start()
         .column_gap(COLUMN_GAP)
-        .row_gap(ROW_GAP)
-        .children(
-            CATEGORIES
-                .iter()
-                .enumerate()
-                .map(|(order, category)| category_view(category, order)),
-        )
+        .row_gap(CATEGORY_GAP)
 }
 
-/// A category: in Kernel, a bar in the category's colour (`category_colours`, by its place on
-/// the page); then its icon, its name, and its links under the name.
-fn category_view(category: &'static Category, order: usize) -> Div {
-    // The category's colour, if the theme has them.
-    let colour = move || {
-        let colours = theme().category_colours;
-        (!colours.is_empty()).then(|| colours[order % colours.len()])
-    };
-    let bar = div()
-        .flex_none()
-        .self_stretch()
-        .dyn_style(move |s| match colour() {
-            Some(c) => s.w(theme().heading_bar).bg(c),
-            None => s.hidden(),
-        });
-    let name = wrapping(cp_link_tinted(
-        category.name,
-        true,
-        move || colour().unwrap_or_else(|| scheme().link2),
-        move || state::go(category.target),
-    ))
+// Wrap a whole pair before rounding can leave one of the halves a pixel too narrow.
+fn categories() -> Div {
+    wrapping_row().children(PAIRS.into_iter().map(|pair| {
+        wrapping_row()
+            .flex_grow(1.0)
+            .flex_basis(2.0 * COLUMN_WIDTH + COLUMN_GAP)
+            .min_w(0.0)
+            .children(pair.into_iter().map(|stack| {
+                div()
+                    .flex_grow(1.0)
+                    .flex_basis(COLUMN_WIDTH)
+                    .min_w(0.0)
+                    .flex()
+                    .flex_col()
+                    .gap(CATEGORY_GAP)
+                    .children(stack.iter().map(category_view))
+            }))
+    }))
+}
+
+fn category_view(category: &'static Category) -> Div {
+    let name = wrapping(cp_link(category.name, true, move || {
+        state::go(category.target)
+    }))
     .font_weight(FontWeight::BOLD);
     let links = category
         .links
         .iter()
         .map(|&(label, page)| wrapping(cp_link(label, false, move || state::go(page))));
     div()
-        .flex_grow(1.0)
-        .flex_basis(CATEGORY_BASIS)
+        .flex_none()
         .min_w(0.0)
         .flex()
         .flex_row()
         .items_start()
-        .gap(14.0)
-        .child(bar)
+        .gap(12.0)
         .child(
             img(asset(&format!("icons/{}.png", category.icon)))
                 .flex_none()
@@ -251,33 +238,56 @@ mod tests {
         ui.update();
     }
 
-    /// How many categories share the first line of the row.
-    fn columns(row: NodeRef) -> usize {
+    #[test]
+    fn home_reaches_every_side_page() {
+        let pages: std::collections::BTreeSet<_> = PAIRS
+            .into_iter()
+            .flatten()
+            .flatten()
+            .flat_map(|category| category.links.iter().map(|&(_, page)| page))
+            .collect();
+        for key in state::SIDE_PAGES {
+            assert!(pages.contains(key), "missing home link to {key}");
+        }
+    }
+
+    fn check_columns(row: NodeRef, width: i32, expected: usize) {
         let id = row.get().expect("laid out");
         with_doc(|d| {
-            let tops: Vec<i32> = d
-                .get(id)
-                .expect("node")
-                .children
-                .iter()
-                .map(|c| d.get(*c).expect("child").abs.y)
-                .collect();
-            tops.iter().filter(|y| **y == tops[0]).count()
-        })
+            let mut bottoms = std::collections::BTreeMap::new();
+            let mut count = 0;
+            for pair in &d.get(id).unwrap().children {
+                for stack in &d.get(*pair).unwrap().children {
+                    for category in &d.get(*stack).unwrap().children {
+                        let rect = d.get(*category).unwrap().abs;
+                        assert!(rect.x >= 0 && rect.x + rect.width <= width);
+                        let bottom = bottoms.insert(rect.x, rect.y + rect.height);
+                        assert_eq!(rect.y, bottom.map_or(0, |y| y + CATEGORY_GAP as i32));
+                        count += 1;
+                    }
+                }
+            }
+            assert_eq!(count, 8);
+            assert_eq!(bottoms.len(), expected, "at {width} px");
+        });
     }
 
     #[test]
     fn each_resize_step_lays_out_its_columns_at_once() {
         let row = node_ref();
         let mut ui = Ui::new(move || div().w_full().child(categories().node_ref(row)));
-        resize(&mut ui, 700);
-        assert_eq!(columns(row), 2);
-        // One update per step, as one frame of an interactive resize: the count is final at
-        // once, on both sides of 640 and back.
-        for width in (600..=700).rev().chain(600..=700).step_by(3) {
+        let steps = [
+            (567, 1),
+            (771, 1),
+            (772, 2),
+            (927, 2),
+            (1575, 2),
+            (1576, 4),
+            (1927, 4),
+        ];
+        for (width, wanted) in steps.into_iter().chain(steps.into_iter().rev()) {
             resize(&mut ui, width);
-            let wanted = if width >= 640 { 2 } else { 1 };
-            assert_eq!(columns(row), wanted, "at {width} px");
+            check_columns(row, width, wanted);
         }
     }
 }

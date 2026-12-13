@@ -258,7 +258,10 @@ fn window_view() -> Div {
                 .min_h(0.0)
                 .flex()
                 .flex_row()
-                .child(side_pane())
+                .child(show(
+                    move || !matches!(shown.get().as_str(), "home" | "search"),
+                    side_pane,
+                ))
                 .child(content),
         )
 }
@@ -465,7 +468,8 @@ fn search_box() -> Div {
 
 fn side_pane() -> Div {
     let link = |key: &'static str, label: &'static str| {
-        cp_link(label, false, move || state::go(key)).dyn_style(move |s| {
+        cp_link(label, false, move || state::go(key)).dyn_style(move |mut s| {
+            s.white_space = Some(WhiteSpace::PreWrap);
             if state::page() == key {
                 s.font_weight(FontWeight::BOLD)
             } else {
@@ -473,24 +477,25 @@ fn side_pane() -> Div {
             }
         })
     };
-    div()
-        .flex_none()
-        .w(SIDE_WIDTH)
+    let links = div()
         .flex()
         .flex_col()
         .gap(9.0)
-        .p(16.0)
-        .border_r(1.0)
-        .overflow_clip()
-        .fill(side_fill)
-        .dyn_style(|s| s.border_color(scheme().menu_divider))
+        .p(12.0)
         .child(link("home", "Control Panel Home"))
         .child(div().flex_none().h(6.0))
         .children(
             state::SIDE_PAGES
                 .iter()
                 .map(|&key| link(key, state::page_info(key).title)),
-        )
+        );
+    aero_scroll_gutter(links)
+        .flex_none()
+        .w(SIDE_WIDTH)
+        .min_h(0.0)
+        .border_r(1.0)
+        .fill(side_fill)
+        .dyn_style(|s| s.border_color(scheme().menu_divider))
 }
 
 #[cfg(test)]
