@@ -25,8 +25,9 @@ steps within a grab. Hover highlights a plane without moving the target
 under the pointer. A left click accepts that plane. A miss cancels.
 Right-click pins a menu to the picked window, even while the stack moves.
 Keep the grab when Super is released so the user can choose at leisure.
-The compositor draws and picks the same rows. The shell supplies their text
-through the title overlay. Check the captured window again before acting.
+The compositor sends the row bounds and action icons to the shell. The
+title overlay draws the themed popup. Keep the icon column and label weight
+fixed so moving the highlight never shifts text. Check the captured window again before acting.
 Close only that window, as for Alt+F4.
 The target index changes immediately. Animate a continuous position toward
 it, without wrapping at the ends of the list or queuing wheel events.

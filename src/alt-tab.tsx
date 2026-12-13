@@ -90,41 +90,7 @@ interface ActionMenu {
   row: number;
   selected: number;
   window: WaylandWindow;
-  actions: { title: string; run: () => void }[];
-}
-
-function menuView(menu: ActionMenu): CompositionRenderable {
-  const { x, y, width, row, actions, selected } = menu;
-  const height = row * (actions.length + 1);
-  return (
-    <>
-      <Solid
-        x={x + 3}
-        y={y + 4}
-        width={width}
-        height={height}
-        color="#00000055"
-      />
-      <Solid
-        x={x - 1}
-        y={y - 1}
-        width={width + 2}
-        height={height + 2}
-        color="#9fbacc"
-      />
-      <Solid x={x} y={y} width={width} height={height} color="#102337" />
-      <Solid x={x} y={y + row} width={width} height={1} color="#53728b" />
-      {selected >= 0 ? (
-        <Solid
-          x={x + 2}
-          y={y + (selected + 1) * row + 1}
-          width={width - 4}
-          height={row - 2}
-          color={selected === actions.length - 1 ? "#a43c36" : "#236497"}
-        />
-      ) : null}
-    </>
-  );
+  actions: { title: string; icon: string; run: () => void }[];
 }
 
 interface CellLayout {
@@ -188,7 +154,13 @@ export interface AltTabTitles {
   output: string;
   selected: number;
   titleHeight: number;
-  cells: { x: number; y: number; width: number; title: string }[];
+  cells: {
+    x: number;
+    y: number;
+    width: number;
+    title: string;
+    icon?: string;
+  }[];
 }
 
 export interface AltTab {
@@ -251,13 +223,14 @@ export function createAltTab(
         selected: selected + 1,
         titleHeight: row,
         cells: [
-          window.title.peek(),
-          ...actions.map((action) => action.title),
-        ].map((title, i) => ({
+          { title: window.title.peek(), icon: "heading" },
+          ...actions,
+        ].map(({ title, icon }, i) => ({
           x,
           y: y + i * row,
           width,
           title,
+          icon,
         })),
       });
       return;
@@ -401,23 +374,30 @@ export function createAltTab(
     if (!output || manager.windowById(window.id) !== window)
       return close(false);
     const actions: ActionMenu["actions"] = [
-      { title: "Switch to", run: () => manager.activate(window) },
+      {
+        title: "Switch to",
+        icon: "switch",
+        run: () => manager.activate(window),
+      },
     ];
     if (!window.state[WIN_MINIMIZED].peek()) {
       actions.push({
         title: "Minimize",
+        icon: "minimize",
         run: () => manager.setMinimized(window, true),
       });
     }
     if (window.state[WIN_FULLSCREEN].peek()) {
       actions.push({
         title: "Exit full screen",
+        icon: "exit-fullscreen",
         run: () => manager.setFullscreen(window, false),
       });
     } else if (window.isResizable.peek() && !window.isTransient.peek()) {
       const maximized = window.state[WIN_MAXIMIZED].peek();
       actions.push({
         title: maximized ? "Restore" : "Maximize",
+        icon: maximized ? "restore" : "maximize",
         run: () => {
           manager.activate(window);
           manager.setMaximized(window, !maximized);
@@ -426,6 +406,7 @@ export function createAltTab(
       for (const side of ["left", "right"] as const) {
         actions.push({
           title: "Snap " + side,
+          icon: "snap-" + side,
           run: () => {
             manager.activate(window);
             manager.snap(window, side, current.outputName);
@@ -433,7 +414,11 @@ export function createAltTab(
         });
       }
     }
-    actions.push({ title: "Close window", run: () => window.close() });
+    actions.push({
+      title: "Close window",
+      icon: "close",
+      run: () => window.close(),
+    });
     const size = outputLogicalSize(output);
     const width = Math.min(224, size.width - 12);
     const row = Math.min(
@@ -816,7 +801,6 @@ export function createAltTab(
             />
           ))}
         </Scene3D>
-        {current.menu ? menuView(current.menu) : null}
         <Layers layers={["overlay"]} />
         <LayerPopups />
       </>

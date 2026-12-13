@@ -4,8 +4,8 @@
 //! the titles on a layer over the panel. The layer takes no input: the panel's grab has the
 //! keyboard and the pointer.
 
-use crate::theme::theme;
-use crate::ui::font;
+use crate::theme::{item_radius, scheme, theme};
+use crate::ui::{font, glyph, popup_frame};
 use anti_webui::prelude::*;
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -23,6 +23,7 @@ struct Cell {
     y: f32,
     width: f32,
     title: String,
+    icon: Option<String>,
 }
 
 /// The Alt+Tab panel while it is open.
@@ -53,6 +54,7 @@ fn parse(payload: &Value) -> Option<Panel> {
             x: number(c, "x"),
             y: number(c, "y"),
             width: number(c, "width"),
+            icon: c.get("icon").and_then(Value::as_str).map(str::to_owned),
             title: c
                 .get("title")
                 .and_then(Value::as_str)
@@ -69,7 +71,7 @@ fn parse(payload: &Value) -> Option<Panel> {
 }
 
 /// The compositor's `alt-tab` event: `{ output, selected, titleHeight, cells: [{ x, y, width,
-/// title }] }`, or `null` when the panel closes. Can be called from any thread.
+/// title, icon? }] }`, or `null` when the panel closes. Can be called from any thread.
 pub fn alt_tab_event(payload: Option<&Value>) {
     panel().set(payload.and_then(parse));
 }
@@ -89,6 +91,19 @@ pub(super) fn view(output_name: String) -> Div {
             let Some(now) = panel().get().filter(|p| p.output == output_name) else {
                 return div();
             };
+            if let Some(first) = now.cells.first().filter(|c| c.icon.is_some()) {
+                return popup_frame()
+                    .absolute()
+                    .left(first.x - 1.0)
+                    .top(first.y - 1.0)
+                    .w(first.width + 2.0)
+                    .children(
+                        now.cells
+                            .into_iter()
+                            .enumerate()
+                            .map(|(i, cell)| action_row(cell, now.title_height, i == now.selected)),
+                    );
+            }
             let titles: Vec<Div> = now
                 .cells
                 .into_iter()
@@ -97,6 +112,82 @@ pub(super) fn view(output_name: String) -> Div {
                 .collect();
             div().absolute().inset(0.0).children(titles)
         }))
+}
+
+fn action_row(cell: Cell, height: f32, selected: bool) -> Div {
+    let icon = cell.icon.as_deref().unwrap_or_default();
+    let heading = icon == "heading";
+    let row = div()
+        .relative()
+        .flex_none()
+        .h(height)
+        .mx(2.0)
+        .border(1.0)
+        .flex()
+        .flex_row()
+        .items_center()
+        .pl(8.0)
+        .pr(8.0)
+        .gap(9.0)
+        .dyn_style(move |s| {
+            let c = scheme();
+            let s = s.rounded(item_radius()).border_color(Color::TRANSPARENT);
+            if heading {
+                s.font_weight(FontWeight::BOLD).text_color(c.menu_heading)
+            } else if selected {
+                s.bg(c.selection).border_color(c.selection_border)
+            } else {
+                s
+            }
+        })
+        .child(action_icon(icon))
+        .child(
+            div()
+                .flex_1()
+                .min_w(0.0)
+                .overflow_clip()
+                .whitespace_nowrap()
+                .child(cell.title),
+        );
+    if heading {
+        row.child(
+            div()
+                .absolute()
+                .bottom(0.0)
+                .left(6.0)
+                .right(6.0)
+                .h(1.0)
+                .dyn_style(|s| s.bg(scheme().menu_divider)),
+        )
+    } else {
+        row
+    }
+}
+
+fn action_icon(icon: &str) -> Svg {
+    let path = match icon {
+        "close" => return glyph::cross(16.0),
+        "minimize" => "M2 13 H14",
+        "maximize" => "M2 2 H14 V14 H2 Z M2 5 H14",
+        "restore" => "M5 5 V2 H14 V11 H11 M2 5 H11 V14 H2 Z",
+        "exit-fullscreen" => "M1 5 H5 V1 M11 1 V5 H15 M1 11 H5 V15 M11 15 V11 H15",
+        "snap-left" => "M1 2 H15 V14 H1 Z M8 2 V14 M3 5 V11 M5 5 V11",
+        "snap-right" => "M1 2 H15 V14 H1 Z M8 2 V14 M11 5 V11 M13 5 V11",
+        "switch" => "M6 4 V2 H15 V14 H6 V12 M1 8 H11 M8 5 L11 8 L8 11",
+        _ => "M1 3 H15 V13 H1 Z M1 6 H15 M4 3 V6",
+    };
+    svg()
+        .view_box(0.0, 0.0, 16.0, 16.0)
+        .flex_none()
+        .w(16.0)
+        .h(16.0)
+        .child(
+            svg::path(path)
+                .fill_none()
+                .stroke(SvgPaint::CurrentColor)
+                .stroke_width(1.4)
+                .line_join(LineJoin::Round),
+        )
 }
 
 /// A title in its cell: centred, in white with a dark line round its letters, bold for the
