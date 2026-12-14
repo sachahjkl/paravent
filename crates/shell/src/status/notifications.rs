@@ -1,7 +1,7 @@
 //! The notifications of this session (QML `NotificationHistory`, `NotificationIcon`,
 //! `NotificationPanel`), and Hokum's Do not disturb.
 //!
-//! Hokum draws the notifications and keeps no history. `busctl` watches the `Notify` calls
+//! Hokum draws the notifications and keeps live default actions. `busctl` watches the `Notify` calls
 //! programs make on the session bus and prints each one as a line of JSON. Notifications that
 //! only show a level (volume, brightness: the `x-canonical-private-synchronous` or
 //! `x-dunst-stack-tag` hints) and the transient ones stay out of the list. The list is kept in
@@ -22,8 +22,10 @@ use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{SendError, Sender};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use zbus::blocking::{Connection, connection::Builder};
 
 /// How many notifications the list keeps.
 const KEEP: usize = 100;
@@ -39,36 +41,93 @@ const BODY_LINES: f32 = 3.0;
 
 /// A notification as the list keeps it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entry {
-    pub app: String,
-    pub icon: String,
-    pub summary: String,
-    pub body: String,
+struct Entry {
+    id: u64,
+    app: String,
+    desktop_entry: String,
+    icon: String,
+    summary: String,
+    body: String,
     /// When it came, in milliseconds since 1970.
-    pub time: i64,
+    time: i64,
+    action: Option<ActionKey>,
 }
 
 impl Entry {
     fn from_json(v: &Value) -> Option<Self> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
+        let time = v.get("time")?.as_f64()? as i64;
         Some(Self {
+            id: next_id(),
             app: s("app"),
+            desktop_entry: s("desktop_entry"),
             icon: s("icon"),
             summary: s("summary"),
             body: s("body"),
-            time: v.get("time")?.as_f64()? as i64,
+            time,
+            action: None,
         })
     }
 
     fn to_json(&self) -> Value {
         json!({
             "app": self.app,
+            "desktop_entry": self.desktop_entry,
             "icon": self.icon,
             "summary": self.summary,
             "body": self.body,
             "time": self.time,
         })
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ActionKey {
+    sender: String,
+    cookie: u32,
+}
+
+impl ActionKey {
+    fn from_notify(message: &Value, actions: &Value) -> Option<Self> {
+        let has_default = actions
+            .as_array()?
+            .chunks_exact(2)
+            .any(|pair| pair[0].as_str() == Some("default") && pair[1].is_string());
+        if !has_default {
+            return None;
+        }
+        let sender = message.get("sender")?.as_str()?;
+        let cookie = u32::try_from(message.get("cookie")?.as_u64()?).ok()?;
+        (sender.starts_with(':') && cookie != 0).then(|| Self {
+            sender: sender.to_owned(),
+            cookie,
+        })
+    }
+
+    fn request(&self, bus: &Connection, activate: bool) -> zbus::Result<bool> {
+        bus.call_method(
+            Some("org.freedesktop.Notifications"),
+            "/app/hokum/Daemon",
+            Some("app.hokum.Daemon"),
+            "HistoryAction",
+            &(self.sender.as_str(), self.cookie, activate),
+        )?
+        .body()
+        .deserialize()
+    }
+}
+
+struct WindowIdentity {
+    app: String,
+    desktop_entry: String,
+}
+
+enum ActionRequest {
+    Open {
+        key: ActionKey,
+        window: WindowIdentity,
+    },
+    Dismiss(Vec<ActionKey>),
 }
 
 /// The list, newest first; how many came since the panel was last opened; Do not disturb.
@@ -88,6 +147,7 @@ const SAVE_DELAY: Duration = Duration::from_millis(300);
 
 thread_local! {
     static HISTORY: Cell<Option<History>> = const { Cell::new(None) };
+    static ACTION_REQUESTS: RefCell<Option<Sender<ActionRequest>>> = const { RefCell::new(None) };
     static END_PRESENTATION: RefCell<Option<Sender<()>>> = const { RefCell::new(None) };
     /// The file has been read: until then, nothing is written over it.
     static LOADED: Cell<bool> = const { Cell::new(false) };
@@ -97,6 +157,12 @@ thread_local! {
     static PENDING_SAVE: RefCell<Option<Timeout>> = const { RefCell::new(None) };
     /// The line to the thread that writes the file, made at the first write.
     static WRITER: RefCell<Option<Sender<Saved>>> = const { RefCell::new(None) };
+}
+
+fn next_id() -> u64 {
+    // The file reader and the UI thread both create cards.
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
 fn file() -> std::path::PathBuf {
@@ -272,11 +338,18 @@ fn add(line: &str) {
     }
     let s = |i: usize| data[i].as_str().unwrap_or("").to_owned();
     let entry = Entry {
+        id: next_id(),
         app: s(0),
+        desktop_entry: hints
+            .pointer("/desktop-entry/data")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
         icon: s(2),
         summary: s(3),
         body: strip_markup(&s(4)),
         time: now_ms(),
+        action: ActionKey::from_notify(&message, &data[5]),
     };
     if entry.summary.is_empty() && entry.body.is_empty() {
         return;
@@ -297,13 +370,15 @@ fn add(line: &str) {
     save();
 }
 
-fn remove(index: usize) {
-    history().entries.update(|e| {
-        if index < e.len() {
-            e.remove(index);
-        }
+fn remove(id: u64) {
+    let removed = history().entries.update(|entries| {
+        let index = entries.iter().position(|entry| entry.id == id)?;
+        Some(entries.remove(index))
     });
-    save();
+    if let Some(entry) = removed {
+        dismiss(entry.action.into_iter().collect());
+        save();
+    }
 }
 
 fn clear() {
@@ -311,9 +386,130 @@ fn clear() {
     if !LOADED.with(Cell::get) {
         EARLY.with(|e| e.set((true, e.get().1)));
     }
-    h.entries.set(Vec::new());
-    h.unread.set(0);
+    let removed = batch(|| {
+        let removed = h.entries.update(std::mem::take);
+        h.unread.set(0);
+        removed
+    });
+    dismiss(
+        removed
+            .into_iter()
+            .filter_map(|entry| entry.action)
+            .collect(),
+    );
     save();
+}
+
+fn open_card(id: u64) {
+    let target = history().entries.with_untracked(|entries| {
+        let entry = entries.iter().find(|entry| entry.id == id)?;
+        let window = WindowIdentity {
+            app: entry.app.clone(),
+            desktop_entry: entry.desktop_entry.clone(),
+        };
+        Some((entry.action.clone(), window))
+    });
+    if let Some((action, window)) = target {
+        super::close(Panel::Notifications);
+        if let Some(key) = action {
+            request_action(ActionRequest::Open { key, window });
+        } else {
+            focus_window(&window);
+        }
+    }
+}
+
+fn dismiss(actions: Vec<ActionKey>) {
+    if !actions.is_empty() {
+        request_action(ActionRequest::Dismiss(actions));
+    }
+}
+
+fn request_action(request: ActionRequest) {
+    let result = ACTION_REQUESTS.with(|slot| {
+        let slot = slot.borrow();
+        match slot.as_ref() {
+            Some(sender) => sender.send(request),
+            None => Err(SendError(request)),
+        }
+    });
+    if let Err(SendError(ActionRequest::Open { window, .. })) = result {
+        focus_window(&window);
+    }
+}
+
+fn start_action_worker() {
+    let fallback = ui_channel(|window| focus_window(&window));
+    let (send, receive) = std::sync::mpsc::channel();
+    ACTION_REQUESTS.with(|slot| *slot.borrow_mut() = Some(send));
+    let _ = std::thread::Builder::new()
+        .name("shojiwm-shell history actions".into())
+        .spawn(move || {
+            let connect = || {
+                Builder::session()?
+                    .method_timeout(Duration::from_secs(2))
+                    .build()
+            };
+            // Handle an activation before any later dismissal of the same card.
+            while let Ok(request) = receive.recv() {
+                match request {
+                    ActionRequest::Open { key, window } => {
+                        let activated =
+                            matches!(connect().and_then(|bus| key.request(&bus, true)), Ok(true));
+                        if !activated {
+                            fallback.send(window);
+                        }
+                    }
+                    ActionRequest::Dismiss(keys) => {
+                        if let Ok(bus) = connect() {
+                            for key in keys {
+                                let _ = key.request(&bus, false);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+}
+
+fn focus_window(target: &WindowIdentity) {
+    let index = untrack(crate::apps::program_index);
+    let windows = untrack(|| toplevels().all());
+    for identity in [&target.desktop_entry, &target.app] {
+        let identity = identity.trim();
+        if identity.is_empty() {
+            continue;
+        }
+        let program = index.find(identity);
+        let window = windows
+            .iter()
+            .filter_map(|window| {
+                let rank = if same_app_id(&window.app_id, identity) {
+                    2
+                } else if program.is_some_and(|program| {
+                    index.find(&window.app_id).map(|p| &p.entry.id) == Some(&program.entry.id)
+                }) {
+                    1
+                } else {
+                    return None;
+                };
+                Some((window, rank))
+            })
+            .max_by_key(|(window, rank)| (*rank, window.activated && !window.minimized));
+        if let Some((window, _)) = window {
+            if window.minimized {
+                let _ = window.set_minimized(false);
+            }
+            let _ = window.activate();
+            return;
+        }
+    }
+}
+
+fn same_app_id(app_id: &str, identity: &str) -> bool {
+    app_id
+        .trim_end_matches(".desktop")
+        .eq_ignore_ascii_case(identity.trim_end_matches(".desktop"))
 }
 
 fn mark_read() {
@@ -453,6 +649,7 @@ pub(crate) fn presentation_control() -> Div {
 /// as the shell runs.
 pub fn install() {
     let h = history();
+    start_action_worker();
     let updates = ui_channel(move |result: Result<bool, String>| {
         h.transition.set(false);
         match result {
@@ -628,13 +825,11 @@ fn panel() -> Div {
         }));
     let list = dyn_view(move || {
         let entries = h.entries.get();
-        div().flex().flex_col().gap(2.0).children(
-            entries
-                .into_iter()
-                .enumerate()
-                .map(|(i, e)| card(i, e))
-                .collect::<Vec<_>>(),
-        )
+        div()
+            .flex()
+            .flex_col()
+            .gap(2.0)
+            .children(entries.into_iter().map(card).collect::<Vec<_>>())
     });
     let empty = div()
         .flex()
@@ -691,7 +886,8 @@ fn panel() -> Div {
 
 /// A notification of the panel: its icon, title, age, text and program; a cross under the
 /// pointer removes it.
-fn card(index: usize, entry: Entry) -> Div {
+fn card(entry: Entry) -> Div {
+    let id = entry.id;
     let ui = Interaction::new();
     let cross = Interaction::new();
     let wanted = if entry.icon.is_empty() {
@@ -757,6 +953,7 @@ fn card(index: usize, entry: Entry) -> Div {
         .pb(7.0)
         .border(1.0)
         .interaction(ui)
+        .on_click(move |_| open_card(id))
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius());
@@ -784,7 +981,7 @@ fn card(index: usize, entry: Entry) -> Div {
                 .interaction(cross)
                 .on_click(move |e| {
                     e.stop_propagation();
-                    remove(index);
+                    remove(id);
                 })
                 .dyn_style(move |s| {
                     let s = s.text_size(16.0).text_color(if cross.hovered() {
@@ -808,11 +1005,14 @@ mod tests {
 
     fn entry(summary: &str, time: i64) -> Entry {
         Entry {
+            id: next_id(),
             app: "mail".into(),
+            desktop_entry: "org.example.Mail".into(),
             icon: String::new(),
             summary: summary.into(),
             body: "text".into(),
             time,
+            action: None,
         }
     }
 
@@ -820,7 +1020,8 @@ mod tests {
     fn the_saved_text_reads_back_the_same() {
         let list = vec![entry("one", 2_000), entry("two", 1_000)];
         let text = saved_text(&list, 3);
-        assert_eq!(parse_saved(&text), (list, 3));
+        let (read, unread) = parse_saved(&text);
+        assert_eq!(saved_text(&read, unread), text);
     }
 
     #[test]
@@ -834,5 +1035,58 @@ mod tests {
         let list: Vec<Entry> = (0..KEEP as i64 + 5).map(|i| entry("n", i)).collect();
         let (read, _) = parse_saved(&saved_text(&list, 0));
         assert_eq!(read.len(), KEEP);
+    }
+
+    #[test]
+    fn only_a_default_action_uses_the_notify_sender_and_cookie() {
+        let message = json!({"sender": ":1.42", "cookie": 75, "reply_cookie": 12});
+        assert_eq!(
+            ActionKey::from_notify(&message, &json!(["reply", "Reply", "default", "Open"])),
+            Some(ActionKey {
+                sender: ":1.42".into(),
+                cookie: 75
+            }),
+        );
+        assert_eq!(
+            ActionKey::from_notify(&message, &json!(["reply", "default"])),
+            None
+        );
+        assert_eq!(ActionKey::from_notify(&message, &json!(["default"])), None);
+        assert_eq!(
+            ActionKey::from_notify(&json!({"cookie": 75}), &json!(["default", "Open"])),
+            None,
+        );
+        assert_eq!(
+            ActionKey::from_notify(&json!({"sender": ":1.42"}), &json!(["default", "Open"])),
+            None,
+        );
+    }
+
+    #[test]
+    fn saved_cards_keep_the_desktop_entry_but_get_fresh_ids_and_no_action_key() {
+        let mut live = entry("same title", 1000);
+        live.action = Some(ActionKey {
+            sender: ":1.42".into(),
+            cookie: 75,
+        });
+        let text = saved_text(&[live.clone(), live.clone()], 0);
+        assert!(!text.contains(":1.42"));
+        assert!(!text.contains("cookie"));
+        let (read, _) = std::thread::spawn(move || parse_saved(&text))
+            .join()
+            .unwrap();
+        assert_ne!(read[0].id, live.id);
+        assert_ne!(read[0].id, read[1].id);
+        assert_eq!(read[0].action, None);
+        assert_eq!(read[0].desktop_entry, live.desktop_entry);
+    }
+
+    #[test]
+    fn a_card_without_a_desktop_entry_matches_tower_by_app_id() {
+        let entry = Entry::from_json(&json!({"app": "Tower", "time": 1000})).unwrap();
+        assert!(entry.desktop_entry.is_empty());
+        assert!(same_app_id("tower", &entry.app));
+        assert!(same_app_id("tower", "tower.desktop"));
+        assert!(!same_app_id("org.example.tower", &entry.app));
     }
 }

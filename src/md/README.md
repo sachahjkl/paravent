@@ -56,6 +56,8 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
 
 ## File Index
 
+- [features/notifications.md](features/notifications.md): opening the right item from notification history.
+
 - [features/placement.md](features/placement.md): drag targets, shake and monitor shortcuts.
 
 - [features/files-tools.md](features/files-tools.md): desktop previews, recovery and Start search.
