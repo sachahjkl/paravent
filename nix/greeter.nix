@@ -13,6 +13,7 @@
 {
   package,
   shell,
+  login,
 }: {
   config,
   lib,
@@ -20,6 +21,8 @@
   ...
 }: let
   cfg = config.services.shojiwm-desktop-greeter;
+  vt = toString config.services.greetd.settings.terminal.vt;
+  transition = "/run/shojiwm-login";
   sessions = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
 
   # In the greeter's Hyprland: the log-on screen, then out. The mark tells
@@ -33,6 +36,8 @@
     export SHOJIWM_SHELL_DIR=${package}/shell
     if ${lib.getExe shell} greeter; then
       touch "$XDG_RUNTIME_DIR/shojiwm-desktop-greeter-launched"
+      # Start painting independently. greetd cannot run the session until we exit.
+      printf 'start' > ${transition}
     fi
     # The configuration is Lua: dispatch takes a Lua call.
     ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.exit()'
@@ -81,14 +86,19 @@
   greeter = pkgs.writeShellScript "shojiwm-desktop-greeter-or-text" ''
     mark="$XDG_RUNTIME_DIR/shojiwm-desktop-greeter-launched"
     rm -f "$mark"
+    # This compositor hosts only the login screen, not a desktop session.
+    # Hide the console cursor between compositors. Restore it for agreety.
+    printf '\033[?25l'
     # Hyprland writes its banner and log to its output: to the journal
     # (journalctl -t shojiwm-desktop-greeter), not over the log-on screen's
     # terminal before it draws.
-    ${pkgs.systemd}/bin/systemd-cat -t shojiwm-desktop-greeter -- \
+    HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 \
+      ${pkgs.systemd}/bin/systemd-cat -t shojiwm-desktop-greeter -- \
       ${pkgs.hyprland}/bin/start-hyprland -- --config ${hyprlandConfig}
     if [ -e "$mark" ]; then
       exit 0
     fi
+    printf '\033[?25h'
     session=$(sed -n 's/^Exec=//p' ${sessions}/${lib.escapeShellArg cfg.defaultSession}.desktop | head -n 1)
     exec ${pkgs.greetd}/bin/agreety --cmd "''${session:-$SHELL}"
   '';
@@ -171,6 +181,34 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    # Only the greeter can signal a successful login. The worker receives two
+    # device descriptors, not membership in the video or tty groups.
+    systemd = {
+      tmpfiles.rules = ["f ${transition} 0200 greeter - -"];
+      paths.shojiwm-login = {
+        wantedBy = ["multi-user.target"];
+        pathConfig.PathChanged = transition;
+      };
+      services.shojiwm-login = {
+        description = "Show the login background until the desktop takes the display";
+        serviceConfig = {
+          ExecStart = "${login}/bin/shojiwm-login ${login}/share/wallpaper.png ${vt}";
+          OpenFile = ["/dev/tty${vt}:vt:read-only" "/dev/fb0:screen"];
+          DynamicUser = true;
+          PrivateDevices = true;
+          DeviceAllow = ["/dev/tty${vt} r" "/dev/fb0 rw"];
+          ProtectHome = true;
+          NoNewPrivileges = true;
+          RuntimeMaxSec = 35;
+          # A tty hangup invalidates the descriptor when the greeter signs out.
+          SuccessExitStatus = "75";
+          RestartForceExitStatus = "75";
+          RestartSec = 0;
+        };
+        unitConfig.ConditionPathExists = "/dev/fb0";
+      };
+    };
+
     services.greetd = {
       enable = true;
       settings.default_session.command = "${greeter}";

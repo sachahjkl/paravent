@@ -20,12 +20,14 @@
       in
         import ./greeter.nix {
           package = packages.default;
-          inherit (packages) shell;
+          inherit (packages) shell login;
         } {inherit config lib pkgs;})
     ];
   };
 
   perSystem = {pkgs, ...}: {
+    packages.login = import ./login.nix {inherit pkgs;};
+
     # The log-on screen in a VM: greetd, Hyprland, shojiwm-shell greeter, a password,
     # and the session it starts.
     checks.greeter = import ../tests/greeter.nix {

@@ -51,6 +51,7 @@
 in
   pkgs.testers.runNixOSTest {
     name = "shojiwm-desktop-greeter";
+    enableOCR = true;
     nodes = {
       machine = node;
       fallback = node;
@@ -62,11 +63,19 @@ in
       # The log-on screen logs on.
       machine.wait_for_unit("greetd.service")
       machine.wait_until_succeeds(greeter_up, timeout=120)
-      machine.sleep(10)
+      machine.wait_for_text("Alice", timeout=90)
       machine.screenshot("greeter")
       machine.send_chars("secret\n")
       machine.wait_for_file("/tmp/session-started", timeout=60)
       machine.wait_until_fails("pgrep -u greeter -x Hyprland", timeout=30)
+      # The marker session has no compositor. The console must still animate.
+      machine.wait_until_succeeds("journalctl -u shojiwm-login -b | grep 'Login frame displayed'", timeout=15)
+      frame = machine.succeed("sha256sum /dev/fb0").split()[0]
+      machine.wait_until_fails(f"sha256sum /dev/fb0 | grep -q {frame}", timeout=5)
+      machine.screenshot("transition")
+      machine.succeed("chvt 2")
+      machine.wait_until_fails("systemctl is-active shojiwm-login", timeout=5)
+      machine.succeed("systemctl show shojiwm-login -p Result | grep -x Result=success")
       # The session chosen is kept for the next log-on.
       machine.succeed("grep -qx marker /var/lib/greeter/.local/state/shojiwm-desktop/last-session")
 
@@ -76,6 +85,7 @@ in
       fallback.succeed("pkill -KILL -u greeter -f 'shojiwm-shell greeter'")
       fallback.wait_until_succeeds("pgrep -u greeter -x agreety", timeout=60)
       fallback.wait_until_tty_matches("1", "login:", timeout=30)
+      fallback.fail("systemctl is-active shojiwm-login")
       fallback.send_chars("alice\n")
       fallback.wait_until_tty_matches("1", "assword", timeout=30)
       fallback.send_chars("secret\n")

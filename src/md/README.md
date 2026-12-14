@@ -17,6 +17,17 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
 
 ## Subtleties
 
+- **The gap after login.** greetd cannot run the user session until the login
+  compositor exits. Keeping the password screen alive would deadlock the handoff.
+  Once greetd accepts a session, let an independent worker draw on the console
+  framebuffer between the two graphics sessions. Reuse the Kernel wallpaper, never
+  a screenshot of the password screen. Show a short local fact and an animation,
+  not a progress estimate. The worker must not hold DRM master, change the VT mode,
+  wait for input, or delay login. Stop on graphics takeover, VT switch or timeout.
+  The text login after a greeter failure must stay usable.
+  The login compositor must not start the user's graphical target. That would
+  run desktop applications as the greeter and compete with the user's login.
+
 - **The asset root depends on installation.** ShojiWM uses the directory that contains
   `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.
   The relative link `src/assets` covers both layouts. The renderer caches failed image
