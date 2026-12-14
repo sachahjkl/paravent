@@ -17,6 +17,10 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
 
 ## Subtleties
 
+- **Shader paths start at the configuration entry point.** ShojiWM resolves `./assets`
+  from `src/index.tsx`. The relative link `src/assets` keeps the checkout and installed
+  configuration on the same asset tree without copying shaders or icons.
+
 - **One shell per Wayland display.** Claim the command socket before opening any surfaces.
   Serialize stale socket cleanup so two starts cannot both create taskbars.
 
