@@ -64,7 +64,7 @@ export const KTAB: TabStyle = {
   fontFamily: KFONT_TITLE,
   fontSize: 12,
   radius: 0,
-  closeIcon: "./assets/kernel/close.svg",
+  closeIcon: "./assets/kernel/caption/close.svg",
   closeHover: KCOLOR.closeBottom,
   closePlate: (hover, pressed) => closePlate(hover, pressed),
   tooltip: (text) => <Tooltip text={text} />,
@@ -181,7 +181,8 @@ const CaptionButton = ({
   const usable = computed(() => enabled?.() ?? true);
   const live = computed(() => usable() && focused());
   const src = computed(
-    () => `./assets/kernel/${typeof kind === "string" ? kind : kind()}.svg`,
+    () =>
+      `./assets/kernel/caption/${typeof kind === "string" ? kind : kind()}.svg`,
   );
   // close: red, lighter under the pointer, its gradient upside down when held; inactive: a muted red.
   // the others: clear, a pale plate under the pointer, a dark one when held.

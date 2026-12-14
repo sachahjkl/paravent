@@ -479,6 +479,7 @@ running one.
 | `Super`+`Ctrl`+`Left` / `Right`   | The tab before or after in the focused window's group                                                 |
 | `Super`+`Ctrl`+`Down`             | Take the shown tab out of its group, as a window of its own                                           |
 | `Print Screen`, `Ctrl`+`Print`    | Screenshot (the Control Panel's Default Programs; by default the whole screen to the clipboard)       |
+| `Super`+`Shift`+`S`               | Select a region with Cliché in the default NixOS session                                              |
 | `Super`+`D`                       | Show the desktop, then put the windows back                                                           |
 | `Super`+`Shift`+`D`               | The launcher: the Start menu's search, on the focused screen                                          |
 | `Super`+`M`                       | The same as `Super`+`D`                                                                               |

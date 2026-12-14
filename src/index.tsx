@@ -357,7 +357,11 @@ COMPOSITOR.key.bind("lock", "Super+L", () => {
 // by default the whole screen to the clipboard, as Windows 7 does. "none": a
 // program binds these keys itself (cliche, through the GlobalShortcuts portal),
 // and two bindings of one key would fight.
-if (COMPOSITOR.env.get("SHOJIWM_DESKTOP_SCREENSHOT") !== "none") {
+if (COMPOSITOR.env.get("SHOJIWM_DESKTOP_SCREENSHOT") === "none") {
+  COMPOSITOR.key.bind("capture-region", "Super+Shift+S", () => {
+    COMPOSITOR.process.spawn({ command: "cliche --region" });
+  });
+} else {
   for (const [id, key] of [
     ["screenshot", "Print"],
     ["screenshot-ctrl", "Ctrl+Print"],

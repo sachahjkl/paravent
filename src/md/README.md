@@ -17,9 +17,15 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
 
 ## Subtleties
 
-- **Shader paths start at the configuration entry point.** ShojiWM resolves `./assets`
-  from `src/index.tsx`. The relative link `src/assets` keeps the checkout and installed
-  configuration on the same asset tree without copying shaders or icons.
+- **The asset root depends on installation.** ShojiWM uses the directory that contains
+  `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.
+  The relative link `src/assets` covers both layouts. The renderer caches failed image
+  loads by path and size across reloads. The Kernel caption icons have their own directory
+  so sessions started with missing assets can load them on the next reload.
+
+- **Region capture.** In the Cliché session, Super+Shift+S calls `cliche --region`.
+  Cliché keeps its portal bindings for Print and Ctrl+Print. The extra key must work
+  even while the portal reconnects.
 
 - **One shell per Wayland display.** Claim the command socket before opening any surfaces.
   Serialize stale socket cleanup so two starts cannot both create taskbars.
