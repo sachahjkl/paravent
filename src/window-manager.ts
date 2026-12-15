@@ -44,7 +44,7 @@ import {
   type DropTarget,
   type GroupSnapshot,
 } from "./groups";
-import { frameMetrics } from "./themes/choice";
+import { frameMetrics, I3_DESKTOP_METRICS } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
 import {
   TilingLayout,
@@ -65,6 +65,10 @@ export { DESKTOP_COUNT } from "./workspaces";
 export const WIN_DESKTOP = createWindowState<number>("desktop", { default: 0 });
 export const WIN_TILED = createWindowState<boolean>("tiled", {
   default: false,
+});
+const ALL_EDGES = 15;
+export const WIN_RESIZE_EDGES = createWindowState<number>("resizeEdges", {
+  default: ALL_EDGES,
 });
 export const WIN_WORKSPACE_EXIT = createWindowState<boolean>("workspaceExit", {
   default: false,
@@ -653,6 +657,7 @@ export class FloatingWindowManager {
         : place(saved.rect)
       : this.initialRect(window, output, this.tilingFloating.get(window.id));
     state[WIN_TILED].set(false);
+    state[WIN_RESIZE_EDGES].set(ALL_EDGES);
     state[WIN_RESTORE_RECT].set(restore);
     state[WIN_SNAPPED].set(saved?.snapped ?? null);
     this.setClientMaximized(window, saved?.maximized ?? false);
@@ -755,7 +760,7 @@ export class FloatingWindowManager {
             areas,
           ) ??
           this.outputOf(window),
-        minimum: this.tileMinimum(members, this.tileLayout.rectangles.get(id)),
+        minimum: this.tileMinimum(members, this.tileLayout.tiles.get(id)?.rect),
         visible: tilable && !window.state[WIN_MINIMIZED].peek(),
       });
     }
@@ -843,14 +848,16 @@ export class FloatingWindowManager {
   ): void {
     const state = window.state;
     const id = this.containerId(window);
-    const rect = this.tileLayout.rectangles.get(id);
+    const tile = this.tileLayout.tiles.get(id);
     const wasTiled = state[WIN_TILED].peek();
     const fullscreen = state[WIN_FULLSCREEN].peek();
     const output = this.tileLayout.output(id);
     const floatingRect = keptRect(
       fullscreen ? state[WIN_FULLSCREEN_RECT].peek() : state[WIN_RECT].peek(),
     );
-    if (rect) {
+    if (tile) {
+      const { rect, edges } = tile;
+      state[WIN_RESIZE_EDGES].set(edges);
       if (!wasTiled && floatingRect) {
         this.tilingFloating.set(
           window.id,
@@ -881,6 +888,7 @@ export class FloatingWindowManager {
     } else if (wasTiled) {
       if (state[WIN_MINIMIZED].peek()) return;
       state[WIN_TILED].set(false);
+      state[WIN_RESIZE_EDGES].set(ALL_EDGES);
       const currentOutput =
         output ??
         this.outputAtRect(snapshotRect(state[WIN_RECT].peek()), areas) ??
@@ -1133,7 +1141,7 @@ export class FloatingWindowManager {
     const candidates = new Map<string, Rect>();
     for (const other of this.recentWindows()) {
       const key = this.containerId(other);
-      const rect = this.tileLayout.rectangles.get(key);
+      const rect = this.tileLayout.tiles.get(key)?.rect;
       if (rect) candidates.set(key, rect);
     }
     const tile = candidates.get(id);
@@ -2967,9 +2975,13 @@ export class FloatingWindowManager {
       }
       // A client-decorated window: our strip if it has one, else its own
       // title bar, taken as as tall as our caption.
-      const metrics = frameMetrics();
+      const metrics = frameMetrics(this.tiling.peek());
       const caption = frameCaption(window);
-      if (point.y >= y + caption) {
+      if (
+        point.y >= y + caption ||
+        (metrics === I3_DESKTOP_METRICS &&
+          point.x >= x + width - metrics.tabsRight)
+      ) {
         // The pointer is on this window, not on a caption with tabs.
         return null;
       }
@@ -3193,7 +3205,7 @@ export class FloatingWindowManager {
     window: WaylandWindow,
     shown: WaylandWindow,
   ): DropTarget | null {
-    const metrics = frameMetrics();
+    const metrics = frameMetrics(this.tiling.peek());
     const rect = shown.state[WIN_RECT]();
     const x = read(rect.x);
     const y = read(rect.y);
@@ -3203,6 +3215,8 @@ export class FloatingWindowManager {
     if (
       point.x < x ||
       point.x >= x + width ||
+      (metrics === I3_DESKTOP_METRICS &&
+        point.x >= x + width - metrics.tabsRight) ||
       point.y < y - 12 ||
       point.y >= y + caption + 12
     ) {

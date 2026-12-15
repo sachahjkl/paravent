@@ -10,6 +10,7 @@ import {
   WindowBorder,
   computed,
   type CompiledEffectHandle,
+  type ReadonlySignal,
   type WaylandWindow,
 } from "shoji_wm";
 import type { CompositionRenderable } from "shoji_wm/types";
@@ -27,6 +28,7 @@ export interface FrameOptions {
   glass: CompiledEffectHandle | null;
   /** `true` while the blur must be left out (the Alt+Tab panel is open). */
   glassSuspended: boolean;
+  tiling: ReadonlySignal<boolean>;
   onMinimize: () => void;
   onToggleMaximize: () => void;
   /** The close button: the window, or every tab of its group after a question. */
@@ -41,7 +43,8 @@ const FRAMES: Record<
 > = {
   aero: aeroFrame,
   modus: modusFrame,
-  i3: (window, options) => tilingFrame(window, options.tabs),
+  i3: (window, options) =>
+    tilingFrame(window, options.tabs, false, options.tiling() ? null : options),
 };
 
 export function windowFrame(

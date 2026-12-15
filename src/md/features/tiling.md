@@ -31,6 +31,13 @@ floating exceptions leave their slots empty. Solve the visible tree with
 the current size constraints, then apply its rectangles to all tabs in
 each container. Keep Desktop bounds separate from these rectangles.
 
+Only a movable divider gets a resize cursor. Derive the active sides from
+the fitted tree, not the gap size or the number of open programs. A lone
+tile has no divider, even if other tabs or minimized windows exist.
+At each split, replace the two facing sides and inherit the outer sides.
+If both children are at their minimum, that divider cannot move.
+Use the same sides for pointer hits and cursors in every frame style.
+
 ## Workspaces and splits
 
 Reuse the ten global desktops and WIN_DESKTOP from [placement](placement.md).
@@ -78,8 +85,9 @@ the two rules to device pixels even at fractional scale. Start the client
 frame below the strip. Its two-pixel sides and bottom never wrap the title.
 Stop the lower title rule at the client edges. Keep it continuous between
 tabs and across the full width when the client has no side frame.
-No shadow, rounding or caption buttons. Tabs share one strip. Respect client
-decorations. Floating windows keep their full pointer grips in both modes.
+Use no shadow or rounding. Tabs share one strip. Show [caption buttons](i3-buttons.md)
+only in Desktop. Respect client decorations. Floating windows keep their
+full pointer grips in both modes.
 
 Keep the i3 frame palette independent of the placement mode. The user can set
 the title background, rules, title text and client frame separately for each

@@ -135,20 +135,31 @@ function partitions(
   ];
 }
 
+// The compositor uses the xdg_toplevel resize edge bits.
+const TOP = 1,
+  BOTTOM = 2,
+  LEFT = 4,
+  RIGHT = 8;
+
+export interface Tile {
+  rect: Rect;
+  edges: number;
+}
+
 export function solve(
   tree: Tree,
   area: Rect,
   sizes: ReadonlyMap<string, Size>,
   gaps = DEFAULT_GAPS,
-): Map<string, Rect> | undefined {
-  const result = new Map<string, Rect>();
+): Map<string, Tile> | undefined {
+  const result = new Map<string, Tile>();
   if (sizes.size === 0) return result;
   const fitted = fit(tree, area, sizes, gaps);
   if (!fitted) return undefined;
   const { gap } = fitted;
-  function place(node: Plan, rect: Rect): void {
+  function place(node: Plan, rect: Rect, edges: number): void {
     if (typeof node.tree === "string") {
-      result.set(node.tree, rect);
+      result.set(node.tree, { rect, edges });
       return;
     }
     const [first, second] = node.children!;
@@ -159,10 +170,13 @@ export function solve(
       firstExtent(node.tree, first, second, rect[axis] - gap),
       gap,
     );
-    place(first, a);
-    place(second, b);
+    const movable = rect[axis] > node.min[axis];
+    const end = axis === "width" ? RIGHT : BOTTOM;
+    const start = axis === "width" ? LEFT : TOP;
+    place(first, a, movable ? edges | end : edges & ~end);
+    place(second, b, movable ? edges | start : edges & ~start);
   }
-  place(fitted.root, fitted.area);
+  place(fitted.root, fitted.area, 0);
   return result;
 }
 

@@ -134,6 +134,7 @@ directory that the system already keeps across boots.
 - [features/title-menu.md](features/title-menu.md): window actions at the pointer.
 - [features/desktop-input.md](features/desktop-input.md): shortcuts, wheel steps and popup focus.
 - [features/tiling.md](features/tiling.md): layout modes, workspace controls and motion profiles.
+- [features/i3-buttons.md](features/i3-buttons.md): window controls for i3 frames in Desktop.
 - [features/power.md](features/power.md): how the power button follows the system battery.
 - [features/wifi.md](features/wifi.md): nearby networks and keyboard focus in the network panel.
 

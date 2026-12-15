@@ -40,6 +40,12 @@ export const I3_METRICS: FrameMetrics = {
   arrowWidth: 0,
 };
 
+export const I3_BUTTON_WIDTH = 18;
+export const I3_DESKTOP_METRICS: FrameMetrics = {
+  ...I3_METRICS,
+  tabsRight: 3 * I3_BUTTON_WIDTH + I3_METRICS.border,
+};
+
 type TilingColors = readonly [
   background: string,
   rule: string,
@@ -137,6 +143,7 @@ export function setTheme(params: unknown): ThemeName {
 }
 
 /** The frame's room in the theme now (not followed: a window's rect is read when it moves). */
-export function frameMetrics(): FrameMetrics {
-  return METRICS[frameTheme.peek()];
+export function frameMetrics(tiling = true): FrameMetrics {
+  const theme = frameTheme.peek();
+  return theme === "i3" && !tiling ? I3_DESKTOP_METRICS : METRICS[theme];
 }

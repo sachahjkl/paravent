@@ -26,7 +26,11 @@ import {
 } from "shoji_wm";
 import type { CompositionRenderable } from "shoji_wm/types";
 import type { FrameOptions } from "../frames";
-import { WIN_MAXIMIZED, WIN_TILED } from "../../window-manager";
+import {
+  WIN_MAXIMIZED,
+  WIN_RESIZE_EDGES,
+  WIN_TILED,
+} from "../../window-manager";
 import { KCOLOR, KFONT_TEXT, KFONT_TITLE, KFRAME } from "./metrics";
 import { captionTabs, type TabStyle } from "../tabs";
 import { highlightShadow } from "../../highlight";
@@ -442,6 +446,7 @@ export function modusFrame(
       }}
       interaction={{
         resizeHitArea: {
+          edges: window.state[WIN_RESIZE_EDGES],
           edgePx: grab,
           cornerPx: computed(() => (maximized() || tiled() ? 0 : 16)),
           insetPx: grab,

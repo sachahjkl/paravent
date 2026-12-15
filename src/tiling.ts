@@ -6,6 +6,7 @@ import {
   DEFAULT_GAPS,
   directionStep,
   type Size,
+  type Tile,
   type Tree,
   leaves,
   longerAxis,
@@ -52,7 +53,7 @@ export class TilingLayout {
   private nextAxis?: Axis;
   public gaps: Gaps = DEFAULT_GAPS;
   private included = new Map<Workspace, Map<string, Size>>();
-  public rectangles = new Map<string, Rect>();
+  public tiles = new Map<string, Tile>();
 
   public snapshot(): TilingSnapshot {
     return {
@@ -70,7 +71,7 @@ export class TilingLayout {
     this.members = new Map(snapshot.members);
     this.floating = new Set(snapshot.floating);
     this.admitted = new Set(snapshot.admitted);
-    this.rectangles.clear();
+    this.tiles.clear();
   }
 
   public output(id: string): string | undefined {
@@ -89,7 +90,7 @@ export class TilingLayout {
 
   public toggleFloating(id: string): boolean {
     // A window that did not fit already floats and can retry its slot.
-    const floating = this.rectangles.has(id);
+    const floating = this.tiles.has(id);
     this.setFloating(id, floating);
     return floating;
   }
@@ -98,7 +99,7 @@ export class TilingLayout {
     this.members.delete(id);
     this.floating.delete(id);
     this.admitted.delete(id);
-    this.rectangles.delete(id);
+    this.tiles.delete(id);
     this.workspaces = this.workspaces.flatMap((workspace) => {
       const tree = mapLeaves(workspace.tree, (leaf) =>
         leaf === id ? undefined : leaf,
@@ -117,10 +118,10 @@ export class TilingLayout {
         id === from ? to : id,
       )!;
     }
-    const rect = this.rectangles.get(from);
-    if (rect) {
-      this.rectangles.delete(from);
-      this.rectangles.set(to, rect);
+    const tile = this.tiles.get(from);
+    if (tile) {
+      this.tiles.delete(from);
+      this.tiles.set(to, tile);
     }
   }
 
@@ -202,7 +203,7 @@ export class TilingLayout {
           ) ??
         [...ids].reverse().find((candidate) => byId.get(candidate)?.visible) ??
         ids[ids.length - 1];
-      const area = this.rectangles.get(sibling) ?? areas.get(output)!;
+      const area = this.tiles.get(sibling)?.rect ?? areas.get(output)!;
       const newContainer = !this.members.has(id);
       const axis =
         (newContainer ? this.nextAxis : undefined) ?? longerAxis(area);
@@ -220,7 +221,7 @@ export class TilingLayout {
     containers: ReadonlyMap<string, Container>,
     areas: ReadonlyMap<string, Rect>,
   ): void {
-    this.rectangles = new Map();
+    this.tiles = new Map();
     this.included.clear();
     for (const workspace of this.workspaces) {
       const area = areas.get(workspace.output)!;
@@ -235,22 +236,22 @@ export class TilingLayout {
         if (container.visible && !this.floating.has(id))
           sizes.set(id, container.minimum);
       }
-      let rects = solve(workspace.tree, area, sizes, this.gaps);
-      if (!rects) {
+      let tiles = solve(workspace.tree, area, sizes, this.gaps);
+      if (!tiles) {
         const all = [...sizes];
         sizes.clear();
-        rects = new Map();
+        tiles = new Map();
         for (const [id, minimum] of all) {
           sizes.set(id, minimum);
           const next = solve(workspace.tree, area, sizes, this.gaps);
-          if (next) rects = next;
+          if (next) tiles = next;
           else sizes.delete(id);
         }
       }
-      for (const [id, rect] of rects ?? []) this.rectangles.set(id, rect);
+      for (const [id, tile] of tiles) this.tiles.set(id, tile);
       this.included.set(workspace, sizes);
     }
-    this.admitted = new Set(this.rectangles.keys());
+    this.admitted = new Set(this.tiles.keys());
   }
 
   public swap(first: string, second: string): void {
@@ -286,7 +287,7 @@ export class TilingLayout {
     for (const sizes of this.included.values()) {
       for (const id of sizes.keys()) {
         const members = this.members.get(id);
-        const rect = this.rectangles.get(id);
+        const rect = this.tiles.get(id)?.rect;
         if (members && rect) sizes.set(id, minimum(members, rect));
       }
     }

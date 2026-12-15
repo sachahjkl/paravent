@@ -730,6 +730,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       {windowFrame(window, {
         glass: frameTheme() === "aero" ? windowGlassEffect() : null,
         glassSuspended: ALT_TAB.blurSuspended(),
+        tiling: WINDOWS.tiling,
         onMinimize: () => WINDOWS.setMinimized(window, true),
         onToggleMaximize: () => WINDOWS.toggleMaximized(window),
         onClose: () => closeFromFrame(window),

@@ -33,7 +33,11 @@ import type { CompositionRenderable } from "shoji_wm/types";
 import type { FrameOptions } from "../frames";
 import { captionTabs, type TabStyle } from "../tabs";
 import { CAPTION_BUTTON, COLOR, FONT, FRAME } from "./metrics";
-import { WIN_MAXIMIZED, WIN_TILED } from "../../window-manager";
+import {
+  WIN_MAXIMIZED,
+  WIN_RESIZE_EDGES,
+  WIN_TILED,
+} from "../../window-manager";
 import { corner, squareCorners } from "./corners";
 import { glassColour } from "../../glass";
 import { highlightShadow } from "../../highlight";
@@ -460,6 +464,7 @@ export function aeroFrame(
         // Maximised, no edge resizes: the bands would sit over the client's
         // own edges (a browser's scroll bar) and take its clicks.
         resizeHitArea: {
+          edges: window.state[WIN_RESIZE_EDGES],
           edgePx: grab,
           cornerPx: computed(() => (square() ? 0 : 16)),
           insetPx: grab,
