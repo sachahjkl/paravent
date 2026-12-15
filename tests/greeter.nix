@@ -27,7 +27,10 @@
     '')
     // {providedSessions = [id];};
 
-  node = multiple: {
+  node = {
+    multiple ? false,
+    trace ? false,
+  }: {
     imports = [module];
     system.stateVersion = "26.11";
     virtualisation = {
@@ -35,7 +38,6 @@
       cores = 2;
       qemu.options = ["-vga none" "-device virtio-gpu-pci"];
     };
-    hardware.graphics.enable = true;
     users.users =
       {
         alice = {
@@ -51,8 +53,7 @@
           description = "Bob Builder";
         };
       };
-    programs.hyprland.enable = true;
-    environment.sessionVariables.WAYLAND_DEBUG = "client";
+    environment.sessionVariables.WAYLAND_DEBUG = pkgs.lib.mkIf trace "client";
     environment.systemPackages = [pkgs.jq];
     services.displayManager.sessionPackages =
       [(session "marker" "Marker")]
@@ -86,19 +87,27 @@ in
     name = "paravent-greeter";
     enableOCR = true;
     nodes = {
-      machine = node false;
-      fallback = node false;
-      family = node true;
+      machine = node {trace = true;};
+      fallback = node {};
+      family = node {multiple = true;};
     };
 
     testScript = ''
       from datetime import timedelta
+      import os
+
+      # The driver runs three OCR processes per screenshot in parallel.
+      os.environ["OMP_THREAD_LIMIT"] = "1"
 
       greeter_up = "pgrep -u greeter -f 'paravent-shell greeter'"
       choices = "/var/lib/greeter/.local/state/paravent/greeter.json"
 
+      def wait_for_greetd(node):
+          node.wait_for_unit("greetd.service")
+          node.fail("command -v Hyprland")
+
       # The log-on screen logs on.
-      machine.wait_for_unit("greetd.service")
+      wait_for_greetd(machine)
       machine.wait_until_succeeds(greeter_up, timeout=timedelta(seconds=120))
       machine.wait_for_text("Alice", timeout=timedelta(seconds=90))
       machine.wait_until_succeeds(
@@ -124,7 +133,7 @@ in
       machine.succeed(f"jq -e '.account == \"alice\" and .sessions.alice == \"marker\"' {choices}")
 
       # A log-on screen that dies gives way to the text log-on.
-      fallback.wait_for_unit("greetd.service")
+      wait_for_greetd(fallback)
       fallback.wait_until_succeeds(greeter_up, timeout=timedelta(seconds=120))
       fallback.succeed("pkill -KILL -u greeter -f 'paravent-shell greeter'")
       fallback.wait_until_succeeds("pgrep -u greeter -x agreety", timeout=timedelta(seconds=60))
@@ -135,7 +144,7 @@ in
       fallback.send_chars("secret1\n")
       fallback.wait_for_file("/tmp/session-started", timeout=timedelta(seconds=60))
 
-      family.wait_for_unit("greetd.service")
+      wait_for_greetd(family)
       family.wait_for_text("Bob Builder", timeout=timedelta(seconds=120))
       family.send_key("right")
       family.send_key("ret")

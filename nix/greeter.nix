@@ -24,11 +24,13 @@
   vt = toString config.services.greetd.settings.terminal.vt;
   transitionPath = "/run/paravent-login";
   launchMark = "paravent-greeter-launched";
+  greeterJournal = "${pkgs.systemd}/bin/systemd-cat -t paravent-greeter --";
   sessions = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
 
   # In the greeter's Hyprland: the log-on screen, then out. The mark tells
   # greetd's command below that a session was started.
   greeterSession = pkgs.writeShellScript "paravent-greeter-session" ''
+    export PATH=${lib.makeBinPath [pkgs.getent pkgs.systemd]}:$PATH
     export PARAVENT_GREETER_USERS=${lib.escapeShellArg (builtins.toJSON cfg.users)}
     export PARAVENT_GREETER_SESSIONS=${sessions}
     export PARAVENT_GREETER_DEFAULT_SESSION=${lib.escapeShellArg cfg.defaultSession}
@@ -36,7 +38,7 @@
     # The pictures of the log-on screen are the configuration's.
     export PARAVENT_SHELL_DIR=${package}/shell
     if ${lib.getExe shell} greeter; then
-      touch "$XDG_RUNTIME_DIR/${launchMark}"
+      ${pkgs.coreutils}/bin/touch "$XDG_RUNTIME_DIR/${launchMark}"
       # Start painting independently. greetd cannot run the session until we exit.
       printf 'start' > ${transitionPath}
     fi
@@ -55,7 +57,8 @@
       '')
       cfg.monitors}
     hl.on("hyprland.start", function()
-        hl.exec_cmd("${greeterSession}")
+        -- Hyprland discards the output of commands it starts.
+        hl.exec_cmd("${greeterJournal} ${greeterSession}")
     end)
 
     -- A way out of a log-on screen that draws nothing: greetd then shows
@@ -68,6 +71,9 @@
             force_default_wallpaper = 0,
         },
         animations = {
+            enabled = false,
+        },
+        xwayland = {
             enabled = false,
         },
         ecosystem = {
@@ -89,23 +95,24 @@
     sessionFile=${sessions}/${lib.escapeShellArg cfg.defaultSession}.desktop
     session=
     if [ -r "$sessionFile" ]; then
-      session=$(sed -n 's/^Exec=//p' "$sessionFile" | head -n 1)
+      session=$(${pkgs.gnused}/bin/sed -n '/^Exec=/ { s/^Exec=//; p; q; }' "$sessionFile")
     fi
     exec ${config.services.greetd.package}/bin/agreety --cmd "''${session:-$SHELL}"
   '';
 
   greeterOrText = pkgs.writeShellScript "paravent-greeter-or-text" ''
     mark="$XDG_RUNTIME_DIR/${launchMark}"
-    rm -f "$mark"
+    ${pkgs.coreutils}/bin/rm -f "$mark"
     # This compositor hosts only the login screen, not a desktop session.
     # Hide the console cursor between compositors. Restore it for agreety.
     printf '\033[?25l'
     # Hyprland writes its banner and log to its output: to the journal
     # (journalctl -t paravent-greeter), not over the log-on screen's
-    # terminal before it draws.
+    # terminal before it draws. By its full path: start-hyprland looks for
+    # Hyprland on PATH, where only a system that installs it has one.
     HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 \
-      ${pkgs.systemd}/bin/systemd-cat -t paravent-greeter -- \
-      ${pkgs.hyprland}/bin/start-hyprland -- --config ${hyprlandConfig}
+      ${greeterJournal} \
+      ${pkgs.hyprland}/bin/start-hyprland --path ${lib.getExe pkgs.hyprland} -- --config ${hyprlandConfig}
     if [ -e "$mark" ]; then
       exit 0
     fi
@@ -240,6 +247,9 @@ in {
     ];
 
     systemd = loginTransition;
+
+    # logind uses polkit to authorize the greeter's power menu.
+    security.polkit.enable = lib.mkDefault true;
 
     services.greetd = {
       enable = true;

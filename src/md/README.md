@@ -41,6 +41,9 @@ directory that the system already keeps across boots.
   The text login after a greeter failure must stay usable.
   The login compositor must not start the user's graphical target. That would
   run desktop applications as the greeter and compete with the user's login.
+  The greeter launches its own Hyprland by store path and uses only Wayland.
+  Hyprland discards the output of the commands it starts, so the greeter
+  opens its own journal stream.
   The login compositor supplies key repeat before it knows the user's settings.
   Its defaults match the desktop's. The lock screen receives key repeat from
   the compositor of the active session, including changes in the Control Panel.
