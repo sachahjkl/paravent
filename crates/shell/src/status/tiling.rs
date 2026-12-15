@@ -49,8 +49,9 @@ fn workspace_button(index: usize, active: impl Fn() -> bool + Copy + 'static) ->
         .child(show(active, || {
             div()
                 .absolute()
-                .bottom(4.0)
-                .w(8.0)
+                .left(0.0)
+                .right(0.0)
+                .bottom(2.0)
                 .h(2.0)
                 .pointer_events_none()
                 .dyn_style(|s| s.bg(theme().text_on_glass))

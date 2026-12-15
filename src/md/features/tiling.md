@@ -10,7 +10,8 @@ One notification area button shows overlapping windows for Desktop and a
 split rectangle for Tiling. Its menu selects Desktop or Tiling, lists the
 workspaces and opens layout and motion settings. Mark the current mode.
 Show occupied workspace numbers beside the split icon while tiling.
-Highlight the active number. Keep the menu available when every workspace
+Underline the full width of the active cell, including both digits of 10.
+Keep the menu available when every workspace
 is empty so the user can still change modes.
 
 Desktop starts with the existing floating policy, snap targets and large
