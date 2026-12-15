@@ -433,21 +433,6 @@ pub const I3: Theme = Theme {
     ..KERNEL
 };
 
-pub const ARC_LAUNCHER: Theme = Theme {
-    menu_places_top: rgb(0x252a33),
-    menu_places_bottom: rgb(0x252a33),
-    text_on_places: rgb(0xd3dae3),
-    menu_top: rgb(0x2f343f),
-    menu_bottom: rgb(0x2f343f),
-    menu_outline: rgb(0x404552),
-    menu_divider: rgb(0x404552),
-    text_on_menu: rgb(0xd3dae3),
-    text_muted: rgb(0xa6afbc),
-    selection: rgb(0x5294e2),
-    selection_border: rgb(0x5294e2),
-    ..I3
-};
-
 /// Colours for controls and popups.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Scheme {
@@ -669,31 +654,4 @@ pub const I3_SCHEME: Scheme = Scheme {
     link: rgb(0x9cc8eb),
     link2: rgb(0x9cc8eb),
     ..KERNEL_SCHEME
-};
-
-pub const ARC_LAUNCHER_SCHEME: Scheme = Scheme {
-    menu_top: ARC_LAUNCHER.menu_top,
-    menu_bottom: ARC_LAUNCHER.menu_bottom,
-    menu_outline: ARC_LAUNCHER.menu_outline,
-    menu_divider: ARC_LAUNCHER.menu_divider,
-    popup_top: ARC_LAUNCHER.menu_top,
-    popup_bottom: ARC_LAUNCHER.menu_bottom,
-    popup_outline: ARC_LAUNCHER.menu_outline,
-    start_glass_outline: ARC_LAUNCHER.menu_outline,
-    start_glass_top: ARC_LAUNCHER.menu_top,
-    start_glass_middle: ARC_LAUNCHER.menu_top,
-    start_glass_bottom: ARC_LAUNCHER.menu_bottom,
-    places_top: ARC_LAUNCHER.menu_places_top,
-    places_bottom: ARC_LAUNCHER.menu_places_bottom,
-    places_text: ARC_LAUNCHER.text_on_places,
-    text: ARC_LAUNCHER.text_on_menu,
-    text_muted: ARC_LAUNCHER.text_muted,
-    placeholder: ARC_LAUNCHER.text_muted,
-    field: rgb(0x252a33),
-    field_border: ARC_LAUNCHER.menu_outline,
-    field_focus: ARC_LAUNCHER.selection,
-    selection: ARC_LAUNCHER.selection,
-    selection_border: ARC_LAUNCHER.selection_border,
-    hover: rgb(0x404552),
-    ..I3_SCHEME
 };

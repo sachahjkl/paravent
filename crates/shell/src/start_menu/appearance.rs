@@ -16,13 +16,15 @@ impl Surface {
                 theme: launcher::theme,
                 scheme: launcher::scheme,
                 corner: launcher::corner,
-                selected_text: || launcher_is_i3().then_some(ARC_SELECTED_TEXT),
+                selected_text: || launcher_is_i3().then_some(I3_SELECTION_TEXT),
+                match_text: || launcher_is_i3().then_some(I3_MATCH_TEXT),
             },
             Self::Start => MenuRowStyle {
                 theme: start::theme,
                 scheme: start::scheme,
                 corner: start::corner,
-                selected_text: || start_is_i3().then_some(ARC_SELECTED_TEXT),
+                selected_text: || start_is_i3().then_some(I3_SELECTION_TEXT),
+                match_text: || start_is_i3().then_some(I3_MATCH_TEXT),
             },
         }
     }
@@ -47,7 +49,9 @@ impl Surface {
     }
 }
 
-pub(super) const ARC_SELECTED_TEXT: Color = rgb(0x101923);
+pub(super) const I3_SELECTED_TEXT: Color = Color::WHITE;
+const I3_SELECTION_TEXT: (Color, Color) = (I3_SELECTED_TEXT, rgb(0xdeebfa));
+const I3_MATCH_TEXT: Color = rgb(0xaedaff);
 
 fn font_for(t: Theme) -> FontFamily {
     FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
@@ -69,8 +73,8 @@ pub(super) mod launcher {
         let t = crate::theme::launcher_theme();
         if launcher_is_i3() {
             Theme {
-                menu_row_height: 28.0,
-                menu_row_height_small: 24.0,
+                menu_row_height: 32.0,
+                menu_row_height_small: 30.0,
                 menu_padding: 0.0,
                 heading_caps: false,
                 heading_spacing: 0.0,

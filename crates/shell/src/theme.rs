@@ -7,7 +7,7 @@
 
 use crate::settings::appearance::{Look, Part, resolved};
 use crate::settings::{dark, settings};
-use crate::theme_values::{ARC_LAUNCHER, ARC_LAUNCHER_SCHEME, I3, I3_SCHEME};
+use crate::theme_values::{I3, I3_SCHEME};
 use anti_webui::prelude::*;
 
 pub use crate::theme_values::{AERO, AERO_DARK, AERO_LIGHT, KERNEL, KERNEL_SCHEME, Scheme, Theme};
@@ -23,7 +23,11 @@ pub fn theme() -> Theme {
 
 fn part_theme(part: Part) -> Theme {
     match resolved(part) {
-        Look::I3 if matches!(part, Part::Start | Part::Launcher) => ARC_LAUNCHER,
+        Look::I3 if part == Part::Launcher => Theme {
+            font_size: 14.0,
+            font_size_small: 13.0,
+            ..I3
+        },
         Look::I3 => I3,
         Look::Aero => AERO,
         Look::Kernel => KERNEL,
@@ -36,7 +40,13 @@ pub fn scheme() -> Scheme {
 
 fn part_scheme(part: Part) -> Scheme {
     match resolved(part) {
-        Look::I3 if matches!(part, Part::Start | Part::Launcher) => ARC_LAUNCHER_SCHEME,
+        Look::I3 if matches!(part, Part::Start | Part::Launcher) => Scheme {
+            text: Color::WHITE,
+            text_muted: rgb(0xc8c8c8),
+            placeholder: rgb(0xbcbcbc),
+            start_glass_outline: I3_SCHEME.selection_border,
+            ..I3_SCHEME
+        },
         Look::I3 => I3_SCHEME,
         Look::Kernel => KERNEL_SCHEME,
         Look::Aero if dark() => AERO_DARK,

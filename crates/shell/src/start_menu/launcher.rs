@@ -301,23 +301,13 @@ pub(super) fn launcher(output: Output) -> Div {
                     c.field_border
                 })
         })
-        .child(show(
-            || !launcher_is_i3(),
-            || {
-                img(asset("search.svg"))
-                    .size(16.0)
-                    .ml(8.0)
-                    .flex_none()
-                    .object_fit(ObjectFit::Contain)
-            },
-        ))
-        .child(show(launcher_is_i3, || {
-            div()
+        .child(
+            img(asset("search.svg"))
+                .size(16.0)
+                .ml(8.0)
                 .flex_none()
-                .ml(10.0)
-                .dyn_style(|s| s.text_color(scheme().menu_heading))
-                .child("drun >")
-        }))
+                .object_fit(ObjectFit::Contain),
+        )
         .child(
             div()
                 .relative()

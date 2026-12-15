@@ -2,7 +2,7 @@
 
 The same workspace can contain floating windows and tiles. Styling must
 not move a window between them, change its shortcuts or discard its slot.
-Keep one appearance page. Start with complete Aero, Kernel and i3 presets.
+Keep one appearance page. Start with complete Aero, Modus and i3 presets.
 Choosing one clears the overrides. Show the effective choices below.
 
 Resolve each part separately: frames, taskbar, Start menu, launcher,
@@ -18,8 +18,14 @@ items on the right. Keep the active indicator full width. Keep access
 to Start, the tray, clock, sound, network, battery and layout controls.
 Reserve the same logical height in the shell and compositor.
 
-The i3 launcher is an Arc-Dark treatment of the existing launcher.
+The i3 launcher shares the frame and bar palette. A thin blue rule
+separates the black search field from the charcoal results.
 Use the same initial state, results, ranking, icons, descriptions, hover
 details and actions for every style. Change only the drawing and spacing.
 Keep one search and selection model. A separate Start choice must not
 remove access to session actions.
+
+The keyboard selection is the only blue row. Hovering another result
+shows its details on a distinct grey row. Keep the name visually separate
+from the description. Use light text on a dark selection and reserve
+bright blue for accents. Match marks must stay readable in both states.

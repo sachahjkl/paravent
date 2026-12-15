@@ -492,25 +492,45 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
 
 /// A row's description, in muted text after its label, the letters at `marks` highlighted: it
 /// takes the room the label leaves, and an ellipsis ends it when it is wider than that room.
-fn description(style: MenuRowStyle, lit: Memo<bool>, words: String, marks: Vec<usize>) -> Div {
+fn description(
+    style: MenuRowStyle,
+    selected: Memo<bool>,
+    selected_text: Memo<Option<(Color, Color)>>,
+    words: String,
+    marks: Vec<usize>,
+) -> Div {
     // AntiWebUI has no `text-overflow`: compare the text's own width with its room, both known
     // from layout, so that no text is measured here. The room is the box that holds the
     // ellipsis too, so that showing the ellipsis does not change what decides it.
     let room = signal(0.0f32);
     let width = signal(0.0f32);
     let cut = memo(move || width.get() > room.get() + 0.5);
+    let words = if marks.is_empty() {
+        text(words).into_view()
+    } else {
+        let match_text = memo(style.match_text);
+        dyn_view(move || rich_text(marked_spans(&words, &marks, match_text.get()))).into_view()
+    };
     div()
         .flex_1()
         .min_w(0.0)
-        .ml(DESCRIPTION_GAP)
         .flex()
         .flex_row()
         .items_center()
         .dyn_style(move |s| {
             let t = (style.theme)();
-            s.font_family(row_font(t, false))
-                .text_size(t.font_size)
-                .text_color(style.row_text(lit.get(), (style.scheme)().text_muted))
+            let muted = (style.scheme)().text_muted;
+            let s = s.font_family(row_font(t, false));
+            if let Some((_, description)) = selected_text.get() {
+                s.ml(DESCRIPTION_GAP + 4.0)
+                    .text_size(t.font_size - 1.0)
+                    .font_weight(FontWeight::NORMAL)
+                    .text_color(if selected.get() { description } else { muted })
+            } else {
+                s.ml(DESCRIPTION_GAP)
+                    .text_size(t.font_size)
+                    .text_color(muted)
+            }
         })
         .on_resized(move |w, _| room.set_if_changed(w))
         .child(
@@ -518,11 +538,7 @@ fn description(style: MenuRowStyle, lit: Memo<bool>, words: String, marks: Vec<u
                 div()
                     .flex_none()
                     .on_resized(move |w, _| width.set_if_changed(w))
-                    .child(if marks.is_empty() {
-                        text(words).into_view()
-                    } else {
-                        marked_text(&words, &marks).into_view()
-                    }),
+                    .child(words),
             ),
         )
         .child(show(
@@ -615,11 +631,11 @@ pub const MATCH_TEXT: Color = rgb(0x1f1a05);
 /// `label` with the letters at `marks` (indices in characters, sorted) highlighted, as the
 /// search results show what matched.
 pub fn marked_text(label: &str, marks: &[usize]) -> RichText {
-    rich_text(marked_spans(label, marks))
+    rich_text(marked_spans(label, marks, None))
 }
 
 /// `label` as spans: the letters at `marks` highlighted, the rest plain.
-fn marked_spans(label: &str, marks: &[usize]) -> Vec<Span> {
+fn marked_spans(label: &str, marks: &[usize], match_text: Option<Color>) -> Vec<Span> {
     let mut spans = Vec::new();
     let mut run = String::new();
     let mut run_marked = false;
@@ -628,10 +644,13 @@ fn marked_spans(label: &str, marks: &[usize]) -> Vec<Span> {
             return;
         }
         let text = std::mem::take(run);
-        spans.push(if marked {
-            span(text).bg(MATCH).text_color(MATCH_TEXT).rounded(2.0_f32)
+        let value = span(text);
+        spans.push(if !marked {
+            value
+        } else if let Some(color) = match_text {
+            value.text_color(color)
         } else {
-            span(text)
+            value.bg(MATCH).text_color(MATCH_TEXT).rounded(2.0_f32)
         });
     };
     for (i, c) in label.chars().enumerate() {
@@ -651,7 +670,9 @@ pub(crate) struct MenuRowStyle {
     pub theme: fn() -> Theme,
     pub scheme: fn() -> Scheme,
     pub corner: fn(f32) -> f32,
-    pub selected_text: fn() -> Option<Color>,
+    /// Selection colours for the name and description. These styles use a separate hover fill.
+    pub selected_text: fn() -> Option<(Color, Color)>,
+    pub match_text: fn() -> Option<Color>,
 }
 
 impl Default for MenuRowStyle {
@@ -661,16 +682,7 @@ impl Default for MenuRowStyle {
             scheme,
             corner,
             selected_text: || None,
-        }
-    }
-}
-
-impl MenuRowStyle {
-    fn row_text(self, lit: bool, normal: Color) -> Color {
-        if lit {
-            (self.selected_text)().unwrap_or(normal)
-        } else {
-            normal
+            match_text: || None,
         }
     }
 }
@@ -707,7 +719,18 @@ pub(crate) fn menu_row_with(
 ) -> Div {
     let ui = Interaction::new();
     let heading = look.heading;
-    let lit = memo(move || !heading && (selected() || ui.hovered()));
+    let selected = memo(move || !heading && selected());
+    let selected_text = memo(style.selected_text);
+    let match_text = memo(style.match_text);
+    let name_color = move |normal| {
+        if selected.get()
+            && let Some((name, _)) = selected_text.get()
+        {
+            name
+        } else {
+            normal
+        }
+    };
     let icon = text_fn(icon);
     let large = memo(|| settings().with(|s| s.start_menu_large_icons));
     let icon = dyn_view(move || {
@@ -736,6 +759,8 @@ pub(crate) fn menu_row_with(
             let c = (style.scheme)();
             let s = if bold || heading {
                 s.font_weight(FontWeight::BOLD)
+            } else if selected_text.get().is_some() {
+                s.font_weight(FontWeight::SEMIBOLD)
             } else {
                 s
             };
@@ -747,15 +772,13 @@ pub(crate) fn menu_row_with(
             } else {
                 s.font_family(row_font(t, false))
                     .text_size(t.font_size)
-                    .text_color(
-                        style.row_text(lit.get(), if places { c.places_text } else { c.text }),
-                    )
+                    .text_color(name_color(if places { c.places_text } else { c.text }))
             }
         })
         .child(dyn_view(move || {
             let now = words();
             if !marks.is_empty() {
-                return marked_text(&now, &marks).into_view();
+                return rich_text(marked_spans(&now, &marks, match_text.get())).into_view();
             }
             text(if heading && (style.theme)().heading_caps {
                 now.to_uppercase()
@@ -780,7 +803,8 @@ pub(crate) fn menu_row_with(
     } else {
         label.child(description(
             style,
-            lit,
+            selected,
+            selected_text,
             look.description,
             look.description_marks,
         ))
@@ -806,7 +830,10 @@ pub(crate) fn menu_row_with(
                 t.menu_row_height_small
             };
             let s = s.h(height).rounded((style.corner)(3.0));
-            if lit.get() {
+            let hovered = !heading && ui.hovered();
+            if hovered && !selected.get() && selected_text.get().is_some() {
+                s.bg(c.hover).border_color(Color::TRANSPARENT)
+            } else if selected.get() || hovered {
                 s.bg(c.selection).border_color(c.selection_border)
             } else {
                 s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
@@ -820,7 +847,7 @@ pub(crate) fn menu_row_with(
                 .flex_none()
                 .dyn_style(move |s| {
                     s.text_size((style.theme)().font_size)
-                        .text_color(style.row_text(lit.get(), (style.scheme)().text_muted))
+                        .text_color(name_color((style.scheme)().text_muted))
                 })
                 .child(glyph::arrow(Direction::Right, ARROW_SIZE)),
         )

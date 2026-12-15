@@ -3,7 +3,7 @@
 //! pointer in their place, and the power button at the foot.
 
 use super::appearance::{
-    ARC_SELECTED_TEXT,
+    I3_SELECTED_TEXT,
     start::{corner, font, row, scheme, theme},
 };
 use super::menu::Menu;
@@ -326,7 +326,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
                 let c = scheme();
                 let s = s.h(row_height(theme()));
                 if ui.hovered() {
-                    s.bg(c.selection).text_color(ARC_SELECTED_TEXT)
+                    s.bg(c.hover).text_color(I3_SELECTED_TEXT)
                 } else {
                     s.text_color(c.text)
                 }
