@@ -405,9 +405,10 @@ Import the module and turn it on:
 
 ```nix
 {
-  inputs.paravent = {
-    url = "github:sachahjkl/paravent";
-    inputs.nixpkgs.follows = "nixpkgs";
+  inputs.paravent.url = "github:sachahjkl/paravent";
+  nixConfig = {
+    extra-substituters = ["https://cache.froment.software"];
+    extra-trusted-public-keys = ["homelab-cache-1:ZaUHSv8slKsAKc9kd0AGI8p1HUjUumfho7ShgUVlnUg="];
   };
 }
 ```
@@ -420,9 +421,13 @@ services.paravent = {
 };
 ```
 
+Accept the cache settings when Nix asks. Keep Paravent's Nixpkgs pin so the
+package paths match CI. To select a different compositor build, set
+`programs.shojiwm.package`.
+
 The module installs ShojiWM (its module, `programs.shojiwm`), the shell, the
 GlobalShortcuts portal, the Aero icon theme, Inter and wl-clipboard. It adds
-the session "ShojiWM (UWSM)" and links `src`, `assets` and `shell` of each
+the session "Paravent" and links `src`, `assets` and `shell` of each
 user's `~/.config/shojiwm` to the packaged configuration. It has these
 options:
 

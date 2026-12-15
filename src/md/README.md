@@ -98,6 +98,10 @@ directory that the system already keeps across boots.
   by default; each role is a command the session can change.
   Keep the released programs' Nixpkgs pins so the desktop uses the same
   store paths as the Froment binary cache.
+- **The installed compositor uses the same build as CI.** The ShojiWM module
+  otherwise substitutes the consumer's Xwayland into the package. Keep that
+  override for an explicitly selected Xwayland satellite. The default package
+  tries the consumer's graphics drivers before its bundled Mesa drivers.
 
 ## File Index
 

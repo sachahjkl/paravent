@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  linux:
+    name: Linux (${{ matrix.system }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: x86_64-linux
+            runner: ubuntu-24.04
+          - system: aarch64-linux
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: sachahjkl/deployment-actions/.github/actions/setup-nix@v6.2.0
+
+      - name: Check the flake
+        env:
+          SYSTEM: ${{ matrix.system }}
+        run: |
+          nix flake check --no-build
+          nix build --no-link --keep-going ".#checks.$SYSTEM."{typecheck,changelog,pre-commit,portal,portal-lint,shell,shell-lint}
+
+      - name: Build the install packages
+        run: nix build --no-link --print-out-paths .#{shell,config,portal,gtk-theme,icon-theme,login,shojiwm}
+
+      - name: Check the greeter in a VM
+        if: matrix.system == 'x86_64-linux'
+        timeout-minutes: 15
+        run: |
+          if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
+            nix build --no-link -L .#checks.x86_64-linux.greeter
+          else
+            echo 'Skipping the greeter VM because KVM is unavailable.'
+          fi

@@ -141,11 +141,13 @@
 <h3 id="install-nixos">NixOS</h3>
 <p>Add the flake as an input of your system flake:</p>
 <pre><code>{
-  inputs.paravent = {
-    url = "github:sachahjkl/paravent";
-    inputs.nixpkgs.follows = "nixpkgs";
+  inputs.paravent.url = "github:sachahjkl/paravent";
+  nixConfig = {
+    extra-substituters = ["https://cache.froment.software"];
+    extra-trusted-public-keys = ["homelab-cache-1:ZaUHSv8slKsAKc9kd0AGI8p1HUjUumfho7ShgUVlnUg="];
   };
 }</code></pre>
+<p>Accept the cache settings when Nix asks. Keep Paravent's Nixpkgs pin so the package paths match CI.</p>
 <p>Then, in a NixOS module that receives <code>inputs</code>:</p>
 <pre><code>{ inputs, pkgs, ... }: let
   desktop = inputs.paravent.packages.${pkgs.stdenv.hostPlatform.system};

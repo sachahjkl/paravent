@@ -219,6 +219,12 @@
           programs = {
             shojiwm = {
               enable = true;
+              # Keep the CI build unless the user asks ShojiWM to wrap another satellite.
+              package = lib.mkDefault (
+                if config.programs.shojiwm.xwaylandSatellite.enable
+                then packages.shojiwm
+                else builtins.removeAttrs packages.shojiwm ["override"]
+              );
               # Creates package.json and the shoji_wm link in ~/.config/shojiwm.
               initConfig = {
                 enable = true;
