@@ -38,6 +38,10 @@
       };
   in {
     packages.login = import ./login.nix {inherit pkgs;};
+    packages.greeter-fonts-test = import ../tests/greeter-fonts.nix {
+      inherit pkgs;
+      module = self.nixosModules.default;
+    };
 
     # The log-on screen in a VM: greetd, ShojiWM, paravent-shell greeter, a password,
     # and the session it starts.
