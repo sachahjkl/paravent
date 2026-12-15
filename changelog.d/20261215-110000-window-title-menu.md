@@ -1,3 +1,3 @@
 type: Added
 
-**Window title menu**: right-click a title or a tab to close the window, change its size or move it. In tiling mode, the menu can also switch the window between floating and tiled placement.
+**Window title menu.** Right-click a title or tab to open window actions at the pointer. In Tiling, choose Float or Tile to change placement. Click outside the menu to dismiss it.

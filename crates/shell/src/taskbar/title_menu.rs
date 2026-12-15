@@ -153,6 +153,10 @@ fn view(output: Output, current: Memo<Option<Request>>) -> Div {
             return;
         };
         let (width, height) = work.get();
+        if width <= 0.0 || height <= 0.0 {
+            at.set_if_changed(None);
+            return;
+        }
         let above = if bar_at_top() {
             let screen = output
                 .current()
@@ -184,7 +188,8 @@ fn view(output: Output, current: Memo<Option<Request>>) -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .on_pointer_down(move |_| close()),
+                .on_pointer_down(move |_| close())
+                .on_aux_click(move |_| close()),
         )
         .child(popup_menu_sized(
             move || current.with(Option::is_some) && at.with(Option::is_some),
