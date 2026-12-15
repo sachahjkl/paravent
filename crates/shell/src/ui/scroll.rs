@@ -242,10 +242,11 @@ fn bar(
             scroll_by(page);
         }
     };
+    let border = if look == Look::I3 { 0.0_f32 } else { 1.0 };
     // Measure the thumb from the bar's outer edge, including its border.
     let thumb_box = div()
         .absolute()
-        .left(-1.0)
+        .left(-border)
         .w(THICKNESS)
         .flex()
         .items_center()
@@ -265,13 +266,13 @@ fn bar(
         })
         .dyn_style(move |s| {
             let t = thumb.get();
-            s.top(t.top - 1.0).h(t.length)
+            s.top(t.top - border).h(t.length)
         });
     let track = div()
         .relative()
         .flex_none()
         .w(THICKNESS)
-        .border(1.0_f32)
+        .border(border)
         .select_none()
         .interaction(bar_ui)
         .on_click(page);
@@ -296,9 +297,9 @@ fn bar(
         ),
         Look::I3 => (
             I3_SCHEME,
-            rgb(0x888888),
-            I3_SCHEME.text_muted,
+            I3_SCHEME.field_focus,
             I3_SCHEME.link,
+            I3_SCHEME.text,
         ),
     };
     let thumb_ui = Interaction::new();

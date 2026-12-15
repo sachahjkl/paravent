@@ -188,7 +188,9 @@ fn place_column(menu: Menu) -> Div {
             let t = theme();
             let s = s.p(t.menu_padding);
             if start_is_i3() {
-                s.bottom(t.menu_footer_height).overflow_y_scroll()
+                s.bottom(t.menu_footer_height)
+                    .overflow_y_scroll()
+                    .scrollbar_color(scheme().field_focus)
             } else {
                 s
             }
@@ -484,7 +486,9 @@ fn jump_list(menu: Menu) -> Div {
                 .p(t.menu_padding)
                 .pt(t.menu_padding + t.menu_tile_size - menu_tile_overhang());
             if start_is_i3() {
-                s.bottom(t.menu_footer_height).overflow_y_scroll()
+                s.bottom(t.menu_footer_height)
+                    .overflow_y_scroll()
+                    .scrollbar_color(scheme().field_focus)
             } else {
                 s
             }
