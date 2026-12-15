@@ -365,6 +365,13 @@ root is not persistent: the last account, each account's last session and the
 graphics cache live there. The cache can start empty. If its directory is
 unusable, the greeter uses a temporary cache.
 
+Set `startUserManagersAtBoot = true` to start the log-on accounts' systemd user
+managers at boot. Units enabled under the user manager's `default.target` can
+then start before log-on. The graphical session still waits for authentication.
+The default, `null`, keeps each account's existing lingering setting.
+Set the option to `false` to disable lingering for these accounts. An explicit
+per-account NixOS setting takes precedence.
+
 Elsewhere, run `paravent-shell greeter` in a compositor with wlr-layer-shell
 that greetd starts as the greeter account, and stop the compositor when the
 greeter exits. It reads:

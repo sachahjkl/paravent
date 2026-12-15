@@ -65,6 +65,11 @@ directory that the system already keeps across boots.
   password when there is more than one account. Remember only successful
   log-ons, with a separate session for each account.
 
+- **Start the user manager before log-on only by choice.** Lingering removes
+  user manager startup from the handoff and keeps user units active after
+  log-out. Keep the existing account policy by default. greetd still starts
+  uwsm after authentication, and uwsm owns the graphical session lifecycle.
+
 - **The asset root depends on installation.** ShojiWM uses the directory that contains
   `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.
   The relative link `src/assets` covers both layouts. The renderer caches failed image

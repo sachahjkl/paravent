@@ -94,6 +94,7 @@
       enable = true;
       users = ["alice"] ++ pkgs.lib.optional multiple "bob";
       defaultSession = "marker";
+      startUserManagersAtBoot = pkgs.lib.mkIf multiple true;
       mainScreen = pkgs.lib.mkIf trace "Virtual-1";
       monitors = pkgs.lib.optionals trace [
         {
@@ -278,6 +279,13 @@ in
       stalled.shutdown()
 
       wait_for_greetd(family)
+      bob_uid = family.succeed("id -u bob").strip()
+      family.wait_until_succeeds(f"systemctl is-active --quiet user@{bob_uid}.service", timeout=timedelta(seconds=30))
+      family.fail(
+          f"runuser -u bob -- env XDG_RUNTIME_DIR=/run/user/{bob_uid} "
+          "systemctl --user is-active --quiet graphical-session.target"
+      )
+      family.fail("test -e /tmp/session-started")
       family.wait_for_text("Bob Builder", timeout=timedelta(seconds=120))
       family.send_key("right")
       family.send_key("ret")

@@ -228,6 +228,17 @@ in {
       description = "Seconds to wait for the first graphical log-on frame before offering text log-on.";
     };
 
+    startUserManagersAtBoot = lib.mkOption {
+      type = lib.types.nullOr lib.types.bool;
+      default = null;
+      example = true;
+      description = ''
+        Set lingering for the log-on accounts. If true, their systemd user managers
+        start at boot and stay active after log-out. Null leaves each account's
+        lingering unchanged. The graphical session still waits for authentication.
+      '';
+    };
+
     users = lib.mkOption {
       type = lib.types.nonEmptyListOf lib.types.str;
       default = config.services.paravent.users or [];
@@ -355,11 +366,17 @@ in {
       settings.default_session.command = "${greeterOrText}";
     };
 
-    # The greeter keeps the last session chosen in its state folder
-    # (~/.local/state).
-    users.users.greeter = {
-      home = "/var/lib/greeter";
-      createHome = true;
-    };
+    users.users = lib.mkMerge [
+      {
+        # The greeter keeps the last session chosen in its state folder.
+        greeter = {
+          home = "/var/lib/greeter";
+          createHome = true;
+        };
+      }
+      (lib.mkIf (cfg.startUserManagersAtBoot != null) (lib.genAttrs cfg.users (_: {
+        linger = lib.mkDefault cfg.startUserManagersAtBoot;
+      })))
+    ];
   };
 }
