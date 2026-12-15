@@ -293,9 +293,6 @@
                 else cfg.programs.screenCapture.command;
             };
 
-            # One account: it is the one the log-on screen logs on.
-            paravent-greeter.user = lib.mkIf (lib.length cfg.users == 1) (lib.mkDefault (lib.head cfg.users));
-
             # The Paravent session. Keep its file name for the display manager
             # and the greeter's saved session. uwsm stops graphical-session.target
             # when the compositor exits or crashes. The plain "ShojiWM" session

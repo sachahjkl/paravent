@@ -166,7 +166,7 @@ in {
   services.displayManager.ly.enable = false;
   services.paravent-greeter = {
     enable = true;
-    user = "alice";
+    users = ["alice"];
     defaultSession = "shojiwm-uwsm";
     mainScreen = "HDMI-A-1";
     monitors = [
@@ -532,8 +532,9 @@ paravent-shell msg lock lock</code></pre>
 <p><code>paravent-shell greeter</code> is the lock screen as a log-on screen for
   <a href="https://sr.ht/~kennylevinsen/greetd/">greetd</a>: the picture, the clock, the account picture and the password
   field on the main screen, black on the others, and the session to start in the bottom-left corner. If PAM asks a
-  second question after the password, such as a one-time code, the field asks it. The log-on screen keeps the last
-  session chosen.</p>
+  second question after the password, such as a one-time code, the field asks it. If you configure several accounts,
+  the screen first shows the account list and selects the last account used. Use the arrow keys or Tab and Enter, or
+  click an account. Press Escape at the password field to return to the list. Each account keeps its own last session.</p>
 <h3>NixOS module</h3>
 <p><code>nixosModules.greeter</code> enables greetd, starts a Hyprland of its own with your screens, and runs the log-on
   screen in it. When a session starts, that Hyprland exits and greetd runs the session. If the log-on screen exits
@@ -543,7 +544,7 @@ paravent-shell msg lock lock</code></pre>
 <thead><tr><th>Option of <code>services.paravent-greeter</code></th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>enable</code></td><td><code>false</code></td><td class="wrap-ok">Use the log-on screen through greetd.</td></tr>
-<tr><td><code>user</code></td><td>(required)</td><td class="wrap-ok">The account that the log-on screen logs on.</td></tr>
+<tr><td><code>users</code></td><td><code>services.paravent.users</code>, if set</td><td class="wrap-ok">One or more normal accounts to show, in order.</td></tr>
 <tr><td><code>defaultSession</code></td><td><code>services.displayManager.defaultSession</code></td><td class="wrap-ok">The session chosen the first time, and the one the text log-on starts: the <code>.desktop</code> file name without the extension, for example <code>shojiwm-uwsm</code>.</td></tr>
 <tr><td><code>mainScreen</code></td><td><code>""</code></td><td class="wrap-ok">Connector of the screen with the log-on box. Empty: the first screen.</td></tr>
 <tr><td><code>monitors</code></td><td><code>[]</code></td><td class="wrap-ok">The screens, as Hyprland monitor rules: a list of <code>{ output; mode ? "preferred"; position ? "auto"; scale ? 1; }</code>. Empty: Hyprland's defaults.</td></tr>
@@ -555,7 +556,7 @@ paravent-shell msg lock lock</code></pre>
 </tbody>
 </table></div>
 <p>The module sets the greeter account's home to <code>/var/lib/greeter</code>. The last session chosen is in
-  <code>/var/lib/greeter/.local/state/paravent/last-session</code>. If your root is not persistent, keep
+  <code>/var/lib/greeter/.local/state/paravent/greeter.json</code>. If your root is not persistent, keep
   <code>/var/lib/greeter</code>. Hyprland's log goes to the journal: <code>journalctl -t paravent-greeter</code>.</p>
 <h3>Other systems</h3>
 <p>Run <code>paravent-shell greeter</code> as the greeter account, inside a compositor with wlr-layer-shell that greetd
@@ -563,7 +564,7 @@ paravent-shell msg lock lock</code></pre>
 <div class="table-box"><table>
 <thead><tr><th>Variable</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>PARAVENT_GREETER_USER</code></td><td class="wrap-ok">The account to log on.</td></tr>
+<tr><td><code>PARAVENT_GREETER_USERS</code></td><td class="wrap-ok">A JSON array of the accounts to show.</td></tr>
 <tr><td><code>PARAVENT_GREETER_SESSIONS</code></td><td class="wrap-ok">The folder of the sessions' <code>.desktop</code> files (<code>share/wayland-sessions</code>).</td></tr>
 <tr><td><code>PARAVENT_GREETER_DEFAULT_SESSION</code></td><td class="wrap-ok">The session chosen the first time: its file name without <code>.desktop</code>.</td></tr>
 <tr><td><code>PARAVENT_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen. Without it: the first screen.</td></tr>
@@ -574,7 +575,7 @@ paravent-shell msg lock lock</code></pre>
   cannot read <code>~/.face</code>. To try the log-on screen without logging out, run it under greetd's
   <code>fakegreet</code>, which accepts the account <code>user</code>, the password <code>password</code>, then
   <code>9</code>:</p>
-<pre><code>PARAVENT_GREETER_USER=user \
+<pre><code>PARAVENT_GREETER_USERS='["user"]' \
 PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
   fakegreet "paravent-shell greeter"</code></pre>
 </section>

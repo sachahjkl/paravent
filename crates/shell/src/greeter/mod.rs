@@ -4,31 +4,32 @@
 //! session to log on to in the bottom-left corner. greetd checks the password and starts the
 //! session ([`greetd`]).
 //!
-//! It logs one account on. The system sets (the nixconfig module that starts greetd):
+//! The system sets:
 //!
-//! - `PARAVENT_GREETER_USER`: the account to log on;
+//! - `PARAVENT_GREETER_USERS`: the JSON array of accounts to show;
 //! - `PARAVENT_GREETER_SESSIONS`: the folder of the sessions' .desktop files
 //!   (`share/wayland-sessions`);
 //! - `PARAVENT_GREETER_DEFAULT_SESSION`: the session chosen the first time, by file name
-//!   without `.desktop`. Then the last one used is chosen (kept in `last-session` of the state
-//!   folder).
+//!   without `.desktop`. Each account's last session takes precedence.
 //!
 //! When PAM asks more than the password (a one-time code), the field shows the question and
 //! what is typed next answers it.
 
 mod greetd;
+mod state;
 
 use crate::lock::{
-    Account, Auth, CORNER_MARGIN, LOGON_BLUE, accounts_service_picture, full_name, logon_menu,
-    logon_menu_row, logon_menu_text, logon_screen,
+    Account, Auth, CORNER_MARGIN, LOGON_BLUE, accounts_service_picture, full_name, logon_frame,
+    logon_menu, logon_menu_row, logon_menu_text, logon_screen,
 };
-use crate::paths::{asset, state_dir};
+use crate::paths::asset;
 use crate::theme::{corner, theme};
 use crate::ui::glyph::{self, Direction};
 use crate::ui::shadow_text;
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use greetd::{AuthKind, Greetd, Request, Response};
+use state::Choices;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -55,11 +56,13 @@ struct Session {
 }
 
 /// What a response from greetd answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Sent {
     /// `create_session` and the answers to PAM.
     Auth,
-    Start,
+    Start {
+        account: String,
+        session: String,
+    },
     Cancel,
 }
 
@@ -67,8 +70,39 @@ enum Sent {
 #[derive(Clone, Copy)]
 struct Greeter {
     auth: Auth,
+    accounts: Signal<Vec<LoginAccount>>,
+    selected: Signal<usize>,
+    password: Signal<bool>,
+    ready: Signal<bool>,
+    choices: Signal<Choices>,
     sessions: Signal<Vec<Session>>,
     session_id: Signal<String>,
+}
+
+#[derive(Clone)]
+struct LoginAccount {
+    login: String,
+    name: Signal<String>,
+    picture: Signal<Option<PathBuf>>,
+}
+
+impl LoginAccount {
+    fn new(login: String) -> Self {
+        Self {
+            name: full_name(&login),
+            picture: accounts_service_picture(&login),
+            login,
+        }
+    }
+
+    fn screen_account(&self) -> Account {
+        let name = self.name;
+        let picture = self.picture;
+        Account {
+            name: Rc::new(move || name.get()),
+            picture: Rc::new(move || picture.get().unwrap_or_else(|| asset("user.svg"))),
+        }
+    }
 }
 
 thread_local! {
@@ -82,16 +116,6 @@ thread_local! {
 
 /// greetd has started a session: the greeter leaves with success.
 static LAUNCHED: AtomicBool = AtomicBool::new(false);
-
-/// The account to log on.
-fn user() -> String {
-    std::env::var("PARAVENT_GREETER_USER").unwrap_or_default()
-}
-
-/// `$XDG_STATE_HOME/paravent/last-session`.
-fn last_session_file() -> PathBuf {
-    state_dir().join("last-session")
-}
 
 /// Every .desktop file of `PARAVENT_GREETER_SESSIONS` that is shown and has a command, by name.
 fn read_sessions() -> Vec<Session> {
@@ -153,31 +177,62 @@ fn parse_session(id: String, text: &str) -> Option<Session> {
 
 impl Greeter {
     /// The state, with no session until a worker has read the sessions and the last one used.
-    fn new() -> Self {
+    fn new(logins: Vec<String>) -> Self {
+        let single = logins.len() == 1;
+        let first = logins[0].clone();
+        let accounts = logins.into_iter().map(LoginAccount::new).collect();
+        let mut auth = Auth::new(authenticate);
+        if !single {
+            auth.cancel = Some(back_to_accounts);
+        }
         let greeter = Self {
-            auth: Auth::new(authenticate),
+            auth,
+            accounts: signal(accounts),
+            selected: signal(0),
+            password: signal(single),
+            ready: signal(false),
+            choices: signal(Choices::default()),
             sessions: signal(Vec::new()),
             session_id: signal(String::new()),
         };
-        let file = last_session_file();
-        task(move || {
-            let chosen = std::fs::read_to_string(file)
-                .map(|text| text.trim().to_owned())
-                .unwrap_or_else(|_| {
-                    std::env::var("PARAVENT_GREETER_DEFAULT_SESSION").unwrap_or_default()
-                });
-            (read_sessions(), chosen)
-        })
-        .then(move |(sessions, chosen)| {
+        task(move || (read_sessions(), Choices::load(&first))).then(move |(sessions, choices)| {
             batch(|| {
-                // A session picked before the list came stays picked.
-                if greeter.session_id.with_untracked(String::is_empty) {
-                    greeter.session_id.set(chosen);
-                }
+                let selected = greeter.accounts.with_untracked(|accounts| {
+                    accounts
+                        .iter()
+                        .position(|account| account.login == choices.account)
+                });
+                greeter.selected.set(selected.unwrap_or(0));
+                greeter.choices.set(choices);
+                greeter.select_session();
                 greeter.sessions.set(sessions);
+                greeter.ready.set(true);
             });
         });
         greeter
+    }
+
+    fn account(self) -> LoginAccount {
+        self.accounts
+            .with_untracked(|accounts| accounts[self.selected.get_untracked()].clone())
+    }
+
+    fn select_session(self) {
+        let account = self.account();
+        let id = self
+            .choices
+            .with_untracked(|choices| choices.sessions.get(&account.login).cloned());
+        self.session_id.set(id.unwrap_or_else(|| {
+            std::env::var("PARAVENT_GREETER_DEFAULT_SESSION").unwrap_or_default()
+        }));
+    }
+
+    fn choose(self, index: usize) {
+        batch(|| {
+            self.selected.set(index);
+            self.select_session();
+            self.password.set(true);
+        });
     }
 
     /// The session chosen, else the first. Reading it tracks it.
@@ -210,6 +265,25 @@ fn available() -> bool {
     GREETD.with(|g| g.borrow().is_some())
 }
 
+fn back_to_accounts() {
+    let Some(greeter) = current() else {
+        return;
+    };
+    let auth = greeter.auth;
+    if auth.busy.get_untracked() {
+        return;
+    }
+    if !auth.prompt.with_untracked(String::is_empty) {
+        send(Sent::Cancel, Request::CancelSession);
+    }
+    batch(|| {
+        auth.prompt.set(String::new());
+        auth.typed.set(String::new());
+        auth.message.set(String::new());
+        greeter.password.set(false);
+    });
+}
+
 /// Logs on with `password`, or answers PAM's question with it.
 fn authenticate(password: String) {
     let Some(greeter) = current() else {
@@ -228,14 +302,19 @@ fn authenticate(password: String) {
         send(Sent::Auth, Request::Respond(Some(password)));
         return;
     }
-    if !available() || user().is_empty() || untrack(|| greeter.session()).is_none() {
+    if !available() || untrack(|| greeter.session()).is_none() {
         fail(auth, "Cannot log on: no greetd, account or session.");
         return;
     }
     PENDING.with(|p| *p.borrow_mut() = password);
     auth.busy.set(true);
     auth.message.set(String::new());
-    send(Sent::Auth, Request::CreateSession { username: user() });
+    send(
+        Sent::Auth,
+        Request::CreateSession {
+            username: greeter.account().login,
+        },
+    );
 }
 
 fn fail(auth: Auth, text: impl Into<String>) {
@@ -270,9 +349,21 @@ fn on_response(response: Response) {
                     .set(text.trim().trim_end_matches(':').trim_end().to_owned());
             }),
         },
-        (Some(Sent::Start), Response::Success) => {
-            LAUNCHED.store(true, Ordering::SeqCst);
-            quit();
+        (Some(Sent::Start { account, session }), Response::Success) => {
+            let mut choices = greeter.choices.get_untracked();
+            choices.account = account.clone();
+            choices.sessions.insert(account, session);
+            crate::background::off_thread(
+                move || {
+                    if let Err(error) = choices.save() {
+                        eprintln!("paravent-shell greeter: cannot save the log-on choice: {error}");
+                    }
+                },
+                |()| {
+                    LAUNCHED.store(true, Ordering::SeqCst);
+                    quit();
+                },
+            );
         }
         (_, Response::Success) => launch(greeter),
         (
@@ -292,29 +383,18 @@ fn on_response(response: Response) {
     }
 }
 
-/// The account is checked: starts the session chosen, and keeps it for next time.
+/// The account is checked: starts the session chosen.
 fn launch(greeter: Greeter) {
     let Some(session) = untrack(|| greeter.session()) else {
         send(Sent::Cancel, Request::CancelSession);
         fail(greeter.auth, "Cannot log on: no session.");
         return;
     };
-    // The file is written before the session starts: the greeter leaves once it has.
-    let file = last_session_file();
-    let id = session.id.clone();
-    crate::background::off_thread(
-        move || {
-            if let Some(dir) = file.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(&file, format!("{id}\n"));
-        },
-        move |()| start_session(&session),
-    );
+    start_session(greeter.account().login, &session);
 }
 
 /// Asks greetd to start `session`.
-fn start_session(session: &Session) {
+fn start_session(account: String, session: &Session) {
     let desktops = if session.desktop_names.is_empty() {
         session.id.clone()
     } else {
@@ -325,7 +405,10 @@ fn start_session(session: &Session) {
     // splits it as the .desktop file writes it. ["/bin/sh", "-c", exec] would be split again,
     // and run the first word of Exec alone.
     send(
-        Sent::Start,
+        Sent::Start {
+            account,
+            session: session.id.clone(),
+        },
         Request::StartSession {
             cmd: vec![session.exec.clone()],
             env: vec![
@@ -399,7 +482,11 @@ fn session_picker(greeter: Greeter) -> Div {
                 .select_none()
                 .interaction(ui)
                 .access(|a| a.role(Role::Button))
-                .on_click(move |_| open.update(|o| *o = !*o))
+                .on_click(move |_| {
+                    if !greeter.auth.busy.get_untracked() {
+                        open.update(|o| *o = !*o);
+                    }
+                })
                 .dyn_style(move |s| {
                     let hot = ui.hovered() || open.get();
                     s.rounded(corner(3.0))
@@ -423,9 +510,103 @@ fn session_picker(greeter: Greeter) -> Div {
         )
 }
 
-/// One output's surface: the log-on screen and the session picker on the main screen, black
-/// elsewhere.
-fn surface(primary: Memo<bool>, greeter: Greeter, account: Account) -> Div {
+fn account_picker(greeter: Greeter) -> Div {
+    let root = node_ref();
+    request_frame(move |_| root.focus());
+    let accounts = greeter.accounts.get_untracked();
+    let count = accounts.len();
+    let layout = div()
+        .absolute()
+        .inset(0.0)
+        .p(32.0_f32)
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .gap(20.0_f32)
+        .child(shadow_text("Choose an account").text_size(26.0_f32))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .justify_center()
+                .gap(12.0_f32)
+                .children(accounts.into_iter().enumerate().map(|(index, account)| {
+                    let ui = Interaction::new();
+                    let name = account.name;
+                    let picture = account.picture;
+                    div()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .w(140.0)
+                        .gap(8.0_f32)
+                        .p(12.0_f32)
+                        .border(1.0_f32)
+                        .interaction(ui)
+                        .access(|a| a.role(Role::Button))
+                        .on_click(move |_| greeter.choose(index))
+                        .dyn_style(move |s| {
+                            let selected = greeter.selected.get() == index;
+                            s.rounded(corner(4.0))
+                                .bg(if ui.hovered() || selected {
+                                    PICKER_FILL_HOT
+                                } else {
+                                    PICKER_FILL
+                                })
+                                .border_color(if selected {
+                                    PICKER_BORDER_HOT
+                                } else {
+                                    PICKER_BORDER
+                                })
+                        })
+                        .child(dyn_view(move || {
+                            if let Some(path) = picture.get() {
+                                img(path)
+                                    .size(56.0)
+                                    .object_fit(ObjectFit::Cover)
+                                    .into_view()
+                            } else {
+                                let initial = name.with(|name| name.chars().next()).unwrap_or('?');
+                                div()
+                                    .size(56.0)
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        shadow_text(initial.to_uppercase().collect::<String>())
+                                            .text_size(32.0_f32),
+                                    )
+                                    .into_view()
+                            }
+                        }))
+                        .child(shadow_text(move || name.get()))
+                })),
+        );
+    logon_frame(
+        div().node_ref(root).focusable().on_key_down(move |e| {
+            let previous = match e.key {
+                Key::Named(NamedKey::Enter) => {
+                    e.prevent_default();
+                    greeter.choose(greeter.selected.get_untracked());
+                    return;
+                }
+                Key::Named(NamedKey::ArrowUp | NamedKey::ArrowLeft) => true,
+                Key::Named(NamedKey::ArrowDown | NamedKey::ArrowRight) => false,
+                Key::Named(NamedKey::Tab) => e.modifiers.shift,
+                _ => return,
+            };
+            e.prevent_default();
+            let step = if previous { count - 1 } else { 1 };
+            greeter
+                .selected
+                .update(|index| *index = (*index + step) % count);
+        }),
+        layout,
+    )
+}
+
+fn surface(primary: Memo<bool>, greeter: Greeter) -> Div {
     div()
         .size_full()
         .dyn_style(move |s| {
@@ -437,13 +618,24 @@ fn surface(primary: Memo<bool>, greeter: Greeter, account: Account) -> Div {
         })
         .child(dyn_view(move || {
             let primary = primary.get();
-            let account = account.clone();
+            let password = greeter.password.get();
+            let ready = password || greeter.ready.get();
             untrack(move || {
                 primary.then(|| {
+                    if !password {
+                        return if ready {
+                            account_picker(greeter).into_view()
+                        } else {
+                            logon_frame(div(), div()).into_view()
+                        };
+                    }
                     div()
                         .relative()
                         .size_full()
-                        .child(logon_screen(greeter.auth, account))
+                        .child(logon_screen(
+                            greeter.auth,
+                            greeter.account().screen_account(),
+                        ))
                         .child(
                             session_picker(greeter)
                                 .absolute()
@@ -459,36 +651,43 @@ fn surface(primary: Memo<bool>, greeter: Greeter, account: Account) -> Div {
 /// The log-on screen, until greetd has started a session: `Ok` then, an error when it left
 /// without (greetd's command then offers its text log-on).
 pub fn run() -> Result<(), String> {
+    let logins = std::env::var("PARAVENT_GREETER_USERS")
+        .ok()
+        .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
+        .filter(|users| {
+            !users.is_empty()
+                && users.iter().all(|user| {
+                    !user.is_empty()
+                        && user
+                            .bytes()
+                            .all(|byte| byte.is_ascii_alphanumeric() || b"_.-$".contains(&byte))
+                        && user != "."
+                        && user != ".."
+                })
+        })
+        .ok_or("PARAVENT_GREETER_USERS must be a non-empty JSON list of login names")?;
     // The greeter's account has no settings of its own: the defaults, never written.
     crate::settings::never_save();
     let result = Shell::new()
         .namespace("paravent-greeter")
         .app_id("paravent-shell-greeter")
-        .run(|| {
-            let greeter = Greeter::new();
+        .run(move || {
+            let greeter = Greeter::new(logins);
             GREETER.with(|g| g.set(Some(greeter)));
             match Greetd::connect(on_response) {
                 Ok(greetd) => GREETD.with(|g| *g.borrow_mut() = Some(greetd)),
                 Err(e) => eprintln!("paravent-shell greeter: {e}"),
             }
-            let login = user();
-            let name = full_name(&login);
-            let picture = accounts_service_picture(&login);
-            let account = Account {
-                name: Rc::new(move || name.get()),
-                picture: Rc::new(move || picture.get().unwrap_or_else(|| asset("user.svg"))),
-            };
             for_each_output(move |output| {
                 let output_name = output.name.clone();
                 let primary = memo(move || crate::desktop::primary_output_name() == output_name);
-                let account = account.clone();
                 let layer = open_layer(
                     LayerOptions::new()
                         .layer(Layer::Overlay)
                         .anchor(Anchor::ALL)
                         .exclusive(Exclusive::Ignore)
                         .namespace("paravent-greeter"),
-                    move || surface(primary, greeter, account),
+                    move || surface(primary, greeter),
                 );
                 // The keyboard goes to the main screen's password field alone.
                 effect(move || {

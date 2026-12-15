@@ -4,7 +4,8 @@
 #     `paravent-shell greeter`; the password is typed; the session starts
 #     once that Hyprland has left, and the session chosen is kept;
 #   - fallback: the log-on screen dies before any log-on; greetd then shows
-#     its text log-on, which starts the default session.
+#     its text log-on, which starts the default session;
+#   - family: select the second account and verify its session and next log-on.
 {
   pkgs,
   module,
@@ -12,21 +13,21 @@
   # A session that only leaves a mark, and only when its arguments reach it
   # whole, as uwsm's do: greetd joins the command's words before its shell
   # splits them.
-  session =
-    (pkgs.writeTextDir "share/wayland-sessions/marker.desktop" ''
+  session = id: name:
+    (pkgs.writeTextDir "share/wayland-sessions/${id}.desktop" ''
       [Desktop Entry]
-      Name=Marker
-      Exec=${pkgs.writeShellScript "marker" ''
-        [ "$*" = "start -e marker.desktop" ] || exit 1
-        touch /tmp/session-started
+      Name=${name}
+      Exec=${pkgs.writeShellScript id ''
+        [ "$*" = "start -e ${id}.desktop" ] || exit 1
+        printf '%s:%s\n' "$(id -un)" ${id} > /tmp/session-started
         exec sleep infinity
-      ''} start -e marker.desktop
+      ''} start -e ${id}.desktop
       DesktopNames=Marker
       Type=Application
     '')
-    // {providedSessions = ["marker"];};
+    // {providedSessions = [id];};
 
-  node = {
+  node = multiple: {
     imports = [module];
     system.stateVersion = "26.11";
     virtualisation = {
@@ -35,17 +36,42 @@
       qemu.options = ["-vga none" "-device virtio-gpu-pci"];
     };
     hardware.graphics.enable = true;
-    users.users.alice = {
-      isNormalUser = true;
-      password = "secret1";
-      description = "Alice Liddell";
-    };
+    users.users =
+      {
+        alice = {
+          isNormalUser = true;
+          password = "secret1";
+          description = "Alice Liddell";
+        };
+      }
+      // pkgs.lib.optionalAttrs multiple {
+        bob = {
+          isNormalUser = true;
+          password = "second";
+          description = "Bob Builder";
+        };
+      };
     programs.hyprland.enable = true;
     environment.sessionVariables.WAYLAND_DEBUG = "client";
-    services.displayManager.sessionPackages = [session];
+    environment.systemPackages = [pkgs.jq];
+    services.displayManager.sessionPackages =
+      [(session "marker" "Marker")]
+      ++ pkgs.lib.optional multiple (session "second" "Second session");
+    systemd.tmpfiles.rules = pkgs.lib.optionals multiple [
+      "d /var/lib/greeter/.local 0700 greeter - -"
+      "d /var/lib/greeter/.local/state 0700 greeter - -"
+      "d /var/lib/greeter/.local/state/paravent 0700 greeter - -"
+      "C /var/lib/greeter/.local/state/paravent/greeter.json 0600 greeter - - ${pkgs.writeText "greeter-choices" (builtins.toJSON {
+        account = "alice";
+        sessions = {
+          alice = "marker";
+          bob = "second";
+        };
+      })}"
+    ];
     services.paravent-greeter = {
       enable = true;
-      user = "alice";
+      users = ["alice"] ++ pkgs.lib.optional multiple "bob";
       defaultSession = "marker";
       keyboard = {
         numLock = true;
@@ -60,14 +86,16 @@ in
     name = "paravent-greeter";
     enableOCR = true;
     nodes = {
-      machine = node;
-      fallback = node;
+      machine = node false;
+      fallback = node false;
+      family = node true;
     };
 
     testScript = ''
       from datetime import timedelta
 
       greeter_up = "pgrep -u greeter -f 'paravent-shell greeter'"
+      choices = "/var/lib/greeter/.local/state/paravent/greeter.json"
 
       # The log-on screen logs on.
       machine.wait_for_unit("greetd.service")
@@ -93,7 +121,7 @@ in
       machine.wait_until_fails("systemctl is-active paravent-login", timeout=timedelta(seconds=5))
       machine.succeed("systemctl show paravent-login -p Result | grep -x Result=success")
       # The session chosen is kept for the next log-on.
-      machine.succeed("grep -qx marker /var/lib/greeter/.local/state/paravent/last-session")
+      machine.succeed(f"jq -e '.account == \"alice\" and .sessions.alice == \"marker\"' {choices}")
 
       # A log-on screen that dies gives way to the text log-on.
       fallback.wait_for_unit("greetd.service")
@@ -106,5 +134,28 @@ in
       fallback.wait_until_tty_matches("1", "assword", timeout=timedelta(seconds=30))
       fallback.send_chars("secret1\n")
       fallback.wait_for_file("/tmp/session-started", timeout=timedelta(seconds=60))
+
+      family.wait_for_unit("greetd.service")
+      family.wait_for_text("Bob Builder", timeout=timedelta(seconds=120))
+      family.send_key("right")
+      family.send_key("ret")
+      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.send_key("esc")
+      family.wait_for_text("Choose an account", timeout=timedelta(seconds=30))
+      family.send_key("tab")
+      family.send_key("tab")
+      family.send_key("ret")
+      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.send_chars("second\n")
+      family.wait_until_succeeds("grep -qx bob:second /tmp/session-started", timeout=timedelta(seconds=60))
+      family.succeed(f"jq -e '.account == \"bob\" and .sessions.alice == \"marker\" and .sessions.bob == \"second\"' {choices}")
+
+      # Start a new greeter and use Enter without moving the selection.
+      family.succeed("rm /tmp/session-started; pkill -TERM -u bob -x sleep")
+      family.wait_for_text("Choose an account", timeout=timedelta(seconds=120))
+      family.send_key("ret")
+      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.send_chars("second\n")
+      family.wait_until_succeeds("grep -qx bob:second /tmp/session-started", timeout=timedelta(seconds=60))
     '';
   }

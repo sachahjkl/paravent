@@ -78,6 +78,7 @@ pub struct Auth {
     pub prompt_echo: Signal<bool>,
     /// Checks a password (or answers `prompt`).
     pub authenticate: fn(String),
+    pub cancel: Option<fn()>,
 }
 
 impl Auth {
@@ -90,6 +91,7 @@ impl Auth {
             prompt: signal(String::new()),
             prompt_echo: signal(false),
             authenticate,
+            cancel: None,
         }
     }
 
@@ -154,7 +156,6 @@ fn time_text() -> String {
 pub fn logon_screen(auth: Auth, account: Account) -> Div {
     // A wrong password is on show, until OK.
     let showing_error = signal(false);
-    let power_menu_open = signal(false);
     let height = signal(0.0f32);
     let root = node_ref();
     let field = node_ref();
@@ -191,7 +192,6 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
         field.focus();
     };
 
-    let picture = memo(lock_picture);
     let account_picture = {
         let picture = account.picture.clone();
         memo(move || picture())
@@ -286,14 +286,9 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
         )
         .child(div().flex_none().h(100.0));
 
-    div()
+    let root = div()
         .node_ref(root)
         .focusable()
-        .relative()
-        .size_full()
-        .overflow_hidden()
-        .select_none()
-        .bg(LOGON_BLUE)
         .on_resized(move |_, h| height.set(h))
         // Return, Escape or Space on the message is OK.
         .on_key_down(move |e| {
@@ -306,7 +301,18 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
                 e.prevent_default();
                 dismiss();
             }
-        })
+        });
+    logon_frame(root, layout)
+}
+
+pub(crate) fn logon_frame(root: Div, layout: Div) -> Div {
+    let picture = memo(lock_picture);
+    let power_menu_open = signal(false);
+    root.relative()
+        .size_full()
+        .overflow_hidden()
+        .select_none()
+        .bg(LOGON_BLUE)
         .child(
             img(move || picture.get())
                 .absolute()
@@ -454,7 +460,12 @@ fn password_input(auth: Auth, field: NodeRef, ui: Interaction, echo: bool) -> Te
         .on_submit(move |_| auth.submit())
         .on_key_down(move |e| {
             if matches!(e.key, Key::Named(NamedKey::Escape)) {
-                auth.typed.set(String::new());
+                if let Some(cancel) = auth.cancel {
+                    e.prevent_default();
+                    cancel();
+                } else {
+                    auth.typed.set(String::new());
+                }
             }
         })
         .dyn_style(move |s| {

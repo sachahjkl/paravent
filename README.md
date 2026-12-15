@@ -319,19 +319,23 @@ xdg.portal = {
 `paravent-shell greeter` is the lock screen as a log-on screen for
 [greetd](https://sr.ht/~kennylevinsen/greetd/): the same picture, clock,
 account picture and password field on the main screen, black on the others,
-and the session to start in the bottom-left corner. It remembers the last
-session chosen. If PAM asks a second question after the password (a one-time
+and the session to start in the bottom-left corner. If you configure several
+accounts, the screen first shows the account list and selects the last account
+used. Use the arrow keys or Tab and Enter, or click an account. Press Escape at
+the password field to return to the list. Each account keeps its own last
+session. If PAM asks a second question after the password (a one-time
 code), the field asks it.
 
 On NixOS, `nixosModules.greeter` sets it up: greetd, a Hyprland of its own
-with your screens, and the greeter account.
+with your screens, and the greeter account. The account list defaults to
+`services.paravent.users` when you configure that option.
 
 ```nix
 imports = [inputs.paravent.nixosModules.greeter];
 services.displayManager.ly.enable = false; # or whichever display manager you had
 services.paravent-greeter = {
   enable = true;
-  user = "alice";
+  users = ["alice"];
   defaultSession = "shojiwm-uwsm";
   mainScreen = "HDMI-A-1";
   monitors = [{output = "HDMI-A-1"; mode = "3840x2160@60"; position = "0x0"; scale = 1.875;}];
@@ -352,7 +356,7 @@ switch terminals, or 30 seconds pass. The session starts independently.
 If the log-on screen leaves without starting a session (a crash, or
 Ctrl+Alt+Delete on a log-on screen that drew nothing), greetd shows its text
 log-on, which starts the default session. Keep `/var/lib/greeter` if your
-root is not persistent: the last session chosen lives there.
+root is not persistent: the last account and each account's last session live there.
 
 Elsewhere, run `paravent-shell greeter` in a compositor with wlr-layer-shell
 that greetd starts as the greeter account, and stop the compositor when the
@@ -360,7 +364,7 @@ greeter exits. It reads:
 
 | Variable                           | Value                                                                                           |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `PARAVENT_GREETER_USER`            | The account to log on.                                                                          |
+| `PARAVENT_GREETER_USERS`           | A JSON array of the accounts to show.                                                           |
 | `PARAVENT_GREETER_SESSIONS`        | The folder of the sessions' `.desktop` files (`share/wayland-sessions`).                        |
 | `PARAVENT_GREETER_DEFAULT_SESSION` | The session chosen the first time: its file name without `.desktop`.                            |
 | `PARAVENT_PRIMARY_SCREEN`          | The connector of the main screen (`HDMI-A-1`). Without it, the first screen.                    |
@@ -372,7 +376,7 @@ under greetd's `fakegreet`, which accepts the account `user`, the password
 `password`, then `9`:
 
 ```sh
-PARAVENT_GREETER_USER=user PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
+PARAVENT_GREETER_USERS='["user"]' PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
   fakegreet "paravent-shell greeter"
 ```
 

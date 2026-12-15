@@ -46,6 +46,9 @@ directory that the system already keeps across boots.
   the compositor of the active session, including changes in the Control Panel.
   Keep the login compositor until a replacement can hand off the display and
   run on the NVIDIA setup used by the desktop.
+  Show only the configured log-on accounts. An account pick precedes the
+  password when there is more than one account. Remember only successful
+  log-ons, with a separate session for each account.
 
 - **The asset root depends on installation.** ShojiWM uses the directory that contains
   `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.

@@ -9,7 +9,7 @@
 # log-on screen never keeps you out.
 #
 # The greeter keeps the last session chosen in its state folder
-# (~greeter/.local/state/paravent/last-session).
+# (~greeter/.local/state/paravent/greeter.json).
 {
   package,
   shell,
@@ -29,7 +29,7 @@
   # In the greeter's Hyprland: the log-on screen, then out. The mark tells
   # greetd's command below that a session was started.
   greeterSession = pkgs.writeShellScript "paravent-greeter-session" ''
-    export PARAVENT_GREETER_USER=${lib.escapeShellArg cfg.user}
+    export PARAVENT_GREETER_USERS=${lib.escapeShellArg (builtins.toJSON cfg.users)}
     export PARAVENT_GREETER_SESSIONS=${sessions}
     export PARAVENT_GREETER_DEFAULT_SESSION=${lib.escapeShellArg cfg.defaultSession}
     export PARAVENT_PRIMARY_SCREEN=${lib.escapeShellArg cfg.mainScreen}
@@ -143,9 +143,14 @@ in {
   options.services.paravent-greeter = {
     enable = lib.mkEnableOption "the Paravent log-on screen through greetd";
 
-    user = lib.mkOption {
-      type = lib.types.str;
-      description = "The account the log-on screen logs on.";
+    users = lib.mkOption {
+      type = lib.types.nonEmptyListOf lib.types.str;
+      default = config.services.paravent.users or [];
+      defaultText = lib.literalExpression "config.services.paravent.users";
+      description = ''
+        The normal accounts the graphical log-on screen lists, in order.
+        Set this option if the Paravent desktop does not supply an account list.
+      '';
     };
 
     defaultSession = lib.mkOption {
@@ -223,6 +228,17 @@ in {
   };
 
   config = lib.mkIf cfg.enable {
+    assertions = [
+      {
+        assertion = lib.all (user: config.users.users.${user}.isNormalUser or false) cfg.users;
+        message = "services.paravent-greeter.users must contain only normal NixOS user accounts.";
+      }
+      {
+        assertion = lib.length (lib.unique cfg.users) == lib.length cfg.users;
+        message = "services.paravent-greeter.users must list each account only once.";
+      }
+    ];
+
     systemd = loginTransition;
 
     services.greetd = {
