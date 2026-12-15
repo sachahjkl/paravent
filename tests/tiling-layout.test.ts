@@ -16,6 +16,15 @@ function container(id: string, desktop = 0, output = "left"): Container {
   return { id, desktop, output, minimum, members: [id], visible: true };
 }
 
+test("Run floats without exempting other shell windows or matching titles", () => {
+  assert.equal(requiresFloating("paravent-shell", false, "Run"), true);
+  assert.equal(
+    requiresFloating("paravent-shell", false, "Control Panel"),
+    false,
+  );
+  assert.equal(requiresFloating("tower", false, "Run"), false);
+});
+
 test("Cliché and transient windows require floating placement", () => {
   assert.equal(requiresFloating("cliche", false), true);
   assert.equal(requiresFloating("tower", true), true);

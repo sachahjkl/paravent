@@ -40,9 +40,11 @@ export const I3_METRICS: FrameMetrics = {
   arrowWidth: 0,
 };
 
-export const I3_BUTTON_WIDTH = 18;
+export const I3_BUTTON_WIDTH = MODUS_METRICS.caption;
 export const I3_DESKTOP_METRICS: FrameMetrics = {
   ...I3_METRICS,
+  caption: MODUS_METRICS.caption,
+  captionMaximized: MODUS_METRICS.captionMaximized,
   tabsRight: 3 * I3_BUTTON_WIDTH + I3_METRICS.border,
 };
 
@@ -116,6 +118,7 @@ const chosen = signal<Record<"name" | ShellSurface, ThemeName>>({
 });
 
 export const frameTheme = computed(() => chosen().name);
+export const tilingMode = signal(false);
 
 export function surfaceTheme(surface: ShellSurface): ThemeName {
   return chosen()[surface];
@@ -143,7 +146,9 @@ export function setTheme(params: unknown): ThemeName {
 }
 
 /** The frame's room in the theme now (not followed: a window's rect is read when it moves). */
-export function frameMetrics(tiling = true): FrameMetrics {
+export function frameMetrics(): FrameMetrics {
   const theme = frameTheme.peek();
-  return theme === "i3" && !tiling ? I3_DESKTOP_METRICS : METRICS[theme];
+  return theme === "i3" && !tilingMode.peek()
+    ? I3_DESKTOP_METRICS
+    : METRICS[theme];
 }

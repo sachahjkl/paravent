@@ -351,7 +351,14 @@ pub(crate) fn set_network_popup_keyboard(open: bool) {
 pub fn open(output: Output) {
     install();
     let bar = Bar::new(output.clone(), memo(crate::apps::window_groups));
-    let presentation = memo(|| (bar_is_i3(), bar_is_modus(), bar_at_top()));
+    let presentation = memo(|| {
+        (
+            bar_is_i3(),
+            bar_is_modus(),
+            bar_at_top(),
+            crate::compositor::layout_mode(),
+        )
+    });
     BARS.with(|bars| bars.borrow_mut().push(bar.clone()));
     {
         let name = bar.name.clone();
@@ -563,7 +570,7 @@ fn keep_right_press(target: Div) -> Div {
     })
 }
 
-fn view(bar: Bar, presentation: Memo<(bool, bool, bool)>) -> Div {
+fn view(bar: Bar, presentation: Memo<(bool, bool, bool, bool)>) -> Div {
     bar.hide_preview_when_left();
     let raised = {
         let bar = bar.clone();
@@ -620,13 +627,13 @@ fn view(bar: Bar, presentation: Memo<(bool, bool, bool)>) -> Div {
         .child({
             let bar = bar.clone();
             dyn_view(move || {
-                let (compact, _, _) = presentation.get();
+                let (i3, _, _, tiling) = presentation.get();
                 // Child popups capture their placement when the bar builds their anchors.
                 untrack(|| {
                     div()
                         .absolute()
                         .inset(0.0)
-                        .child(contents(bar.clone(), compact))
+                        .child(contents(bar.clone(), i3 && tiling))
                         .child(context_menu(bar.clone()))
                 })
             })

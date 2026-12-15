@@ -55,6 +55,15 @@ fn part_scheme(part: Part) -> Scheme {
 }
 
 pub fn bar_theme() -> Theme {
+    if bar_is_i3() && !crate::compositor::layout_mode() {
+        return Theme {
+            taskbar_height: MODUS.taskbar_height,
+            task_button_height: MODUS.task_button_height,
+            task_icon_size: MODUS.task_icon_size,
+            tray_icon_size: MODUS.tray_icon_size,
+            ..I3
+        };
+    }
     part_theme(Part::Bar)
 }
 pub fn bar_scheme() -> Scheme {

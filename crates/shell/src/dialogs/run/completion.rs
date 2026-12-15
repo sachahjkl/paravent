@@ -71,7 +71,7 @@ fn starts_with_ignoring_case(text: &str, start: &str) -> bool {
 
 /// The candidates that match `query`, best first, at most [`SHOWN`], each text once. The
 /// candidates come in the order history, applications, commands: a tie keeps that order.
-/// Labels that start with the query come first, then the fuzzy matches; the history gets a
+/// Exact commands come first, then prefixes, then fuzzy matches. The history gets a
 /// bonus, more for the most recent command. It goes over every candidate: run it in a task.
 pub fn rank<'a>(
     query: &str,
@@ -97,7 +97,12 @@ pub fn rank<'a>(
         let (s, bonus) = m.item;
         let prefix =
             starts_with_ignoring_case(&s.label, query) || starts_with_ignoring_case(&s.text, query);
-        (!prefix, Reverse(m.score + bonus), s.label.chars().count())
+        (
+            s.text != query,
+            !prefix,
+            Reverse(m.score + bonus),
+            s.label.chars().count(),
+        )
     });
     let mut seen: HashSet<&str> = HashSet::new();
     let mut out = Vec::new();
@@ -149,16 +154,15 @@ pub fn sources<'a>(
     out
 }
 
-/// The first suggestion whose text continues `query` (whatever the case), for the field to
-/// complete inline.
+/// Only complete from the default selection: Enter runs that row.
 pub fn inline(query: &str, suggestions: &[Suggestion]) -> Option<String> {
     if query.is_empty() {
         return None;
     }
     let length = query.chars().count();
     suggestions
-        .iter()
-        .find(|s| s.text.chars().count() > length && starts_with_ignoring_case(&s.text, query))
+        .first()
+        .filter(|s| s.text.chars().count() > length && starts_with_ignoring_case(&s.text, query))
         .map(|s| s.text.clone())
 }
 
@@ -422,9 +426,9 @@ mod tests {
         let found = rank("gh", &candidates);
         assert_eq!(
             texts(&found),
-            ["ghostty --title work", "gh", "ghostty", "light-ghost"]
+            ["gh", "ghostty --title work", "ghostty", "light-ghost"]
         );
-        assert_eq!(found[1].marks, vec![0, 1]);
+        assert_eq!(found[0].marks, vec![0, 1]);
     }
 
     #[test]
@@ -439,23 +443,24 @@ mod tests {
     }
 
     #[test]
-    fn the_history_comes_first_and_ranks_higher() {
+    fn an_exact_command_beats_a_longer_history_entry() {
         let history = history_suggestions(&["vim notes".to_owned()]);
         let others = sources(std::iter::empty(), &["vi".to_owned(), "vim".to_owned()]);
         assert_eq!(texts(&others), ["vi", "vim"]);
         assert_eq!(others[0].kind, Kind::Command);
         let found = rank("vi", history.iter().chain(&others));
-        assert_eq!(found[0].kind, Kind::Recent);
-        assert_eq!(texts(&found), ["vim notes", "vi", "vim"]);
+        assert_eq!(texts(&found), ["vi", "vim notes", "vim"]);
+        assert_eq!(inline("vi", &found), None);
     }
 
     #[test]
-    fn completes_inline_from_the_first_that_continues() {
+    fn completes_inline_only_from_the_selected_first_row() {
         let list = vec![
             Suggestion::plain(Kind::Command, "light-ghost"),
             Suggestion::plain(Kind::Command, "Ghostty"),
         ];
-        assert_eq!(inline("gho", &list).as_deref(), Some("Ghostty"));
+        assert_eq!(inline("gho", &list), None);
+        assert_eq!(inline("gho", &list[1..]).as_deref(), Some("Ghostty"));
         assert_eq!(inline("ghostty", &list), None);
         assert_eq!(inline("", &list), None);
     }

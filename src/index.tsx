@@ -132,8 +132,8 @@ const applyInput = installInput(
   },
   WINDOWS.tiling,
   {
-    browser: () => WINDOWS.prepareTilingSplit("height"),
-    run: () => WINDOWS.startTilingResize(lockSession),
+    splitBelow: () => WINDOWS.prepareTilingSplit("height"),
+    resize: () => WINDOWS.startTilingResize(lockSession),
   },
 );
 const PEEK = createPeek(WINDOWS, ALT_TAB, applyInput);
@@ -452,14 +452,23 @@ function bindDesktopNumberKeys(): void {
     const number = index + 1;
     for (const key of keys) {
       for (const shift of [false, true]) {
-        const shortcut = `Super+${shift ? "Shift+" : ""}${key}`;
+        const digit = `${shift ? "Shift+" : ""}${key}`;
+        const workspace = () => {
+          if (!WINDOWS.desktopsEnabled) return;
+          if (shift) WINDOWS.moveToDesktop(index);
+          else WINDOWS.selectDesktop(index);
+        };
+        COMPOSITOR.key.bind(
+          `workspace-${digit}`,
+          tiling ? "VoidSymbol" : `Super+Ctrl+${digit}`,
+          workspace,
+        );
         COMPOSITOR.key.bind(
           `number-${shift ? "shift-" : ""}${key}`,
-          tiling || number < 10 ? shortcut : "VoidSymbol",
+          tiling || number < 10 ? `Super+${digit}` : "VoidSymbol",
           () => {
             if (WINDOWS.tiling.peek()) {
-              if (shift) WINDOWS.moveToDesktop(index);
-              else WINDOWS.selectDesktop(index);
+              workspace();
             } else if (number < 10) {
               COMPOSITOR.process.spawn({
                 command: shellCall(

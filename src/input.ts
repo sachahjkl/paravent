@@ -17,7 +17,7 @@ const bindings: Record<Action, [string, string]> = {
 export function installInput(
   actions: Record<Action, () => void>,
   tiling: ReadonlySignal<boolean>,
-  tilingActions: Pick<Record<Action, () => void>, "browser" | "run">,
+  tilingActions: { splitBelow: () => void; resize: () => void },
 ) {
   const choice = COMPOSITOR.env.get("PARAVENT_NUM_LOCK");
   const numLock = choice === "on" || choice === "off" ? choice : "restore";
@@ -29,21 +29,24 @@ export function installInput(
   function bindKeys(): void {
     for (const action of Object.keys(bindings) as Action[]) {
       const [shortcut] = selected[action];
-      const reserved = action === "browser" || action === "run" ? action : null;
-      const override = reserved && tiling.peek();
+      const override = action === "browser" && tiling.peek();
       const normal = bindings[action][0];
       COMPOSITOR.key.bind(
         action === "tasks" ? "task-manager" : action,
         override && shortcut === normal ? "VoidSymbol" : shortcut,
         actions[action],
       );
-      if (reserved)
-        COMPOSITOR.key.bind(
-          `tiling-${reserved}`,
-          override ? normal : "VoidSymbol",
-          tilingActions[reserved],
-        );
     }
+    COMPOSITOR.key.bind(
+      "tiling-browser",
+      tiling.peek() ? bindings.browser[0] : "VoidSymbol",
+      tilingActions.splitBelow,
+    );
+    COMPOSITOR.key.bind(
+      "tiling-resize",
+      tiling.peek() ? "Super+Ctrl+R" : "VoidSymbol",
+      tilingActions.resize,
+    );
   }
   tiling.subscribe(bindKeys);
   function apply(params: unknown) {

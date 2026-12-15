@@ -5,7 +5,7 @@
 //!
 //! The field starts with the last command, selected. Typing opens the suggestions under it
 //! (`completion`): the history, the programs, the commands of `PATH`, the names of a path; the
-//! first one that continues the text completes it inline, the rest selected. Down and Up move in
+//! first row can complete the text inline, the rest selected. Down and Up move in
 //! the suggestions, Tab (or Right on a picked one) puts one in the field, Return runs the picked
 //! one, else the text. Without suggestions, Down, F4 or the arrow opens the history. Escape
 //! closes the list, then the dialog. What
@@ -254,14 +254,12 @@ impl State {
     }
 
     /// Shows the suggestions found for `query`, unless another query was asked for since. When
-    /// the edit that asked made the text longer, the first one that continues it completes the
-    /// field inline, the rest selected: typing on replaces it.
-    fn show_found(&self, ticket: u64, query: &str, mut found: Vec<Suggestion>) {
+    /// the edit made the text longer, the first row can complete the field inline.
+    fn show_found(&self, ticket: u64, query: &str, found: Vec<Suggestion>) {
         if !self.ranking.is_current(ticket) {
             return;
         }
-        found.retain(|s| s.app.is_some() || s.text != query);
-        self.chosen.set(None);
+        self.chosen.set((!found.is_empty()).then_some(0));
         self.suggestions.set(found);
         if self.inline_wanted.get_untracked().as_deref() != Some(query) {
             return;
@@ -558,6 +556,9 @@ fn open_row(state: State, last_length: Rc<Cell<usize>>, accept: Rc<dyn Fn()>) ->
             state.hushed.set(false);
             // Completion follows typing, not deleting: the answer completes the field.
             state.inline_wanted.set(grew.then(|| typed.to_owned()));
+            // Enter must never launch a result from the previous query.
+            state.chosen.set(None);
+            state.suggestions.update(Vec::clear);
             state.query.set(typed.to_owned());
             state.refresh();
         })
@@ -758,10 +759,8 @@ fn suggestion_row(state: State, index: usize, s: Suggestion, run: Rc<dyn Fn(usiz
         .mx(1.0)
         .px(4.0_f32)
         .border(1.0_f32)
-        .on_hover(move |on| {
-            if on {
-                state.chosen.set(Some(index));
-            }
+        .on_pointer_move(move |_| {
+            state.chosen.set_if_changed(Some(index));
         })
         .on_pointer_down(move |e| {
             e.stop_propagation();

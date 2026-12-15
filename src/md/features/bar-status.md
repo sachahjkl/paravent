@@ -3,6 +3,8 @@
 The compositor owns workspace selection and occupancy. The strip shows the
 occupied workspaces and the active workspace, even when it is empty.
 Keep the labels in number order. The layout menu uses the same list.
+Only Tiling shows the strip. In Desktop, i3 uses the same taskbar buttons,
+order and height as Modus. The layout menu still lists workspaces.
 
 The wheel moves through all ten workspace numbers. Down moves to the next
 number, up to the previous one, and the ends wrap. The compositor applies

@@ -28,6 +28,7 @@ import {
   I3_DESKTOP_METRICS,
   I3_METRICS,
   tilingColors,
+  tilingMode,
   type TilingState,
 } from "./choice";
 import type { FrameOptions } from "./frames";
@@ -80,7 +81,6 @@ function TilingTitle({
       direction="row"
       style={{
         width,
-        height: I3_METRICS.caption,
         flexGrow: last ? 1 : 0,
         flexShrink: 0,
         alignItems: "stretch",
@@ -285,6 +285,13 @@ export function tilingFrame(
   );
   const rect = window.state[WIN_RECT];
   const metrics = actions ? I3_DESKTOP_METRICS : I3_METRICS;
+  const caption = computed(() =>
+    clientDecorated && !tilingMode()
+      ? I3_DESKTOP_METRICS.caption
+      : window.state[WIN_MAXIMIZED]()
+        ? metrics.captionMaximized
+        : metrics.caption,
+  );
   const tabWidth = computed(
     () => stripLayout(rect().width, titles.length, metrics).width,
   );
@@ -318,7 +325,7 @@ export function tilingFrame(
       <Box direction="column" style={{ flexGrow: 1 }}>
         <Box
           direction="row"
-          style={{ height: I3_METRICS.caption, flexShrink: 0 }}
+          style={{ height: caption, flexShrink: 0, alignItems: "stretch" }}
         >
           {[
             ...titles.map(({ id, ghost }, index) => {

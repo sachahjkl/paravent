@@ -25,11 +25,18 @@ export interface Container {
   visible: boolean;
 }
 
+export const SHELL_APP_ID = "paravent-shell";
+
 export function requiresFloating(
   appId: string | null | undefined,
   isTransient: boolean,
+  title?: string | null,
 ): boolean {
-  return isTransient || appId === "cliche";
+  return (
+    isTransient ||
+    appId === "cliche" ||
+    (appId === SHELL_APP_ID && title === "Run")
+  );
 }
 
 interface Workspace {

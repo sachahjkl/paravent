@@ -193,11 +193,8 @@ fn menu_lines() -> Vec<MenuLine> {
                 select_workspace(index);
             })
             .radio(active == index);
-            lines.push(if tiling {
-                line.keys(format!("Super+{}", (index + 1) % 10))
-            } else {
-                line
-            });
+            let prefix = if tiling { "Super" } else { "Super+Ctrl" };
+            lines.push(line.keys(format!("{prefix}+{}", (index + 1) % 10)));
         }
         if next_empty_workspace(active, &occupied).is_some() {
             lines.push(MenuLine::item(

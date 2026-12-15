@@ -13,6 +13,12 @@ with the history and suggestions under the field.
 - **A normal window** (`open_window`, toplevel, title "Run"), as the Control Panel: the
   compositor draws its frame, moves it by its title bar, resizes it from its edges and gives it
   a taskbar button. Its minimum size goes to the compositor with the window (`min_size`).
+- **Float in Tiling.** Run has no parent. Opening it must not split the active tile.
+- **Select the first result on typing.** A list that opens under a stationary
+  pointer must not select that row. Only pointer motion or explicit navigation
+  changes the selection. Discard old results as soon as the query changes.
+  An exact command outranks longer history entries. Complete inline only
+  from the first row so Enter cannot run a different suggested command.
 - **The page fills the window.** A wider window widens the field. A taller one leaves the room
   between the field and the buttons, which stay at the bottom.
 - **One window at most.** The shared signal `RUN_ON` says whether it is asked for ("" closed).

@@ -44,9 +44,10 @@ import {
   type DropTarget,
   type GroupSnapshot,
 } from "./groups";
-import { frameMetrics, I3_DESKTOP_METRICS } from "./themes/choice";
+import { frameMetrics, I3_DESKTOP_METRICS, tilingMode } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
 import {
+  SHELL_APP_ID,
   TilingLayout,
   requiresFloating,
   type Container,
@@ -113,8 +114,6 @@ export const WIN_PLACED = createWindowState<boolean>("placed", {
   default: false,
 });
 
-/** The app id of the desktop shell's own windows (`crates/shell`, `main.rs`). */
-const SHELL_APP_ID = "paravent-shell";
 const TRANSITION = animationVariable("paravent.window");
 /**
  * How long after a configuration reload, on an output's frames, a kept
@@ -351,7 +350,10 @@ export class FloatingWindowManager {
    * The stack's windows, front first: made again when the stack changes,
    * read by each step of a drag (dropAt).
    */
-  private frontToBack: WaylandWindow[] = [];
+  private readonly stackOrder = signal<WaylandWindow[]>([]);
+  private readonly frontToBack = computed(() =>
+    [...this.stackOrder()].sort((a, b) => this.layer(b) - this.layer(a)),
+  );
   private readonly windowsById = new Map<string, WaylandWindow>();
   /**
    * After a configuration reload, until every window kept has come back or
@@ -500,7 +502,12 @@ export class FloatingWindowManager {
   }
 
   private restack(): void {
-    this.frontToBack = [...this.stack.windows()].reverse();
+    this.stackOrder.set([...this.stack.windows()].reverse());
+  }
+
+  private layer(window: WaylandWindow): number {
+    if (window.state[WIN_TOP]()) return 1_000_000_000;
+    return this.tiling() && !window.state[WIN_TILED]() ? 250_000_000 : 0;
   }
 
   /** Stacking order of one window; higher is in front. */
@@ -509,7 +516,7 @@ export class FloatingWindowManager {
     return computed(
       () =>
         rank() +
-        (window.state[WIN_TOP]() ? 1_000_000_000 : 0) -
+        this.layer(window) -
         (window.state[WIN_WORKSPACE_EXIT]() ? 500_000_000 : 0),
     );
   }
@@ -550,7 +557,7 @@ export class FloatingWindowManager {
     }
     this.occupiedMask.set(mask);
   }
-  public readonly tiling = signal(false);
+  public readonly tiling = tilingMode;
   public desktopsEnabled = false;
   private readonly tileLayout = new TilingLayout();
   private desktopPlacement = new Map<string, DesktopPlacement>();
@@ -693,6 +700,7 @@ export class FloatingWindowManager {
     return requiresFloating(
       window.appId.peek(),
       window.isTransient.peek() || !!window.parentId.peek(),
+      window.title.peek(),
     );
   }
 
@@ -2951,7 +2959,7 @@ export class FloatingWindowManager {
     dragged: WaylandWindow,
   ): DropTarget | null {
     // Front to back: the first window under the pointer is the one seen.
-    for (const window of this.frontToBack) {
+    for (const window of this.frontToBack.peek()) {
       if (
         this.groups.sameGroup(window.id, dragged.id) ||
         window.state[WIN_DESKTOP].peek() !== this.desktop.peek() ||
@@ -2977,7 +2985,7 @@ export class FloatingWindowManager {
       }
       // A client-decorated window: our strip if it has one, else its own
       // title bar, taken as as tall as our caption.
-      const metrics = frameMetrics(this.tiling.peek());
+      const metrics = frameMetrics();
       const caption = frameCaption(window);
       if (
         point.y >= y + caption ||
@@ -3207,7 +3215,7 @@ export class FloatingWindowManager {
     window: WaylandWindow,
     shown: WaylandWindow,
   ): DropTarget | null {
-    const metrics = frameMetrics(this.tiling.peek());
+    const metrics = frameMetrics();
     const rect = shown.state[WIN_RECT]();
     const x = read(rect.x);
     const y = read(rect.y);

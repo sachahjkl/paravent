@@ -54,9 +54,15 @@ the new window floating rather than clipping its controls.
 
 Dialogs float over their parent. Keep Cliché floating because its shortcut
 anchor is a regular toplevel. Use the Wayland parent and transient hints for
-dialogs, and the Wayland app ID for Cliché. Do not group these windows into
+dialogs, and the Wayland app ID for Cliché. Run is a parentless shell
+window. Match its shell ID and title together, as placement history does,
+so the Control Panel and unrelated windows named Run can tile.
+Do not group these windows into
 tabs or let the floating shortcut put them in the tree.
 A window the user floats moves to the front and remembers its slot.
+Keep floating windows above tiles even when a tile takes focus. Focus
+orders windows within a layer. Explicitly pinned windows stay above both.
+Use that same order for tab drops. Desktop has no separate floating layer.
 Clamp its saved floating bounds to the slot's current work area, including
 after a move to another output or an unplug.
 Fullscreen covers the tree without removing the leaf. Recompute affected
@@ -79,7 +85,8 @@ floating window to its slot. Super+F toggles fullscreen in either state.
 
 By default, use the i3 bar and frame in Tiling. Resolve explicit
 [appearance choices](appearance.md) before measuring the client area.
-For the i3 frame, draw a compact title strip across the full width.
+Use Modus caption heights for i3 in Desktop. In Tiling, draw a compact
+i3 title strip across the full width, including on floating windows.
 Use one physical pixel above and below the title, none on its sides. Snap
 the two rules to device pixels even at fractional scale. Start the client
 frame below the strip. Its two-pixel sides and bottom never wrap the title.
@@ -109,13 +116,15 @@ Show the active workspace even when empty. For other workspaces, count
 minimized windows and floating windows as occupied. Keep all ten destinations
 available by keyboard, even when the current workspace is empty.
 Add Shift to move the focused group without following it.
-Desktop keeps the taskbar number bindings. Switch these bindings with the mode.
+Desktop keeps the taskbar number bindings. Add Ctrl to the workspace keys
+in Desktop, including Shift to send a window. Change bindings with the mode.
 
 - Super+arrows focuses a neighbour. Shift moves the focused group.
 - Super+H splits side by side. Super+B places the next window below.
   Keep Super+V for clipboard history.
 - Super+Shift+Space toggles floating. Super+F toggles fullscreen.
-- Super+R enters resize mode. Arrows adjust the split. Enter accepts and
+- Super+R opens Run in both layouts. Super+Ctrl+R enters resize mode in
+  Tiling. Arrows adjust the split. Enter accepts and
   Escape restores the original weights. Cancel on mode change or lock.
 
 Keep Super+L for locking. Never intercept a shortcut in a locked session.
