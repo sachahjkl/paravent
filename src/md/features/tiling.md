@@ -24,6 +24,11 @@ Keep focus, minimized state, fullscreen and tab membership across switches.
 Do not relaunch applications. A reload restores both layouts from the
 manager snapshot. Persist the chosen mode separately from live window IDs.
 
+The split tree keeps a slot for each container. Minimized containers and
+floating exceptions leave their slots empty. Solve the visible tree with
+the current size constraints, then apply its rectangles to all tabs in
+each container. Keep Desktop bounds separate from these rectangles.
+
 ## Workspaces and splits
 
 Reuse the four global desktops and WIN_DESKTOP from [placement](placement.md).
@@ -43,7 +48,21 @@ Fullscreen covers the tree without removing the leaf. Recompute affected
 trees on layout changes, never during paint. On unplug, move the missing
 output's tree to a remaining output on the same workspace.
 
-Tiles meet edge to edge. Draw a compact title strip across the full width.
+Start with four logical pixels between tiles and four around the work area.
+Set the inner and outer gaps separately in Window Placement, from 0 to 64.
+Zero on both restores edge-to-edge tiling. Reserve the outer gap once per
+output and each inner gap once per split. Reduce gaps before making a
+window float for lack of space. Fullscreen covers the gaps.
+
+Dragging a shared border moves the split, not one client edge. Respect
+both subtrees' minimum sizes. A title press focuses the window. Only a
+drag beyond the normal movement threshold detaches it. Keep the pointer
+over the title when restoring floating bounds. Reflow the remaining tiles
+and remember the detached window's slot. Escape cancels the gesture and
+restores the original tree and bounds. Super+Shift+Space returns the
+floating window to its slot. Super+F toggles fullscreen in either state.
+
+Draw a compact title strip across the full width.
 Use one physical pixel above and below the title, none on its sides. Snap
 the two rules to device pixels even at fractional scale. Start the client
 frame below the strip. Its two-pixel sides and bottom never wrap the title.
@@ -98,6 +117,9 @@ Offer named presets: **Off** (instant), **Quick** (short fade), **Classic**
 (current Desktop transitions), **Glide** (slide and fade). Editing a preset
 creates **Custom**. Keep the last custom settings when choosing a preset.
 Use one speed multiplier for the whole profile. At 2×, halve each duration.
+Keep the Desktop speed in the existing setting. Store the Tiling speed
+with its profile. The shell sends both resolved profiles so the window
+manager can change modes without waiting for a socket round trip.
 
 For each event (open, close, minimize, restore, rearrange, workspace change),
 edit the duration, starting opacity, scale, translation and transform origin.

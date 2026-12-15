@@ -43,6 +43,8 @@ import {
   WIN_DESKTOP,
   WIN_OPACITY,
   WIN_RECT,
+  WIN_TILED,
+  WIN_WORKSPACE_EXIT,
   usesClientDecorationState,
 } from "./window-manager";
 
@@ -114,17 +116,24 @@ COMPOSITOR.rendering.framePacing = "throughput";
 const WINDOWS = new FloatingWindowManager();
 // (PEEK is read when the panel changes, after both are made)
 const ALT_TAB = createAltTab(WINDOWS, (titles) => PEEK.tell("alt-tab", titles));
-const applyInput = installInput({
-  terminal: () => startProgram(program("terminal")),
-  files: () => startProgram(program("fileManager")),
-  browser: () => startProgram(BROWSER),
-  tasks: () => startProgram(program("taskManager")),
-  run: () => {
-    COMPOSITOR.process.spawn({
-      command: shellCall("run", "toggleOn", WINDOWS.outputName() ?? ""),
-    });
+const applyInput = installInput(
+  {
+    terminal: () => startProgram(program("terminal")),
+    files: () => startProgram(program("fileManager")),
+    browser: () => startProgram(BROWSER),
+    tasks: () => startProgram(program("taskManager")),
+    run: () => {
+      COMPOSITOR.process.spawn({
+        command: shellCall("run", "toggleOn", WINDOWS.outputName() ?? ""),
+      });
+    },
   },
-});
+  WINDOWS.tiling,
+  {
+    browser: () => WINDOWS.prepareTilingSplit("height"),
+    run: () => WINDOWS.startTilingResize(lockSession),
+  },
+);
 const PEEK = createPeek(WINDOWS, ALT_TAB, applyInput);
 const ZOOM = createZoom();
 
@@ -134,6 +143,8 @@ const FULLSCREEN_Z_INDEX = 2_000_000_000;
 // their place, stack, tabs and Alt+Tab order through it.
 const MANAGER_STATE = "desktop.window-manager";
 COMPOSITOR.onDisable((event) => {
+  WINDOWS.cancelTilingResize();
+  WINDOWS.cancelTileGesture();
   if (event.isReloading) {
     event.persist(MANAGER_STATE, WINDOWS.snapshot());
   }
@@ -154,6 +165,10 @@ COMPOSITOR.event.onClose((window) => {
   WINDOWS.onClose(window);
 });
 COMPOSITOR.event.onFocus((window, focused) => WINDOWS.onFocus(window, focused));
+COMPOSITOR.event.onOutputChange(() => WINDOWS.onLayoutChange());
+COMPOSITOR.event.onCreateLayer(() => WINDOWS.onLayoutChange());
+COMPOSITOR.event.onUpdateLayer(() => WINDOWS.onLayoutChange());
+COMPOSITOR.event.onDestroyLayer(() => WINDOWS.onLayoutChange());
 COMPOSITOR.event.onPointerMove((event) => WINDOWS.onPointerMove(event));
 COMPOSITOR.event.onWindowMove((event) => WINDOWS.onWindowMove(event));
 COMPOSITOR.event.onWindowResize((event) => WINDOWS.onWindowResize(event));
@@ -305,16 +320,14 @@ COMPOSITOR.key.bind("switch-window", "Alt+Tab", () => ALT_TAB.open(1));
 COMPOSITOR.key.bind("switch-window-back", "Alt+Shift+Tab", () =>
   ALT_TAB.open(-1),
 );
-COMPOSITOR.key.bind(
-  "maximize-window",
-  "Super+Up",
-  withFocused((window) => WINDOWS.setMaximized(window, true)),
-);
-COMPOSITOR.key.bind(
-  "restore-window",
-  "Super+Down",
-  withFocused((window) => WINDOWS.restoreOrMinimize(window)),
-);
+COMPOSITOR.key.bind("maximize-window", "Super+Up", () => {
+  if (WINDOWS.tiling.peek()) WINDOWS.navigateTiles("Up", false);
+  else withFocused((window) => WINDOWS.setMaximized(window, true))();
+});
+COMPOSITOR.key.bind("restore-window", "Super+Down", () => {
+  if (WINDOWS.tiling.peek()) WINDOWS.navigateTiles("Down", false);
+  else withFocused((window) => WINDOWS.restoreOrMinimize(window))();
+});
 WINDOWS.setPlacement({});
 // The tabs of a group (src/groups.ts): the next, the one before, and the
 // shown one out of its group.
@@ -338,21 +351,49 @@ COMPOSITOR.key.bind(
   "Super+Home",
   withFocused((window) => WINDOWS.toggleOthers(window)),
 );
-COMPOSITOR.key.bind(
-  "snap-left",
-  "Super+Left",
-  withFocused((window) => WINDOWS.snapKey(window, "left")),
-);
-COMPOSITOR.key.bind(
-  "snap-right",
-  "Super+Right",
-  withFocused((window) => WINDOWS.snapKey(window, "right")),
-);
-COMPOSITOR.key.bind("lock", "Super+L", () => {
+COMPOSITOR.key.bind("snap-left", "Super+Left", () => {
+  if (WINDOWS.tiling.peek()) WINDOWS.navigateTiles("Left", false);
+  else withFocused((window) => WINDOWS.snapKey(window, "left"))();
+});
+COMPOSITOR.key.bind("snap-right", "Super+Right", () => {
+  if (WINDOWS.tiling.peek()) WINDOWS.navigateTiles("Right", false);
+  else withFocused((window) => WINDOWS.snapKey(window, "right"))();
+});
+function lockSession(): void {
+  WINDOWS.cancelTilingResize();
+  WINDOWS.cancelTileGesture();
   COMPOSITOR.process.spawn({
     command: shellCall("lock", "lock"),
   });
-});
+}
+COMPOSITOR.key.bind("lock", "Super+L", lockSession);
+
+function bindTilingKeys(): void {
+  const enabled = WINDOWS.tiling.peek();
+  for (const [id, key, action] of [
+    ["split", "Super+H", () => WINDOWS.prepareTilingSplit("width")],
+    [
+      "floating",
+      "Super+Shift+space",
+      withFocused((window) => WINDOWS.toggleTilingFloat(window)),
+    ],
+    [
+      "fullscreen",
+      "Super+F",
+      withFocused((window) => WINDOWS.toggleFullscreen(window)),
+    ],
+    ["move-up", "Super+Shift+Up", () => WINDOWS.navigateTiles("Up", true)],
+    [
+      "move-down",
+      "Super+Shift+Down",
+      () => WINDOWS.navigateTiles("Down", true),
+    ],
+  ] as const) {
+    COMPOSITOR.key.bind(`tiling-${id}`, enabled ? key : "VoidSymbol", action);
+  }
+}
+WINDOWS.tiling.subscribe(bindTilingKeys);
+bindTilingKeys();
 // Print Screen and Ctrl+Print Screen: the Control Panel's screenshot program,
 // by default the whole screen to the clipboard, as Windows 7 does. "none": a
 // program binds these keys itself (cliche, through the GlobalShortcuts portal),
@@ -419,11 +460,19 @@ NUMBER_ROW.forEach((keys, index) => {
   const number = index + 1;
   for (const key of keys) {
     COMPOSITOR.key.bind(`taskbar-${key}`, `Super+${key}`, () => {
+      if (index < 4 && WINDOWS.tiling.peek()) {
+        WINDOWS.selectDesktop(index);
+        return;
+      }
       COMPOSITOR.process.spawn({
         command: shellCall("taskbar", "activate", String(number)),
       });
     });
     COMPOSITOR.key.bind(`taskbar-new-${key}`, `Super+Shift+${key}`, () => {
+      if (index < 4 && WINDOWS.tiling.peek()) {
+        WINDOWS.moveToDesktop(index);
+        return;
+      }
       COMPOSITOR.process.spawn({
         command: shellCall("taskbar", "launchNew", String(number)),
       });
@@ -574,7 +623,9 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   const rect = window.state[WIN_RECT];
   const minimized = window.state[WIN_MINIMIZED];
   const forceRectSize = computed(
-    () => window.isResizable() && !window.isTransient(),
+    () =>
+      window.state[WIN_TILED]() ||
+      (window.isResizable() && !window.isTransient()),
   );
   // A tab its group does not show is away: not drawn, not reached (idle
   // takes it out of the pointer's way, over the shown tab at the same place).
@@ -585,6 +636,11 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   );
   const idle = computed<boolean>(() => minimized() || away());
   const interactive = computed(() => !minimized() && !away());
+  const visible = computed(
+    () =>
+      !away() ||
+      (window.state[WIN_WORKSPACE_EXIT]() && !WINDOWS.groups.isAway(window.id)),
+  );
   // See-through while dragged over another group's caption it would join,
   // so the ghost tab under it shows (not while it moves along its own).
   const opacity = computed(
@@ -594,7 +650,15 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   );
 
   // Over the other windows while the taskbar's thumbnails point at it.
-  const zIndex = highlightZIndex(window, WINDOWS.zIndex(window));
+  const rank = WINDOWS.zIndex(window);
+  const zIndex = highlightZIndex(
+    window,
+    computed(() => {
+      const parentId = window.parentId();
+      const parent = parentId ? WINDOWS.windowById(parentId) : undefined;
+      return parent?.state[WIN_FULLSCREEN]() ? FULLSCREEN_Z_INDEX + 1 : rank();
+    }),
+  );
 
   // Fullscreen: nothing but the client surface, edge to edge. Drawing only
   // this is what lets the compositor hand the buffer straight to the display.
@@ -603,7 +667,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       <ManagedWindow
         rect={rect}
         zIndex={FULLSCREEN_Z_INDEX}
-        visible={computed(() => !away())}
+        visible={visible}
         idle={idle}
         interactive={interactive}
         forceRectSize={forceRectSize}
@@ -625,7 +689,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
           forceRectSize={forceRectSize}
           idle={idle}
           interactive={interactive}
-          visible={computed(() => !away())}
+          visible={visible}
           opacity={opacity}
         >
           {tabStrip(window, {
@@ -644,7 +708,8 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
         idle={idle}
         interactive={interactive}
         opacity={opacity}
-        visible={computed(() => !away())}
+        visible={visible}
+        tiled={window.state[WIN_TILED]()}
       >
         {clientFrame(window)}
       </ManagedWindow>
@@ -658,7 +723,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       forceRectSize={forceRectSize}
       idle={idle}
       interactive={interactive}
-      visible={computed(() => !away())}
+      visible={visible}
       opacity={opacity}
       // Tell the client it is tiled, so it squares off its own corners.
       tiled={true}

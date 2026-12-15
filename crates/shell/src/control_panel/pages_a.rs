@@ -5,7 +5,9 @@
 use super::picture_chooser::{built_in_wallpaper, picture_chooser, user_picture_source};
 use super::{heading, note, sub_heading};
 use crate::paths::asset;
-use crate::settings::{Settings, change, settings};
+use crate::settings::{
+    Settings, TILING_GAP_DEFAULT, TILING_GAP_MAX, TilingColors, change, set_tiling, settings,
+};
 use crate::sun::{SunDay, choose_mode};
 use crate::taskbar::{set_tray_visible, tray_items, tray_visible};
 use crate::theme::{corner, field_radius, is_kernel, parse_hex, scheme, theme};
@@ -312,6 +314,32 @@ pub fn gadgets_page() -> Div {
 pub fn placement_page() -> Div {
     page(18.0)
         .child(heading("Window Placement"))
+        .child(
+            row(12.0)
+                .child(note("Layout mode:"))
+                .child(cp_combo(
+                    labels(&["Desktop", "Tiling"]),
+                    Binding::new(
+                        || usize::from(crate::compositor::layout_mode()),
+                        |index| set_tiling(index == 1),
+                    ),
+                )),
+        )
+        .child(show(
+            || crate::compositor::active_workspace().is_some(),
+            || {
+                row(12.0)
+                    .child(note("Active workspace:"))
+                    .child(cp_combo(
+                        labels(&["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4"]),
+                        Binding::new(
+                            || crate::compositor::active_workspace().unwrap_or_default(),
+                            crate::compositor::select_workspace,
+                        ),
+                    ))
+            },
+        ))
+        .child(tiling_gaps())
         .child(option(
             "folder",
             "Restore a saved session at sign-in",
@@ -325,11 +353,16 @@ pub fn placement_page() -> Div {
             setting(|s| s.pinned_preview, |s, v| s.pinned_preview = v),
             "Right-click a taskbar thumbnail to keep a live preview in a corner. Click the preview to activate its window.",
         ))
-        .child(option(
-            "computer",
-            "Four virtual desktops",
-            setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
-            "Super+W shows all four desktops. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
+        .child(show(
+            || !settings().with(|s| s.tiling) && !crate::compositor::layout_mode(),
+            || {
+                option(
+                    "computer",
+                    "Four virtual desktops",
+                    setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
+                    "Super+W shows all four desktops. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
+                )
+            },
         ))
         .child(option(
             "display",
@@ -387,6 +420,162 @@ pub fn placement_page() -> Div {
             setting(|s| s.shake_window, |s, v| s.shake_window = v),
             "Shake it again or press Super+Home to bring them back.",
         ))
+        .child(tiling_palette())
+}
+
+fn tiling_gaps() -> Div {
+    let set_both = |gap| {
+        change(|s| {
+            s.tiling_inner_gap = gap;
+            s.tiling_outer_gap = gap;
+        });
+    };
+    page(8.0)
+        .self_stretch()
+        .child(sub_heading("Tiling Gaps"))
+        .child(tiling_gap_slider(
+            "Between tiles",
+            |s| s.tiling_inner_gap,
+            |s, gap| s.tiling_inner_gap = gap,
+        ))
+        .child(tiling_gap_slider(
+            "Around the work area",
+            |s| s.tiling_outer_gap,
+            |s, gap| s.tiling_outer_gap = gap,
+        ))
+        .child(
+            flow(8.0)
+                .child(cp_button("Remove gaps", move || set_both(0)))
+                .child(cp_button("Restore default gaps", move || {
+                    set_both(TILING_GAP_DEFAULT)
+                })),
+        )
+}
+
+fn tiling_gap_slider(
+    label: &'static str,
+    get: fn(&Settings) -> u32,
+    set: fn(&mut Settings, u32),
+) -> Div {
+    let binding = Binding::new(
+        move || settings().with(get) as f32,
+        move |value: f32| change(|s| set(s, value.round() as u32)),
+    );
+    flow(8.0)
+        .child(note(label).w(125.0))
+        .child(stepped_slider(binding, 0.0, TILING_GAP_MAX as f32, 1.0).w(144.0))
+        .child(super::note_text(move || format!("{} px", settings().with(get))).w(44.0))
+}
+
+fn tiling_palette() -> Div {
+    const STATES: [&str; 4] = [
+        "Focused",
+        "Selected in an inactive group",
+        "Inactive",
+        "Urgent",
+    ];
+    const PARTS: [&str; 4] = [
+        "Title background",
+        "Title rules",
+        "Title text",
+        "Client frame",
+    ];
+    let palette = memo(|| settings().with(|s| s.tiling_colors.clone()));
+    let drafts = [(); 4].map(|_| [(); 4].map(|_| signal(String::new())));
+    let error = signal(String::new());
+    let sync = move |colors: TilingColors| {
+        let rows = [
+            colors.focus,
+            colors.selected,
+            colors.inactive,
+            colors.urgent,
+        ];
+        for (fields, values) in drafts.into_iter().zip(rows) {
+            for (field, value) in fields.into_iter().zip(values) {
+                field.set_if_changed(value);
+            }
+        }
+        error.set_if_changed(String::new());
+    };
+    effect(move || sync(palette.get()));
+    let apply = move || {
+        let mut rows: [[String; 4]; 4] = Default::default();
+        for (state, fields) in drafts.iter().enumerate() {
+            for (part, field) in fields.iter().enumerate() {
+                let Some(color) =
+                    field.with_untracked(|value| TilingColors::parse_color(value.trim()))
+                else {
+                    error.set(format!(
+                        "{} — {}: enter a color as #rrggbb.",
+                        STATES[state], PARTS[part]
+                    ));
+                    return;
+                };
+                rows[state][part] = color;
+            }
+        }
+        let [focus, selected, inactive, urgent] = rows;
+        let colors = TilingColors {
+            focus,
+            selected,
+            inactive,
+            urgent,
+        };
+        sync(colors.clone());
+        change(move |s| s.tiling_colors = colors);
+    };
+
+    let mut editor = page(10.0)
+        .self_stretch()
+        .child(sub_heading("Tiling Colors"));
+    for (state, fields) in STATES.into_iter().zip(drafts) {
+        let mut colors = flow(10.0);
+        for (part, value) in PARTS.into_iter().zip(fields) {
+            let (frame, input) = field(value, 106.0);
+            colors = colors.child(
+                page(4.0)
+                    .child(
+                        row(4.0)
+                            .child(div().size(10.0).border(1.0_f32).dyn_style(move |s| {
+                                let color = value.with(|v| {
+                                    TilingColors::parse_color(v.trim()).and_then(|v| parse_hex(&v))
+                                });
+                                s.border_color(scheme().field_border)
+                                    .bg(color.unwrap_or(Color::TRANSPARENT))
+                            }))
+                            .child(note(part)),
+                    )
+                    .child(
+                        frame.child(
+                            input
+                                .access(move |a| a.label(format!("{state}: {part}")))
+                                .on_submit(move |_| apply()),
+                        ),
+                    ),
+            );
+        }
+        editor = editor.child(
+            page(4.0)
+                .self_stretch()
+                .child(sub_heading(state))
+                .child(colors),
+        );
+    }
+
+    editor
+        .child(show(
+            move || !error.with(String::is_empty),
+            move || super::note_text(move || error.get()),
+        ))
+        .child(
+            flow(8.0)
+                .child(cp_button("Apply colors", apply))
+                .child(cp_button("Restore default colors", move || {
+                    let colors = TilingColors::default();
+                    sync(colors.clone());
+                    change(move |s| s.tiling_colors = colors);
+                })),
+        )
 }
 
 pub fn files_page() -> Div {

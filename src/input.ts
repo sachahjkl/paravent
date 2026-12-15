@@ -1,4 +1,5 @@
 import { COMPOSITOR } from "shoji_wm";
+import type { ReadonlySignal } from "shoji_wm";
 import type { InputDeviceConfig } from "shoji_wm/types";
 
 const REPEAT_RATE = 50;
@@ -13,13 +14,38 @@ const bindings: Record<Action, [string, string]> = {
   tasks: ["Ctrl+Shift+Escape", "Ctrl+Alt+Escape"],
 };
 
-export function installInput(actions: Record<Action, () => void>) {
+export function installInput(
+  actions: Record<Action, () => void>,
+  tiling: ReadonlySignal<boolean>,
+  tilingActions: Pick<Record<Action, () => void>, "browser" | "run">,
+) {
   const choice = COMPOSITOR.env.get("PARAVENT_NUM_LOCK");
   const numLock = choice === "on" || choice === "off" ? choice : "restore";
   let devices: InputDeviceConfig = { keyboard: { numLock } };
   COMPOSITOR.input.configure((input) => {
     input.global = devices;
   });
+  let selected = bindings;
+  function bindKeys(): void {
+    for (const action of Object.keys(bindings) as Action[]) {
+      const [shortcut] = selected[action];
+      const reserved = action === "browser" || action === "run" ? action : null;
+      const override = reserved && tiling.peek();
+      const normal = bindings[action][0];
+      COMPOSITOR.key.bind(
+        action === "tasks" ? "task-manager" : action,
+        override && shortcut === normal ? "VoidSymbol" : shortcut,
+        actions[action],
+      );
+      if (reserved)
+        COMPOSITOR.key.bind(
+          `tiling-${reserved}`,
+          override ? normal : "VoidSymbol",
+          tilingActions[reserved],
+        );
+    }
+  }
+  tiling.subscribe(bindKeys);
   function apply(params: unknown) {
     const values =
       params && typeof params === "object"
@@ -62,14 +88,15 @@ export function installInput(actions: Record<Action, () => void>) {
       },
     };
     COMPOSITOR.input.reconfigure();
+    selected = { ...bindings };
     for (const action of Object.keys(bindings) as Action[]) {
       const [normal, alternative] = bindings[action];
-      COMPOSITOR.key.bind(
-        action === "tasks" ? "task-manager" : action,
+      selected[action] = [
         pick(action, [alternative, "VoidSymbol"]) ?? normal,
-        actions[action],
-      );
+        alternative,
+      ];
     }
+    bindKeys();
     return true;
   }
   apply({});

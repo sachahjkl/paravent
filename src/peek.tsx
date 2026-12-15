@@ -45,10 +45,10 @@ import {
   WIN_RECT,
 } from "./window-manager";
 import { enableLocator } from "./zoom";
-import { setAnimationSpeed, setAnimations } from "./motion";
+import { setAnimations, setMotionProfile } from "./motion";
 import { setSquareCorners } from "./themes/aero/corners";
 import { setTabSettings } from "./groups";
-import { setTheme } from "./themes/choice";
+import { setTheme, setTilingColors } from "./themes/choice";
 import { setPrograms } from "./programs";
 import { setGlassColour, setGlassLevel } from "./glass";
 import {
@@ -101,6 +101,13 @@ export function createPeek(
   const peeking = signal(false);
 
   const server = createIpcServer(SHELL_SOCKET);
+  function reportLayout() {
+    server.broadcast("layout", {
+      tiling: manager.tiling.peek(),
+      workspace: manager.desktopsEnabled ? manager.desktop.peek() : null,
+    });
+  }
+  const stopReporting = manager.desktop.subscribe(reportLayout);
 
   /**
    * The settings the shell sent last, by method, kept through a reload. The
@@ -136,6 +143,7 @@ export function createPeek(
     if (event.isReloading) {
       event.persist(SETTINGS_STATE, [...settings]);
     }
+    stopReporting();
     server.close();
   });
   COMPOSITOR.onEnable((event) => {
@@ -173,8 +181,7 @@ export function createPeek(
       (params as { on?: unknown }).on !== false;
     setAnimations(on);
     if (typeof params === "object" && params !== null) {
-      const speed = Number((params as { speed?: unknown }).speed);
-      setAnimationSpeed(speed);
+      setMotionProfile((params as { profiles?: unknown }).profiles);
     }
     return on;
   });
@@ -191,8 +198,43 @@ export function createPeek(
     return true;
   });
   setting("input", applyInput);
-  setting("virtualDesktops", (enabled) => {
-    switcher.enableDesktops(enabled === true);
+  setting("layout", (params) => {
+    if (!params || typeof params !== "object") return false;
+    const layout = params as {
+      tiling?: unknown;
+      workspaces?: unknown;
+      colors?: unknown;
+      innerGap?: unknown;
+      outerGap?: unknown;
+    };
+    const tiled = layout.tiling === true;
+    const workspaces = tiled || layout.workspaces === true;
+    setTilingColors(layout.colors);
+    const gap = (value: unknown) =>
+      typeof value === "number" && Number.isInteger(value)
+        ? Math.min(64, Math.max(0, value))
+        : 4;
+    manager.setTilingGaps(gap(layout.innerGap), gap(layout.outerGap));
+    if (workspaces && !manager.desktopsEnabled) switcher.enableDesktops(true);
+    if (manager.tiling.peek() !== tiled) manager.setTiling(tiled);
+    if (!workspaces && manager.desktopsEnabled) switcher.enableDesktops(false);
+    reportLayout();
+    return true;
+  });
+  server.handle("selectWorkspace", (index) => {
+    if (
+      !manager.desktopsEnabled ||
+      typeof index !== "number" ||
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= 4
+    )
+      return false;
+    manager.selectDesktop(index);
+    return true;
+  });
+  server.handle("cancelResize", () => {
+    manager.cancelTilingResize();
     return true;
   });
   setting("flip3D", (enabled) => {

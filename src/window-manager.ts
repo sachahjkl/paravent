@@ -1,7 +1,7 @@
 /**
- * A floating window manager, in the manner of Windows 7.
+ * The window manager for Desktop and Tiling.
  *
- * Every window floats. The manager owns one rectangle per window, places new
+ * The manager owns the frame rectangle, places new
  * windows, and answers the move, resize, maximise, minimise, fullscreen and
  * activate requests that come from the title bar, from a keybinding, or from
  * the taskbar through wlr-foreign-toplevel.
@@ -9,6 +9,7 @@
 
 import {
   COMPOSITOR,
+  animationVariable,
   computed,
   createPollForEachOutput,
   createWindowStack,
@@ -17,6 +18,7 @@ import {
   read,
   signal,
   type PointerMoveEvent,
+  type InputGrab,
   type ReadonlySignal,
   type Signal,
   type WaylandWindow,
@@ -32,7 +34,7 @@ import type {
   WindowDecorationState,
   WindowSizeConstraints,
 } from "shoji_wm/types";
-import { TIMING, motion } from "./motion";
+import { type MotionEvent, setMotionMode, windowMotion } from "./motion";
 import {
   canGroup,
   opensAsTab,
@@ -42,10 +44,23 @@ import {
   type DropTarget,
   type GroupSnapshot,
 } from "./groups";
-import { frameMetrics } from "./themes/choice";
+import { TILING_METRICS, frameMetrics } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
+import { TilingLayout, type Container, type TilingSnapshot } from "./tiling";
+import {
+  directionAxis,
+  neighbour,
+  type Axis,
+  type Direction,
+} from "./tiling-layout";
 
 export const WIN_DESKTOP = createWindowState<number>("desktop", { default: 0 });
+export const WIN_TILED = createWindowState<boolean>("tiled", {
+  default: false,
+});
+export const WIN_WORKSPACE_EXIT = createWindowState<boolean>("workspaceExit", {
+  default: false,
+});
 
 /** The frame rectangle of a window: the chrome, not the client surface. */
 export const WIN_RECT = createWindowState<ManagedWindowRect>("rect", {
@@ -86,14 +101,9 @@ export const WIN_PLACED = createWindowState<boolean>("placed", {
   default: false,
 });
 
-// The close's curve played backwards: opening is the close in reverse.
 /** The app id of the desktop shell's own windows (`crates/shell`, `main.rs`). */
 const SHELL_APP_ID = "paravent-shell";
-const OPEN_EASING = cubicBezier(0, 0, 0.6, 1);
-const CLOSE_EASING = cubicBezier(0.4, 0, 1, 1);
-const MINIMIZE_CHANNEL = "desktop.minimize";
-const OPEN_CHANNEL = "desktop.open";
-const CLOSE_CHANNEL = "desktop.close";
+const TRANSITION = animationVariable("paravent.window");
 /**
  * How long after a configuration reload, on an output's frames, a kept
  * window may take to come back. The first frame brings them all; the margin
@@ -138,6 +148,26 @@ export interface Rect {
   height: number;
 }
 
+interface VisualState {
+  rect: Rect;
+  opacity: number;
+}
+
+interface VisualTransition {
+  from: VisualState;
+  to: VisualState;
+}
+
+type TileGesture =
+  | {
+      kind: "move";
+      id: string;
+      tab: string | null;
+      detached: boolean;
+      previous: [string, Rect | undefined][];
+    }
+  | { kind: "resize"; id: string; axis: Axis; apply: (delta: number) => void };
+
 function snapshotRect(rect: ManagedWindowRect): Rect {
   return {
     x: read(rect.x),
@@ -145,6 +175,16 @@ function snapshotRect(rect: ManagedWindowRect): Rect {
     width: read(rect.width),
     height: read(rect.height),
   };
+}
+
+function sameRect(first: Rect, second: Rect | undefined): boolean {
+  return (
+    second !== undefined &&
+    first.x === second.x &&
+    first.y === second.y &&
+    first.width === second.width &&
+    first.height === second.height
+  );
 }
 
 /**
@@ -238,6 +278,15 @@ interface WindowSnapshot {
   minimized: boolean;
   maximized: boolean;
   fullscreen: boolean;
+  tiled: boolean;
+}
+
+interface DesktopPlacement {
+  output?: string;
+  rect: Rect;
+  restoreRect: Rect | null;
+  snapped: Placement | null;
+  maximized: boolean;
 }
 
 interface SavedWindow extends Rect {
@@ -256,7 +305,14 @@ interface SavedWindow extends Rect {
  */
 export interface ManagerSnapshot {
   desktop: number;
+  desktopsEnabled: boolean;
+  tiling: boolean;
+  tileLayout: TilingSnapshot;
+  tilingGaps: TilingLayout["gaps"];
+  desktopPlacement: [string, DesktopPlacement][];
+  tilingFloating: [string, Rect][];
   windows: Record<string, WindowSnapshot>;
+  focused: string | null;
   /** Window ids, back to front. */
   stack: string[];
   mru: string[];
@@ -348,6 +404,7 @@ export class FloatingWindowManager {
     output: string,
   ) => void;
   private shake = false;
+  private moveBetweenOutputs = true;
 
   public setPlacement(params: unknown): void {
     if (!params || typeof params !== "object") return;
@@ -362,14 +419,26 @@ export class FloatingWindowManager {
       return Number.isInteger(w) && w >= 1 && w <= 10 ? w : 5;
     });
     this.shake = options.shake === true;
+    this.moveBetweenOutputs = options.move !== false;
+    this.bindOutputKeys();
+  }
+
+  private bindOutputKeys(): void {
+    const tiling = this.tiling.peek();
     for (const [direction, step] of [
       ["Left", -1],
       ["Right", 1],
     ] as const) {
       COMPOSITOR.key.bind(
         "window-to-" + direction.toLowerCase() + "-output",
-        options.move === false ? "VoidSymbol" : "Super+Shift+" + direction,
+        tiling || this.moveBetweenOutputs
+          ? "Super+Shift+" + direction
+          : "VoidSymbol",
         () => {
+          if (this.tiling.peek()) {
+            this.navigateTiles(direction, true);
+            return;
+          }
           const window = this.focusedWindow();
           if (window) this.moveToOutput(window, step);
         },
@@ -417,7 +486,11 @@ export class FloatingWindowManager {
   public zIndex(window: WaylandWindow): ReadonlySignal<number> {
     const rank = this.stack.zIndex(window);
     return computed(
-      () => rank() + (window.state[WIN_TOP]() ? 1_000_000_000 : 0),
+      () =>
+        rank() +
+        (window.state[WIN_TOP]() ? 1_000_000_000 : 0) +
+        (this.tiling() && !window.state[WIN_TILED]() ? 100_000_000 : 0) -
+        (window.state[WIN_WORKSPACE_EXIT]() ? 500_000_000 : 0),
     );
   }
 
@@ -441,7 +514,678 @@ export class FloatingWindowManager {
   }
 
   public readonly desktop = signal(0);
+  public readonly tiling = signal(false);
   public desktopsEnabled = false;
+  private readonly tileLayout = new TilingLayout();
+  private desktopPlacement = new Map<string, DesktopPlacement>();
+  private tilingFloating = new Map<string, Rect>();
+  private tileSubscriptions = new Map<string, (() => void)[]>();
+  private tileAreas = new Map<string, Rect>();
+  private visualTransitions = new Map<string, VisualTransition>();
+  private dialogParents = new Map<string, Rect>();
+  private resizeMode?: { snapshot: TilingSnapshot; grab: InputGrab };
+  private tileGesture?: TileGesture;
+  private cancelledTileGesture?: string;
+
+  public setTiling(enabled: boolean): void {
+    if (enabled === this.tiling.peek()) return;
+    this.cancelTilingResize();
+    this.cancelTileGesture();
+    this.moveDrag = null;
+    this.tabDrag = null;
+    this.tabPress = null;
+    this.suppressedDragId = null;
+    this.lastCaptionClick = null;
+    this.setSnapPreview(null);
+    this.groups.setDrop(null);
+    for (const window of this.openWindows()) this.resetVisual(window);
+    setMotionMode(enabled);
+    if (enabled) {
+      this.desktopsEnabled = true;
+      for (const window of this.openWindows()) {
+        if (window.state[WIN_PLACED].peek()) this.keepDesktopPlacement(window);
+      }
+      this.tiling.set(true);
+      this.bindOutputKeys();
+      this.reflowTiles(true);
+      return;
+    }
+    this.tiling.set(false);
+    this.bindOutputKeys();
+    for (const window of this.openWindows()) {
+      this.restoreDesktopPlacement(window);
+    }
+    this.desktopPlacement.clear();
+    this.tilingFloating.clear();
+    this.dialogParents.clear();
+    this.tileAreas.clear();
+  }
+
+  public setTilingGaps(inner: number, outer: number): void {
+    const previous = this.tileLayout.gaps;
+    const size = (value: number, fallback: number) =>
+      Number.isFinite(value) ? clamp(Math.round(value), 0, 64) : fallback;
+    const gaps = {
+      inner: size(inner, previous.inner),
+      outer: size(outer, previous.outer),
+    };
+    if (gaps.inner === previous.inner && gaps.outer === previous.outer) return;
+    this.cancelTilingResize();
+    this.cancelTileGesture();
+    this.tileLayout.gaps = gaps;
+    this.reflowTiles();
+  }
+
+  private keepDesktopPlacement(window: WaylandWindow): void {
+    const state = window.state;
+    const output = this.outputOf(window);
+    const area = this.workArea(output);
+    const relative = (rect: Rect | null): Rect | null =>
+      rect && {
+        ...rect,
+        x: rect.x - (area?.x ?? 0),
+        y: rect.y - (area?.y ?? 0),
+      };
+    const rect = state[WIN_FULLSCREEN].peek()
+      ? state[WIN_FULLSCREEN_RECT].peek()
+      : state[WIN_RECT].peek();
+    this.desktopPlacement.set(window.id, {
+      output,
+      rect: relative(rect ? snapshotRect(rect) : naturalRect(window))!,
+      restoreRect: relative(keptRect(state[WIN_RESTORE_RECT].peek())),
+      snapped: state[WIN_SNAPPED].peek(),
+      maximized: state[WIN_MAXIMIZED].peek(),
+    });
+  }
+
+  private restoreDesktopPlacement(window: WaylandWindow): void {
+    const state = window.state;
+    if (!state[WIN_PLACED].peek()) return;
+    const saved = this.desktopPlacement.get(window.id);
+    const output =
+      saved?.output && this.workArea(saved.output)
+        ? saved.output
+        : this.outputOf(window);
+    const area = this.workArea(output);
+    const place = (rect: Rect): Rect =>
+      area
+        ? this.clampToArea(
+            { ...rect, x: rect.x + area.x, y: rect.y + area.y },
+            area,
+          )
+        : rect;
+    const restore = saved?.restoreRect ? place(saved.restoreRect) : null;
+    const rect = saved
+      ? saved.maximized && area
+        ? area
+        : place(saved.rect)
+      : this.initialRect(window, output, this.tilingFloating.get(window.id));
+    state[WIN_TILED].set(false);
+    state[WIN_RESTORE_RECT].set(restore);
+    state[WIN_SNAPPED].set(saved?.snapped ?? null);
+    this.setClientMaximized(window, saved?.maximized ?? false);
+    if (state[WIN_FULLSCREEN].peek()) {
+      state[WIN_FULLSCREEN_RECT].set(rect);
+      state[WIN_RECT].set(this.outputRect(output) ?? rect);
+    } else state[WIN_RECT].set(rect);
+  }
+
+  private setClientMaximized(window: WaylandWindow, value: boolean): void {
+    if (window.state[WIN_MAXIMIZED].peek() === value) return;
+    window.state[WIN_MAXIMIZED].set(value);
+    if (value) window.maximize();
+    else window.unmaximize();
+  }
+
+  private clampToArea(rect: Rect, area: Rect): Rect {
+    const width = Math.min(rect.width, area.width);
+    const height = Math.min(rect.height, area.height);
+    return {
+      x: clamp(rect.x, area.x, area.x + area.width - width),
+      y: clamp(rect.y, area.y, area.y + area.height - height),
+      width,
+      height,
+    };
+  }
+
+  private containerId(window: WaylandWindow): string {
+    return this.groups.membersPeek(window.id)[0];
+  }
+
+  private onSameDesktop(window: WaylandWindow, desktop: number): void {
+    const root = this.transientRoot(window);
+    const moving = new Set(this.groups.membersPeek(root.id));
+    for (const other of this.openWindows()) {
+      let id: string | undefined = other.id;
+      const visited = new Set<string>();
+      while (id && !visited.has(id)) {
+        if (moving.has(id)) {
+          other.state[WIN_DESKTOP].set(desktop);
+          break;
+        }
+        visited.add(id);
+        id = this.windowById(id)?.parentId.peek();
+      }
+    }
+  }
+
+  private transientRoot(window: WaylandWindow): WaylandWindow {
+    const visited = new Set<string>();
+    while (!visited.has(window.id)) {
+      visited.add(window.id);
+      const parent = window.parentId.peek();
+      const next = parent ? this.windowById(parent) : undefined;
+      if (!next) return window;
+      window = next;
+    }
+    return window;
+  }
+
+  private collectContainers(
+    followDesktop: boolean,
+    areas: ReadonlyMap<string, Rect>,
+  ): Container[] {
+    const containers: Container[] = [];
+    for (const window of this.openWindows()) {
+      if (
+        !window.state[WIN_PLACED].peek() ||
+        this.groups.isAwayPeek(window.id) ||
+        window.isTransient.peek()
+      )
+        continue;
+      const id = this.containerId(window);
+      const members = this.groups.membersPeek(window.id);
+      const tilable = members.every((id) => {
+        const tab = this.windowById(id);
+        return tab?.isResizable.peek() && !tab.state[WIN_TOP].peek();
+      });
+      if (!tilable && this.tileLayout.output(id) === undefined) continue;
+      const minimum = { width: 1, height: 1 };
+      for (const member of members) {
+        const tab = this.windowById(member);
+        if (!tab) continue;
+        const extra = this.tileFrameExtra(tab);
+        const constraints = tab.sizeConstraints.peek().min;
+        minimum.width = Math.max(
+          minimum.width,
+          Math.ceil((constraints?.width ?? 1) + extra.width),
+        );
+        minimum.height = Math.max(
+          minimum.height,
+          Math.ceil((constraints?.height ?? 1) + extra.height),
+        );
+      }
+      containers.push({
+        id,
+        members,
+        desktop: window.state[WIN_DESKTOP].peek(),
+        output:
+          (followDesktop ? undefined : this.tileLayout.output(id)) ??
+          this.outputAtRect(
+            snapshotRect(window.state[WIN_RECT].peek()),
+            areas,
+          ) ??
+          this.outputOf(window),
+        minimum,
+        visible: tilable && !window.state[WIN_MINIMIZED].peek(),
+      });
+    }
+    return containers;
+  }
+
+  private tileFrameExtra(window: WaylandWindow): {
+    width: number;
+    height: number;
+  } {
+    if (usesClientDecoration(window)) return { width: 0, height: 0 };
+    return {
+      width: 2 * TILING_METRICS.border,
+      height: TILING_METRICS.caption + TILING_METRICS.border,
+    };
+  }
+
+  public onLayoutChange(): void {
+    this.reflowTiles(false, true);
+  }
+
+  private reflowTiles(followDesktop = false, onlyIfAreaChanged = false): void {
+    if (!this.tiling.peek() || this.restoring) return;
+    const areas = new Map<string, Rect>();
+    for (const output of COMPOSITOR.output.list) {
+      const area = this.workArea(output);
+      if (area && area.width > 0 && area.height > 0) areas.set(output, area);
+    }
+    if (areas.size === 0) return;
+    const previous = this.tileAreas;
+    if (
+      onlyIfAreaChanged &&
+      areas.size === previous.size &&
+      [...areas].every(([output, area]) => sameRect(area, previous.get(output)))
+    )
+      return;
+    if (onlyIfAreaChanged && (this.resizeMode || this.tileGesture)) {
+      this.cancelTilingResize();
+      this.cancelTileGesture();
+      return;
+    }
+    const containers = this.collectContainers(followDesktop, areas);
+    this.tileLayout.reconcile(containers, areas, this.mru, followDesktop);
+    const windows = this.openWindows();
+    for (const window of windows) {
+      if (!window.state[WIN_PLACED].peek()) continue;
+      this.applyTile(window, areas);
+    }
+    for (const window of windows) {
+      if (window.isTransient.peek() && window.state[WIN_PLACED].peek())
+        this.placeDialog(window, areas);
+    }
+    this.tileAreas = areas;
+  }
+
+  private applyTile(
+    window: WaylandWindow,
+    areas: ReadonlyMap<string, Rect>,
+  ): void {
+    const state = window.state;
+    const id = this.containerId(window);
+    const rect = this.tileLayout.rectangles.get(id);
+    const wasTiled = state[WIN_TILED].peek();
+    const fullscreen = state[WIN_FULLSCREEN].peek();
+    const output = this.tileLayout.output(id);
+    const area = areas.get(output ?? "");
+    const floatingRect = keptRect(
+      fullscreen ? state[WIN_FULLSCREEN_RECT].peek() : state[WIN_RECT].peek(),
+    );
+    if (rect) {
+      if (!wasTiled && floatingRect) {
+        this.tilingFloating.set(
+          window.id,
+          state[WIN_MAXIMIZED].peek() || state[WIN_SNAPPED].peek()
+            ? (keptRect(state[WIN_RESTORE_RECT].peek()) ?? floatingRect)
+            : floatingRect,
+        );
+      }
+      state[WIN_TILED].set(true);
+      this.setClientMaximized(window, false);
+      state[WIN_SNAPPED].set(null);
+      if (fullscreen) {
+        state[WIN_FULLSCREEN_RECT].set(rect);
+        this.setFrameRect(window, this.outputRect(output) ?? rect);
+      } else {
+        const before = snapshotRect(state[WIN_RECT].peek());
+        this.setFrameRect(window, rect);
+        if (
+          wasTiled &&
+          !this.tileGesture &&
+          state[WIN_DESKTOP].peek() === this.desktop.peek() &&
+          !this.groups.isAwayPeek(window.id) &&
+          !sameRect(before, rect)
+        ) {
+          this.animate(window, "rearrange", before);
+        }
+      }
+    } else if (wasTiled) {
+      if (state[WIN_MINIMIZED].peek()) return;
+      state[WIN_TILED].set(false);
+      const saved = this.tilingFloating.get(window.id);
+      const target = saved
+        ? area
+          ? this.clampToArea(saved, area)
+          : saved
+        : this.initialRect(window, output);
+      if (fullscreen) {
+        state[WIN_FULLSCREEN_RECT].set(target);
+        this.setFrameRect(window, this.outputRect(output) ?? target);
+      } else this.setFrameRect(window, target);
+    } else if (floatingRect) {
+      this.tilingFloating.set(window.id, floatingRect);
+      if (!window.parentId.peek())
+        this.rehomeFloating(window, floatingRect, areas);
+    }
+  }
+
+  private rehomeFloating(
+    window: WaylandWindow,
+    rect: Rect,
+    areas: ReadonlyMap<string, Rect>,
+  ): void {
+    const name = this.outputAtRect(rect, this.tileAreas);
+    const source = name ? this.tileAreas.get(name) : undefined;
+    if (!name || !source) return;
+    const target = areas.get(name);
+    if (sameRect(source, target)) return;
+    const next = target ?? areas.values().next().value;
+    if (!next) return;
+    const output = target ? name : areas.keys().next().value;
+    const placed = this.clampToArea(
+      { ...rect, x: next.x + rect.x - source.x, y: next.y + rect.y - source.y },
+      next,
+    );
+    this.tilingFloating.set(window.id, placed);
+    if (window.state[WIN_FULLSCREEN].peek()) {
+      window.state[WIN_FULLSCREEN_RECT].set(placed);
+      this.setFrameRect(window, this.outputRect(output) ?? placed);
+    } else this.setFrameRect(window, placed);
+  }
+
+  private outputAtRect(
+    rect: Rect,
+    areas: ReadonlyMap<string, Rect>,
+  ): string | undefined {
+    let best: string | undefined;
+    let overlap = 0;
+    for (const [output, area] of areas) {
+      const width =
+        Math.min(rect.x + rect.width, area.x + area.width) -
+        Math.max(rect.x, area.x);
+      const height =
+        Math.min(rect.y + rect.height, area.y + area.height) -
+        Math.max(rect.y, area.y);
+      const amount = Math.max(0, width) * Math.max(0, height);
+      if (amount > overlap) {
+        overlap = amount;
+        best = output;
+      }
+    }
+    return best;
+  }
+
+  private setFrameRect(window: WaylandWindow, rect: Rect): void {
+    const state = window.state[WIN_RECT];
+    const before = snapshotRect(state.peek());
+    if (!sameRect(before, rect)) state.set(rect);
+  }
+
+  private animate(
+    window: WaylandWindow,
+    event: MotionEvent,
+    previous?: Rect,
+    leavingWorkspace = false,
+  ): void {
+    const transition = windowMotion(event);
+    const state = window.state;
+    const rect = snapshotRect(state[WIN_RECT].peek());
+    const progress = window.animation.variable(TRANSITION);
+    const exiting =
+      event === "minimize" || event === "close" || leavingWorkspace;
+    const duration =
+      transition.classic && event === "workspace" ? 0 : transition.durationMs;
+    const visible = { rect, opacity: 1 };
+    const { originX, originY, scale } = transition;
+    const outside = {
+      rect: {
+        x:
+          rect.x + rect.width * (transition.translateX + originX * (1 - scale)),
+        y:
+          rect.y +
+          rect.height * (transition.translateY + originY * (1 - scale)),
+        width: rect.width * scale,
+        height: rect.height * scale,
+      },
+      opacity: transition.opacity,
+    };
+    if (transition.classic) {
+      outside.rect.y =
+        rect.y + (event === "minimize" || event === "restore" ? 40 : 16);
+    }
+    if (previous) {
+      outside.rect.x += previous.x - rect.x;
+      outside.rect.y += previous.y - rect.y;
+      outside.rect.width = previous.width * scale;
+      outside.rect.height = previous.height * scale;
+      if (transition.classic) {
+        outside.rect.y = previous.y;
+        outside.opacity = 1;
+      }
+    }
+    const interpolate = (first: number, last: number, at: number) =>
+      first + (last - first) * at;
+    let from = exiting ? visible : outside;
+    const running = this.visualTransitions.get(window.id);
+    if (running && window.animation.running(TRANSITION)) {
+      const at = progress.peek();
+      const first = running.from;
+      const last = running.to;
+      from = {
+        rect: {
+          x: interpolate(first.rect.x, last.rect.x, at),
+          y: interpolate(first.rect.y, last.rect.y, at),
+          width: interpolate(first.rect.width, last.rect.width, at),
+          height: interpolate(first.rect.height, last.rect.height, at),
+        },
+        opacity: interpolate(first.opacity, last.opacity, at),
+      };
+    }
+    const to = exiting ? outside : visible;
+    if (event === "close") window.setCloseAnimationDuration(duration);
+    if (!duration) {
+      this.resetVisual(window);
+      return;
+    }
+    const active = { from, to };
+    this.visualTransitions.set(window.id, active);
+    state[WIN_WORKSPACE_EXIT].set(leavingWorkspace);
+    window.transform.origin = { x: 0, y: 0 };
+    window.transform.translateX = progress(
+      (at) => interpolate(from.rect.x, to.rect.x, at) - rect.x,
+    );
+    window.transform.translateY = progress(
+      (at) => interpolate(from.rect.y, to.rect.y, at) - rect.y,
+    );
+    window.transform.scaleX = progress(
+      (at) =>
+        interpolate(from.rect.width, to.rect.width, at) /
+        Math.max(1, rect.width),
+    );
+    window.transform.scaleY = progress(
+      (at) =>
+        interpolate(from.rect.height, to.rect.height, at) /
+        Math.max(1, rect.height),
+    );
+    window.transform.opacity = progress((at) =>
+      clamp(interpolate(from.opacity, to.opacity, at), 0, 1),
+    );
+    void window.animation
+      .start(TRANSITION, {
+        from: 0,
+        to: 1,
+        duration,
+        easing: cubicBezier(...transition.curve),
+      })
+      .then((done) => {
+        if (done && this.visualTransitions.get(window.id) === active)
+          this.resetVisual(window);
+      });
+  }
+
+  private resetVisual(window: WaylandWindow): void {
+    this.visualTransitions.delete(window.id);
+    window.animation.set(TRANSITION, 1);
+    window.state[WIN_WORKSPACE_EXIT].set(false);
+    window.transform.translateX = 0;
+    window.transform.translateY = 0;
+    window.transform.scaleX = 1;
+    window.transform.scaleY = 1;
+    window.transform.opacity = window.state[WIN_MINIMIZED].peek() ? 0 : 1;
+  }
+
+  private changeDesktop(target: number): void {
+    const previous = this.desktop.peek();
+    this.desktop.set(target);
+    for (const window of this.openWindows()) {
+      if (
+        window.state[WIN_MINIMIZED].peek() ||
+        this.groups.isAwayPeek(window.id)
+      )
+        continue;
+      const desktop = window.state[WIN_DESKTOP].peek();
+      if (desktop === previous || desktop === target)
+        this.animate(window, "workspace", undefined, desktop === previous);
+      else if (window.state[WIN_WORKSPACE_EXIT].peek())
+        this.resetVisual(window);
+    }
+  }
+
+  private placeDialog(
+    window: WaylandWindow,
+    areas: ReadonlyMap<string, Rect>,
+  ): void {
+    const parentId = window.parentId.peek();
+    const parent = parentId
+      ? this.windowById(this.groups.activeOf(parentId))
+      : undefined;
+    if (!parent || !parent.state[WIN_PLACED].peek()) return;
+    window.state[WIN_DESKTOP].set(parent.state[WIN_DESKTOP].peek());
+    const frame = snapshotRect(parent.state[WIN_RECT].peek());
+    const previous = this.dialogParents.get(window.id);
+    const rect = snapshotRect(window.state[WIN_RECT].peek());
+    const { width, height } = rect;
+    const x = previous
+      ? rect.x + frame.x - previous.x + (frame.width - previous.width) / 2
+      : frame.x + (frame.width - width) / 2;
+    const y = previous
+      ? rect.y + frame.y - previous.y + (frame.height - previous.height) / 2
+      : frame.y + (frame.height - height) / 2;
+    const area = areas.get(
+      this.tileLayout.output(this.containerId(parent)) ??
+        this.outputOf(parent) ??
+        "",
+    );
+    const target = { x, y, width, height };
+    this.setFrameRect(window, area ? this.clampToArea(target, area) : target);
+    this.dialogParents.set(window.id, frame);
+  }
+
+  public prepareTilingSplit(axis: Axis): void {
+    this.tileLayout.prepareSplit(axis);
+  }
+
+  public navigateTiles(direction: Direction, move: boolean): void {
+    const window = this.focusedWindow();
+    if (!window) return;
+    const id = this.containerId(this.transientRoot(window));
+    const candidates = new Map<string, Rect>();
+    for (const other of this.recentWindows()) {
+      const key = this.containerId(other);
+      const rect = this.tileLayout.rectangles.get(key);
+      if (rect) candidates.set(key, rect);
+    }
+    const tile = candidates.get(id);
+    const from = tile ?? snapshotRect(window.state[WIN_RECT].peek());
+    const target = neighbour(id, from, direction, candidates);
+    if (move) {
+      if (!tile) return;
+      this.cancelTilingResize();
+      this.cancelTileGesture();
+      if (target) {
+        this.tileLayout.swap(id, target);
+      } else {
+        const output = this.tileLayout.output(id);
+        const area = output && this.tileAreas.get(output);
+        const next = area
+          ? neighbour(output, area, direction, this.tileAreas)
+          : undefined;
+        if (
+          !next ||
+          !this.tileLayout.moveToOutput(id, next, this.tileAreas.get(next)!)
+        )
+          return;
+      }
+      this.reflowTiles();
+    } else if (target) {
+      this.windowById(this.groups.activeOf(target))?.focus();
+    }
+  }
+
+  public toggleTilingFloat(window: WaylandWindow): void {
+    if (window.isTransient.peek()) return;
+    this.cancelTileGesture();
+    this.cancelTilingResize();
+    const id = this.containerId(window);
+    this.tileLayout.setFloating(id, !this.tileLayout.isFloating(id));
+    this.reflowTiles();
+  }
+
+  public startTilingResize(lock: () => void): void {
+    const window = this.focusedWindow();
+    if (
+      !window?.state[WIN_TILED].peek() ||
+      window.state[WIN_FULLSCREEN].peek() ||
+      this.resizeMode
+    )
+      return;
+    const id = this.containerId(window);
+    const snapshot = this.tileLayout.snapshot();
+    const grab = COMPOSITOR.input.grab({
+      onKey: ({ key, state, modifiers }) => {
+        if (state !== "pressed") return;
+        if (key === "Escape") this.cancelTilingResize();
+        else if (key === "Return" || key === "KP_Enter")
+          this.finishTilingResize();
+        else if (modifiers.super && key.toLowerCase() === "l") {
+          this.cancelTilingResize();
+          lock();
+        } else if (
+          key === "Left" ||
+          key === "Right" ||
+          key === "Up" ||
+          key === "Down"
+        ) {
+          const area = this.workArea(this.tileLayout.output(id));
+          if (area && this.tileLayout.resize(id, area, key)) this.reflowTiles();
+        }
+      },
+      onCancel: () => this.cancelTilingResize(),
+    });
+    this.resizeMode = { snapshot, grab };
+  }
+
+  private finishTilingResize(): void {
+    const mode = this.resizeMode;
+    this.resizeMode = undefined;
+    mode?.grab.release();
+  }
+
+  public cancelTilingResize(): void {
+    const mode = this.resizeMode;
+    if (!mode) return;
+    this.finishTilingResize();
+    this.tileLayout.restore(mode.snapshot);
+    this.reflowTiles();
+  }
+
+  private startTileGesture(gesture: TileGesture): void {
+    this.tileGesture = gesture;
+    COMPOSITOR.key.bind("tiling-cancel-pointer", "Escape", () =>
+      this.cancelTileGesture(),
+    );
+  }
+
+  private finishTileGesture(): void {
+    this.tileGesture = undefined;
+    COMPOSITOR.key.bind("tiling-cancel-pointer", "VoidSymbol", () => {});
+  }
+
+  public cancelTileGesture(): void {
+    const gesture = this.tileGesture;
+    if (!gesture) return;
+    this.cancelledTileGesture = gesture.id;
+    if (gesture.kind === "resize") {
+      gesture.apply(0);
+      this.reflowTiles();
+    } else if (gesture.detached) {
+      const window = this.windowById(gesture.id);
+      if (window) {
+        this.tileLayout.setFloating(this.containerId(window), false);
+        this.reflowTiles();
+        for (const [id, rect] of gesture.previous) {
+          if (rect) this.tilingFloating.set(id, rect);
+          else this.tilingFloating.delete(id);
+        }
+      }
+    }
+    this.finishTileGesture();
+  }
   private sessionSlots: { layout: SavedWindow; id?: string }[] = [];
   private sessionExpiry?: ReturnType<typeof setTimeout>;
 
@@ -454,10 +1198,14 @@ export class FloatingWindowManager {
       const group = groups.findIndex((g) => g.members.includes(window.id));
       const tabs = groups[group];
       const shown = this.windowById(tabs?.active) ?? window;
-      const output = this.outputOf(shown);
+      const saved = this.desktopPlacement.get(shown.id);
+      const floating = this.tilingFloating.get(shown.id);
+      if (this.tiling.peek() && !saved && !floating) continue;
+      const output = saved?.output ?? this.outputOf(shown);
       const area = this.workArea(output);
       if (!output || !area || area.width <= 0 || area.height <= 0) continue;
-      const rect = snapshotRect(shown.state[WIN_RECT].peek());
+      const rect =
+        saved?.rect ?? floating ?? snapshotRect(shown.state[WIN_RECT].peek());
       result.push({
         app,
         output,
@@ -465,8 +1213,8 @@ export class FloatingWindowManager {
         order: tabs?.members.indexOf(window.id) ?? 0,
         active: shown === window,
         desktop: shown.state[WIN_DESKTOP].peek(),
-        x: (rect.x - area.x) / area.width,
-        y: (rect.y - area.y) / area.height,
+        x: (rect.x - (saved ? 0 : area.x)) / area.width,
+        y: (rect.y - (saved ? 0 : area.y)) / area.height,
         width: rect.width / area.width,
         height: rect.height / area.height,
       });
@@ -585,21 +1333,34 @@ export class FloatingWindowManager {
   public selectDesktop(index: number, move = false): void {
     const target = (index + 4) % 4;
     if (target === this.desktop.peek()) return;
+    this.cancelTilingResize();
+    this.cancelTileGesture();
     const previous = this.focusedWindow();
     const focused = move ? previous : undefined;
     if (!move) previous?.unfocus();
     if (focused) {
-      for (const id of this.groups.membersPeek(focused.id)) {
-        this.windowsById.get(id)?.state[WIN_DESKTOP].set(target);
-      }
+      this.onSameDesktop(focused, target);
+      this.reflowTiles();
     }
     this.hiddenByShowDesktop = [];
-    this.desktop.set(target);
+    this.changeDesktop(target);
     if (focused) focused.focus();
     else this.focusTopWindow();
   }
 
+  public moveToDesktop(index: number): void {
+    const focused = this.focusedWindow();
+    if (!focused || index === this.desktop.peek()) return;
+    this.cancelTilingResize();
+    this.cancelTileGesture();
+    this.onSameDesktop(focused, index);
+    focused.unfocus();
+    this.reflowTiles();
+    this.focusTopWindow();
+  }
+
   public mergeDesktops(): void {
+    if (this.tiling.peek()) return;
     for (const window of this.windowsById.values())
       window.state[WIN_DESKTOP].set(0);
     for (const kept of this.restoring?.windows.values() ?? []) kept.desktop = 0;
@@ -623,7 +1384,10 @@ export class FloatingWindowManager {
 
   /** The output the pointer was last seen on. */
   public outputName(): string | undefined {
-    return this.currentOutput ?? COMPOSITOR.output.list[0];
+    return this.currentOutput &&
+      COMPOSITOR.output.list.includes(this.currentOutput)
+      ? this.currentOutput
+      : COMPOSITOR.output.list[0];
   }
 
   // ----- placement --------------------------------------------------------
@@ -681,22 +1445,28 @@ export class FloatingWindowManager {
   }
 
   private outputOf(window: WaylandWindow): string | undefined {
-    return window.output.peek() ?? this.outputName();
+    const output = window.output.peek();
+    return output && COMPOSITOR.output.list.includes(output)
+      ? output
+      : this.outputName();
   }
 
   /**
    * The first rectangle of a window: its own size, cascaded from the middle
    * of the work area and kept inside it.
    */
-  private initialRect(window: WaylandWindow): Rect {
-    const natural = naturalRect(window);
-    const remembered = this.rememberedRect(window, natural);
+  private initialRect(
+    window: WaylandWindow,
+    output = this.outputName(),
+    natural = naturalRect(window),
+  ): Rect {
+    const remembered = this.rememberedRect(window, natural, output);
     if (remembered) {
       return remembered;
     }
     // A new window opens on the screen the user is on (the pointer's), not on the one
     // ShojiWM first mapped it on.
-    const area = this.workArea(this.outputName());
+    const area = this.workArea(output);
     if (!area) {
       return natural;
     }
@@ -730,7 +1500,11 @@ export class FloatingWindowManager {
    * its own screen's, kept inside. null when there is none, or when another
    * window of the program is open (that one keeps the place).
    */
-  private rememberedRect(window: WaylandWindow, natural: Rect): Rect | null {
+  private rememberedRect(
+    window: WaylandWindow,
+    natural: Rect,
+    output: string | undefined,
+  ): Rect | null {
     const appId = window.appId();
     const key = appId ? this.placeKey(window, appId) : undefined;
     const place = key ? this.lastPlace.get(key) : undefined;
@@ -747,7 +1521,7 @@ export class FloatingWindowManager {
         return null;
       }
     }
-    const area = this.workArea(this.outputName());
+    const area = this.workArea(output);
     if (!area) {
       return null;
     }
@@ -769,6 +1543,18 @@ export class FloatingWindowManager {
   /** Remembers where a closing window is, for the program's next window. */
   private rememberPlace(window: WaylandWindow): void {
     const appId = window.appId() ?? this.appIds.get(window.id);
+    if (this.tiling.peek() || window.state[WIN_TILED].peek()) {
+      const saved = this.desktopPlacement.get(window.id);
+      if (!appId || !saved?.output) return;
+      const rect = saved.maximized ? saved.restoreRect : saved.rect;
+      const area = this.workArea(saved.output);
+      if (rect && area)
+        this.lastPlace.set(this.placeKey(window, appId), {
+          output: saved.output,
+          rect: { ...rect, x: rect.x + area.x, y: rect.y + area.y },
+        });
+      return;
+    }
     const output = this.outputOf(window);
     if (!appId || !output || window.state[WIN_FULLSCREEN]()) {
       return;
@@ -803,6 +1589,7 @@ export class FloatingWindowManager {
         minimized: state[WIN_MINIMIZED].peek(),
         maximized: state[WIN_MAXIMIZED].peek(),
         fullscreen: state[WIN_FULLSCREEN].peek(),
+        tiled: state[WIN_TILED].peek(),
       };
     }
     // A reload within the first frames of the one before: its kept windows
@@ -813,7 +1600,14 @@ export class FloatingWindowManager {
     }
     return {
       desktop: this.desktop.peek(),
+      desktopsEnabled: this.desktopsEnabled,
+      tiling: this.tiling.peek(),
+      tileLayout: this.tileLayout.snapshot(),
+      tilingGaps: this.tileLayout.gaps,
+      desktopPlacement: [...this.desktopPlacement],
+      tilingFloating: [...this.tilingFloating],
       windows,
+      focused: this.focusedWindow()?.id ?? this.restoring?.focus ?? null,
       stack: this.stack.windows().map((window) => window.id),
       mru: [...this.mru],
       groups: this.groups.snapshot(),
@@ -826,18 +1620,24 @@ export class FloatingWindowManager {
   /** Takes back what `snapshot` kept, before the windows come back. */
   public restoreSnapshot(kept: ManagerSnapshot): void {
     this.desktop.set(kept.desktop ?? 0);
+    this.desktopsEnabled = kept.desktopsEnabled;
+    this.tiling.set(kept.tiling);
+    this.bindOutputKeys();
+    setMotionMode(kept.tiling);
+    this.tileLayout.restore(kept.tileLayout);
+    this.tileLayout.gaps = kept.tilingGaps;
+    this.desktopPlacement = new Map(kept.desktopPlacement);
+    this.tilingFloating = new Map(kept.tilingFloating);
     this.mru = [...kept.mru];
     this.lastPlace = new Map(kept.lastPlace);
     this.hiddenByShowDesktop = [...kept.hiddenByShowDesktop];
     this.currentOutput = kept.currentOutput ?? undefined;
+    if (Object.keys(kept.windows).length === 0) return;
     this.restoring = {
       windows: new Map(Object.entries(kept.windows)),
       stack: kept.stack,
       groups: kept.groups,
-      focus:
-        kept.mru.find(
-          (id) => (kept.windows[id]?.desktop ?? 0) === this.desktop.peek(),
-        ) ?? null,
+      focus: kept.focused,
     };
     // ShojiWM marks every live window dirty on a reload and evaluates them
     // all in the next frame's window pass, which is when onFirstCommit
@@ -877,6 +1677,13 @@ export class FloatingWindowManager {
     const open = (id: string) => this.windowsById.has(id);
     this.mru = this.mru.filter(open);
     this.hiddenByShowDesktop = this.hiddenByShowDesktop.filter(open);
+    for (const id of this.desktopPlacement.keys()) {
+      if (!open(id)) this.desktopPlacement.delete(id);
+    }
+    for (const id of this.tilingFloating.keys()) {
+      if (!open(id)) this.tilingFloating.delete(id);
+    }
+    this.reflowTiles();
   }
 
   /** A window open before the configuration reloaded comes back as it was. */
@@ -895,6 +1702,8 @@ export class FloatingWindowManager {
     state[WIN_MINIMIZED].set(kept.minimized);
     state[WIN_MAXIMIZED].set(kept.maximized);
     state[WIN_FULLSCREEN].set(kept.fullscreen);
+    state[WIN_TILED].set(kept.tiled);
+    this.resetVisual(window);
     // Placed already: onFirstCommit leaves it where it is, with no animation.
     state[WIN_PLACED].set(true);
     // The stack as it was: the windows back so far, back to front.
@@ -915,18 +1724,36 @@ export class FloatingWindowManager {
     }
     if (restoring.windows.size === 0) {
       this.restoring = null;
+      this.reflowTiles();
     }
   }
 
   public onOpen(window: WaylandWindow): void {
+    this.cancelTilingResize();
+    this.cancelTileGesture();
     this.windowsById.set(window.id, window);
+    const updateTile = () => {
+      this.cancelTilingResize();
+      this.reflowTiles();
+    };
+    this.tileSubscriptions.set(window.id, [
+      window.sizeConstraints.subscribe(updateTile),
+      window.decoration.subscribe(updateTile),
+      window.isResizable.subscribe(updateTile),
+      window.isTransient.subscribe(updateTile),
+      window.state[WIN_TOP].subscribe(updateTile),
+    ]);
     this.stack.add(window);
     const kept = this.restoring?.windows.get(window.id);
     if (kept) {
       this.reopen(window, kept);
       return;
     }
-    window.state[WIN_DESKTOP].set(this.desktop.peek());
+    const parentId = window.parentId.peek();
+    const parent = parentId ? this.windowById(parentId) : undefined;
+    window.state[WIN_DESKTOP].set(
+      parent?.state[WIN_DESKTOP].peek() ?? this.desktop.peek(),
+    );
     this.restack();
     this.mru = [window.id, ...this.mru.filter((id) => id !== window.id)];
     // A new window ends Show desktop too.
@@ -953,43 +1780,32 @@ export class FloatingWindowManager {
     }
     window.state[WIN_PLACED].set(true);
 
-    if (this.placeSaved(window)) return;
+    if (this.placeSaved(window)) {
+      this.reflowTiles();
+      return;
+    }
+    window.state[WIN_RECT].set(this.initialRect(window));
     if (window.isFullscreen()) {
       this.setFullscreen(window, true);
     } else if (window.isMaximized()) {
-      window.state[WIN_RESTORE_RECT].set(this.initialRect(window));
       this.setMaximized(window, true);
-    } else {
-      window.state[WIN_RECT].set(this.initialRect(window));
     }
     this.openAsTab(window);
+    this.reflowTiles();
 
-    window.scheduleAnimation({
-      channel: OPEN_CHANNEL,
-      rect: {
-        from: { x: 0, y: 16, width: 0, height: 0 },
-        to: { x: 0, y: 0, width: 0, height: 0 },
-        duration: motion(TIMING.open),
-        easing: OPEN_EASING,
-        mode: "add",
-      },
-      opacity: {
-        from: 0,
-        to: 1,
-        duration: motion(TIMING.open),
-        easing: OPEN_EASING,
-        mode: "multiply",
-      },
-    });
+    this.animate(window, "open");
   }
 
   public onStartClose(window: WaylandWindow): void {
+    this.cancelTilingResize();
+    this.cancelTileGesture();
     this.rememberPlace(window);
     this.closing.add(window.id);
     // A tab of a group: the next tab takes its place (and the keyboard, if
     // it was the shown one). An away tab goes without a trace.
     const wasAway = this.groups.isAwayPeek(window.id);
     const shownNext = this.leaveGroup(window);
+    this.reflowTiles();
     this.mru = this.mru.filter((id) => id !== window.id);
     if (wasAway || window.state[WIN_DESKTOP].peek() !== this.desktop.peek()) {
       return;
@@ -1002,27 +1818,12 @@ export class FloatingWindowManager {
     this.afterClose = next?.id ?? null;
     next?.focus();
 
-    window.setCloseAnimationDuration(motion(TIMING.close));
-    window.scheduleAnimation({
-      channel: CLOSE_CHANNEL,
-      rect: {
-        from: { x: 0, y: 0, width: 0, height: 0 },
-        to: { x: 0, y: 16, width: 0, height: 0 },
-        duration: motion(TIMING.close),
-        easing: CLOSE_EASING,
-        mode: "add",
-      },
-      opacity: {
-        from: 1,
-        to: 0,
-        duration: motion(TIMING.close),
-        easing: CLOSE_EASING,
-        mode: "multiply",
-      },
-    });
+    this.animate(window, "close");
   }
 
   public onClose(window: WaylandWindow): void {
+    this.cancelTilingResize();
+    this.cancelTileGesture();
     // A window can also go without the close animation (onStartClose).
     this.rememberPlace(window);
     this.leaveGroup(window);
@@ -1032,7 +1833,16 @@ export class FloatingWindowManager {
     this.restack();
     this.groups.forget(window.id);
     this.windowsById.delete(window.id);
+    this.visualTransitions.delete(window.id);
+    for (const unsubscribe of this.tileSubscriptions.get(window.id) ?? [])
+      unsubscribe();
+    this.tileSubscriptions.delete(window.id);
+    this.desktopPlacement.delete(window.id);
+    this.tilingFloating.delete(window.id);
+    this.dialogParents.delete(window.id);
     this.mru = this.mru.filter((id) => id !== window.id);
+    if (this.tiling.peek()) this.reflowTiles();
+    else this.tileLayout.forget(window.id);
     // The window chosen when the close started, even if the keyboard went
     // elsewhere during the animation.
     const chosen = this.afterClose
@@ -1063,7 +1873,10 @@ export class FloatingWindowManager {
     // A window not placed yet is on whatever output ShojiWM mapped it on, not the user's:
     // taken as the user's screen, it would send its own placement there.
     if (window.state[WIN_PLACED].peek()) {
-      this.currentOutput = this.outputOf(window);
+      this.currentOutput =
+        (this.tiling.peek() && window.state[WIN_TILED].peek()
+          ? this.tileLayout.output(this.containerId(window))
+          : undefined) ?? this.outputOf(window);
     }
   }
 
@@ -1077,7 +1890,12 @@ export class FloatingWindowManager {
 
   public onWindowMove(event: WindowMoveEvent): void {
     const window = event.window;
+    if (this.skipCancelledTileGesture(event)) return;
     if (window.state[WIN_FULLSCREEN]()) {
+      return;
+    }
+    if (window.state[WIN_TILED].peek() || this.tileGesture?.id === window.id) {
+      this.moveTiledWindow(event);
       return;
     }
 
@@ -1103,7 +1921,6 @@ export class FloatingWindowManager {
       this.moveTab(event, this.tabDrag);
       return;
     }
-
     if (event.phase === "start") {
       if (this.isDoubleClick(event)) {
         this.suppressedDragId = window.id;
@@ -1170,7 +1987,9 @@ export class FloatingWindowManager {
     // ghost tab shows where); elsewhere, an edge of the screen snaps it.
     const drop = this.dropAt(event.currentPointer, window);
     this.groups.setDrop(drop);
-    this.setSnapPreview(drop ? null : this.snapZoneAt(event, top));
+    this.setSnapPreview(
+      drop || this.tiling.peek() ? null : this.snapZoneAt(event, top),
+    );
 
     if (event.phase === "end") {
       const zone = this.snapPreview.peek();
@@ -1189,6 +2008,73 @@ export class FloatingWindowManager {
         this.toggleOthers(window);
       }
     }
+  }
+
+  private skipCancelledTileGesture(
+    event: WindowMoveEvent | WindowResizeEvent,
+  ): boolean {
+    if (event.window.id !== this.cancelledTileGesture) return false;
+    if (event.phase !== "update") this.cancelledTileGesture = undefined;
+    return event.phase !== "start";
+  }
+
+  private moveTiledWindow(event: WindowMoveEvent): void {
+    const window = event.window;
+    if (event.phase === "start") {
+      const tab = this.tabPress;
+      this.tabPress = null;
+      if (event.source === "toplevel-drag") return;
+      window.focus();
+      this.startTileGesture({
+        kind: "move",
+        id: window.id,
+        tab,
+        detached: false,
+        previous: this.groups
+          .membersPeek(window.id)
+          .map((id) => [id, this.tilingFloating.get(id)]),
+      });
+      return;
+    }
+    const gesture = this.tileGesture;
+    if (gesture?.kind !== "move" || gesture.id !== window.id) return;
+    if (event.phase === "cancel") {
+      this.cancelTileGesture();
+      this.cancelledTileGesture = undefined;
+      return;
+    }
+    if (!gesture.detached && !this.isClick(event)) {
+      gesture.detached = true;
+      this.tileLayout.setFloating(this.containerId(window), true);
+      this.reflowTiles();
+    }
+    if (gesture.detached) {
+      const rect = snapshotRect(window.state[WIN_RECT].peek());
+      const grab = clamp(
+        (event.startPointer.x - event.startRect.x) /
+          Math.max(1, event.startRect.width),
+        0,
+        1,
+      );
+      const caption = usesClientDecoration(window)
+        ? 24
+        : frameMetrics().caption;
+      const target = {
+        ...rect,
+        x: Math.round(event.currentPointer.x - grab * rect.width),
+        y: Math.round(event.currentPointer.y - caption / 2),
+      };
+      for (const id of this.groups.membersPeek(window.id)) {
+        const member = this.windowById(id);
+        if (member) this.setFrameRect(member, target);
+      }
+      if (event.phase === "end") this.reflowTiles();
+    } else if (event.phase === "end" && gesture.tab) {
+      const tab = this.windowById(gesture.tab);
+      if (tab && this.groups.membersPeek(window.id).includes(tab.id))
+        this.showTab(tab);
+    }
+    if (event.phase === "end") this.finishTileGesture();
   }
 
   /** `true` while the pointer has not moved past a click. */
@@ -1363,6 +2249,11 @@ export class FloatingWindowManager {
 
   public onWindowResize(event: WindowResizeEvent): void {
     const window = event.window;
+    if (this.skipCancelledTileGesture(event)) return;
+    if (window.state[WIN_TILED].peek()) {
+      if (this.tiling.peek()) this.resizeTiledWindow(event);
+      return;
+    }
     if (!window.isResizable() || window.state[WIN_FULLSCREEN]()) {
       return;
     }
@@ -1401,6 +2292,46 @@ export class FloatingWindowManager {
     });
   }
 
+  private resizeTiledWindow(event: WindowResizeEvent): void {
+    const window = event.window;
+    if (window.state[WIN_FULLSCREEN].peek()) return;
+    if (event.phase === "start") {
+      this.tabPress = null;
+      const id = this.containerId(window);
+      const area = this.workArea(this.tileLayout.output(id));
+      window.focus();
+      if (!area) return;
+      for (const [edge, direction] of [
+        ["left", "Left"],
+        ["right", "Right"],
+        ["top", "Up"],
+        ["bottom", "Down"],
+      ] as const) {
+        if (!event.edges[edge]) continue;
+        const apply = this.tileLayout.beginResize(id, area, direction);
+        if (!apply) continue;
+        this.startTileGesture({
+          kind: "resize",
+          id: window.id,
+          axis: directionAxis(direction),
+          apply,
+        });
+        return;
+      }
+      return;
+    }
+    const gesture = this.tileGesture;
+    if (gesture?.kind !== "resize" || gesture.id !== window.id) return;
+    if (event.phase === "cancel") {
+      this.cancelTileGesture();
+      this.cancelledTileGesture = undefined;
+      return;
+    }
+    gesture.apply(gesture.axis === "width" ? event.delta.x : event.delta.y);
+    this.reflowTiles();
+    if (event.phase === "end") this.finishTileGesture();
+  }
+
   // ----- window states ----------------------------------------------------
 
   // `window.maximize()` and the other client actions come back as a request
@@ -1409,6 +2340,7 @@ export class FloatingWindowManager {
   // the action again from the handler loops until the compositor aborts.
 
   public setMaximized(window: WaylandWindow, maximized: boolean): void {
+    if (window.state[WIN_TILED].peek()) return;
     this.applyMaximized(window, maximized);
     if (maximized) {
       window.maximize();
@@ -1468,7 +2400,12 @@ export class FloatingWindowManager {
           snapshotRect(window.state[WIN_RECT]()),
         );
       }
-      const rect = this.outputRect(outputName ?? this.outputOf(window));
+      const tileOutput = window.state[WIN_TILED].peek()
+        ? this.tileLayout.output(this.containerId(window))
+        : undefined;
+      const rect = this.outputRect(
+        tileOutput ?? outputName ?? this.outputOf(window),
+      );
       if (rect) {
         window.state[WIN_RECT].set(rect);
       }
@@ -1481,6 +2418,7 @@ export class FloatingWindowManager {
       window.state[WIN_RECT].set(snapshotRect(restore));
     }
     window.state[WIN_FULLSCREEN].set(false);
+    this.reflowTiles();
   }
 
   public toggleFullscreen(window: WaylandWindow): void {
@@ -1502,23 +2440,8 @@ export class FloatingWindowManager {
       this.hiddenByShowDesktop = [];
     }
     window.state[WIN_MINIMIZED].set(minimized);
-    window.scheduleAnimation({
-      channel: MINIMIZE_CHANNEL,
-      rect: {
-        from: { x: 0, y: minimized ? 0 : 40, width: 0, height: 0 },
-        to: { x: 0, y: minimized ? 40 : 0, width: 0, height: 0 },
-        duration: motion(TIMING.minimize),
-        easing: minimized ? CLOSE_EASING : OPEN_EASING,
-        mode: "add",
-      },
-      opacity: {
-        from: minimized ? 1 : 0,
-        to: minimized ? 0 : 1,
-        duration: motion(TIMING.minimize),
-        easing: minimized ? CLOSE_EASING : OPEN_EASING,
-        mode: "override",
-      },
-    });
+    this.reflowTiles();
+    this.animate(window, minimized ? "minimize" : "restore");
 
     if (minimized) {
       this.mru = [...this.mru.filter((id) => id !== window.id), window.id];
@@ -1538,6 +2461,7 @@ export class FloatingWindowManager {
     outputName: string | undefined = this.outputOf(window),
     preview?: Rect,
   ): void {
+    if (this.tiling.peek()) return;
     const area = this.workArea(outputName);
     if (!area) {
       return;
@@ -1624,6 +2548,15 @@ export class FloatingWindowManager {
     const source = this.workArea(outputs[from].name);
     const target = this.workArea(to.name);
     if (!source || !target) {
+      return;
+    }
+    if (window.state[WIN_TILED].peek()) {
+      this.cancelTileGesture();
+      this.cancelTilingResize();
+      if (
+        this.tileLayout.moveToOutput(this.containerId(window), to.name, target)
+      )
+        this.reflowTiles();
       return;
     }
     const place = (rect: Rect): Rect => {
@@ -1731,7 +2664,7 @@ export class FloatingWindowManager {
     const desktop = window.state[WIN_DESKTOP].peek();
     if (desktop !== this.desktop.peek()) {
       this.hiddenByShowDesktop = [];
-      this.desktop.set(desktop);
+      this.changeDesktop(desktop);
     }
     if (this.groups.isAwayPeek(window.id)) {
       this.showTab(window);
@@ -1790,6 +2723,15 @@ export class FloatingWindowManager {
     // again as it was when its tab is chosen.
     window.state[WIN_MINIMIZED].set(from.state[WIN_MINIMIZED]());
     from.state[WIN_MINIMIZED].set(false);
+    if (this.tiling.peek()) {
+      const place = this.desktopPlacement.get(from.id);
+      if (place) this.desktopPlacement.set(window.id, place);
+      const float = this.tilingFloating.get(from.id);
+      if (float) this.tilingFloating.set(window.id, float);
+      if (from.state[WIN_TILED].peek()) window.state[WIN_TILED].set(true);
+    }
+    this.resetVisual(window);
+    this.resetVisual(from);
   }
 
   /** Show `window`'s tab in its group, give it the keyboard. */
@@ -1798,6 +2740,7 @@ export class FloatingWindowManager {
     const shown = this.windowsById.get(before);
     if (shown && shown !== window) {
       this.takePlace(window, shown);
+      this.reflowTiles();
     }
     if (window.state[WIN_MINIMIZED]()) {
       this.setMinimized(window, false);
@@ -1823,8 +2766,16 @@ export class FloatingWindowManager {
     if (!this.groups.isGrouped(window.id)) {
       return null;
     }
+    const id = this.containerId(window);
+    const remaining = this.groups
+      .membersPeek(window.id)
+      .find((member) => member !== window.id);
     const wasAway = this.groups.isAwayPeek(window.id);
     const nextId = this.groups.remove(window.id);
+    if (remaining) {
+      const member = this.windowById(remaining);
+      if (member) this.tileLayout.replace(id, this.containerId(member));
+    }
     const next = nextId ? this.windowsById.get(nextId) : undefined;
     if (!next) {
       return null;
@@ -1841,7 +2792,13 @@ export class FloatingWindowManager {
     if (!this.groups.isGrouped(window.id)) {
       return;
     }
+    this.cancelTilingResize();
     const next = this.leaveGroup(window);
+    if (this.tiling.peek()) {
+      this.reflowTiles();
+      window.focus();
+      return;
+    }
     if (window.state[WIN_MAXIMIZED]()) {
       this.setMaximized(window, false);
     }
@@ -1868,7 +2825,6 @@ export class FloatingWindowManager {
     point: { x: number; y: number },
     dragged: WaylandWindow,
   ): DropTarget | null {
-    const metrics = frameMetrics();
     // Front to back: the first window under the pointer is the one seen.
     for (const window of this.frontToBack) {
       if (
@@ -1896,6 +2852,9 @@ export class FloatingWindowManager {
       }
       // A client-decorated window: our strip if it has one, else its own
       // title bar, taken as as tall as our caption.
+      const metrics = window.state[WIN_TILED].peek()
+        ? TILING_METRICS
+        : frameMetrics();
       const caption =
         window.state[WIN_MAXIMIZED]() && !usesClientDecoration(window)
           ? metrics.captionMaximized
@@ -1949,13 +2908,20 @@ export class FloatingWindowManager {
     shown: WaylandWindow,
   ): void {
     const before = this.windowsById.get(this.groups.activeOf(drop.target));
+    const target = before && this.containerId(before);
+    for (const id of ids) {
+      const window = this.windowById(id);
+      if (window) this.tileLayout.forget(this.containerId(window));
+    }
     ids.forEach((id, at) => {
       this.groups.join(id, drop.target, drop.index + at);
     });
     this.groups.activate(shown.id);
     if (before) {
+      if (target) this.tileLayout.replace(target, this.containerId(shown));
       this.takePlace(shown, before);
     }
+    this.reflowTiles();
     this.raise(shown);
     shown.focus();
   }
@@ -2062,7 +3028,10 @@ export class FloatingWindowManager {
         this.groups.setDrop(own);
         if (event.phase === "end") {
           end();
+          const container = this.containerId(tab);
           this.groups.reorder(tab.id, own.index);
+          this.tileLayout.replace(container, this.containerId(tab));
+          this.reflowTiles();
         }
         return;
       }
@@ -2080,6 +3049,10 @@ export class FloatingWindowManager {
       if (wasAway) {
         this.takePlace(tab, host);
         host.state[WIN_MINIMIZED].set(false);
+      }
+      if (this.tiling.peek()) {
+        this.tileLayout.setFloating(tab.id, true);
+        this.reflowTiles();
       }
       if (tab.state[WIN_MAXIMIZED]()) {
         const restore = tab.state[WIN_RESTORE_RECT]() ?? rect;
@@ -2118,7 +3091,9 @@ export class FloatingWindowManager {
     window: WaylandWindow,
     shown: WaylandWindow,
   ): DropTarget | null {
-    const metrics = frameMetrics();
+    const metrics = shown.state[WIN_TILED].peek()
+      ? TILING_METRICS
+      : frameMetrics();
     const rect = shown.state[WIN_RECT]();
     const x = read(rect.x);
     const y = read(rect.y);
@@ -2153,6 +3128,10 @@ export class FloatingWindowManager {
   // ----- client requests --------------------------------------------------
 
   public onMaximizeRequest(event: WindowMaximizeRequestEvent): void {
+    if (event.window.state[WIN_TILED].peek()) {
+      if (event.maximized && event.source !== "api") event.window.unmaximize();
+      return;
+    }
     if (event.window.state[WIN_MAXIMIZED]() === event.maximized) {
       return;
     }

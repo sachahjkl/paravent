@@ -1,19 +1,18 @@
-//! Ease of Access: the system's animations switch, and the speed of the shell's and the
-//! windows' animations.
+//! Ease of Access: the system's animation switch and both window motion profiles.
 
-use super::common::{control_row, page_column, tinted_text};
+#[path = "ease_motion.rs"]
+mod editor;
+
+use super::common::{control_row, form_label, page_column};
 use crate::control_panel::{heading, note, sub_heading};
+use crate::settings::motion::{Preset, Profile, SPEED_MAX, SPEED_MIN, SPEED_STEP};
 use crate::settings::{animations, change, set_animations, settings};
 use crate::theme::{corner, scheme, theme};
-use crate::ui::{cp_check, cp_link, font, vertical_gradient};
+use crate::ui::{cp_check, cp_combo, cp_link, font, vertical_gradient};
 use anti_webui::prelude::*;
 
-/// The slowest and the fastest speed, and the step between speeds.
-const SPEED_LOW: f32 = 0.25;
-const SPEED_HIGH: f32 = 3.0;
-const SPEED_STEP: f32 = 0.25;
 /// The slider's track, and the room at each end where the pointer still reaches its ends.
-const TRACK_WIDTH: f32 = 260.0;
+const TRACK_WIDTH: f32 = 136.0;
 const TRACK_INSET: f32 = 6.0;
 const SLIDER_HEIGHT: f32 = 24.0;
 /// The slider's thumb.
@@ -44,49 +43,112 @@ pub fn page() -> Div {
              settings portal follow it too. The shell's fades and the windows' animations stop \
              at once.",
         ))
-        .child(sub_heading("Animation speed"))
-        .child(note(
-            "How fast windows open, close, minimise and snap, and how fast the menus fade. 1x \
-             is the normal speed.",
-        ))
-        .child(speed_row())
+        .child(sub_heading("Animation profiles"))
+        .child(profile_controls())
 }
 
-/// "Slower", the slider, "Faster", the speed, and a link back to 1x. Dimmed and inert while
-/// the animations are off.
-fn speed_row() -> Div {
-    let speed = Binding::new(
-        || settings().with(|s| s.animation_speed) as f32,
-        |v: f32| change(|s| s.animation_speed = v as f64),
+#[derive(Clone, Copy)]
+struct ProfileEditor {
+    selected: Signal<Option<bool>>,
+}
+
+impl ProfileEditor {
+    fn tiling(self) -> bool {
+        self.selected.get().unwrap_or_else(|| {
+            if crate::compositor::available() {
+                crate::compositor::layout_mode()
+            } else {
+                settings().with(|s| s.tiling)
+            }
+        })
+    }
+
+    fn profile(self) -> Profile {
+        let tiling = self.tiling();
+        settings().with(|s| {
+            if tiling {
+                s.motion_tiling.clone()
+            } else {
+                s.motion_desktop.clone()
+            }
+        })
+    }
+
+    fn update(self, update: impl FnOnce(&mut Profile)) {
+        let tiling = self.tiling();
+        change(|s| {
+            if tiling {
+                update(&mut s.motion_tiling);
+            } else {
+                update(&mut s.motion_desktop);
+            }
+        });
+    }
+
+    fn default_preset(self) -> Preset {
+        if self.tiling() {
+            Preset::Off
+        } else {
+            Preset::Classic
+        }
+    }
+}
+
+fn profile_controls() -> Div {
+    let editor = ProfileEditor {
+        selected: signal(None),
+    };
+    let mode = Binding::new(
+        move || usize::from(editor.tiling()),
+        move |index| editor.selected.set(Some(index == 1)),
     );
-    let muted = || scheme().text_muted;
-    control_row(12.0)
-        .dyn_style(|s| s.opacity(if animations() { 1.0 } else { 0.5_f32 }))
-        .child(tinted_text("Slower", muted))
-        .child(speed_slider(speed).disabled(|| !animations()))
-        .child(tinted_text("Faster", muted))
-        .child(
-            text(|| format!("{:.2}x", settings().with(|s| s.animation_speed))).dyn_style(|s| {
-                s.font_family(font())
-                    .text_size(theme().font_size)
-                    .text_color(scheme().text)
-                    .bold()
-            }),
-        )
-        .child(show(
-            || settings().with(|s| s.animation_speed) != 1.0,
-            || {
-                cp_link("Reset", false, || change(|s| s.animation_speed = 1.0))
-                    .disabled(|| !animations())
-            },
+    let preset = Binding::new(
+        move || editor.profile().preset as usize,
+        move |index: usize| editor.update(|profile| profile.select(Preset::ALL[index])),
+    );
+    let speed = Binding::new(
+        move || editor.profile().speed as f32,
+        move |value| editor.update(|profile| profile.speed = f64::from(value)),
+    );
+    let disabled = move || !animations() || editor.profile().preset == Preset::Off;
+    page_column(10.0)
+        .child(note(
+            "Choose a mode to edit its profile. This does not move any windows.",
         ))
+        .child(
+            control_row(10.0)
+                .child(cp_combo(vec!["Desktop".into(), "Tiling".into()], mode).w(100.0))
+                .child(
+                    cp_combo(
+                        Preset::ALL.map(|preset| preset.label().into()).to_vec(),
+                        preset,
+                    )
+                    .w(90.0),
+                )
+                .child(form_label("Speed", 36.0))
+                .child(speed_slider(speed).disabled(disabled))
+                .child(
+                    text(move || format!("{:.2}×", editor.profile().speed)).dyn_style(|s| {
+                        s.font_family(font())
+                            .text_size(theme().font_size)
+                            .text_color(scheme().text)
+                    }),
+                )
+                .child(
+                    cp_link("Reset speed", false, move || {
+                        editor.update(|profile| profile.speed = 1.0);
+                    })
+                    .disabled(disabled),
+                ),
+        )
+        .child(editor::controls(editor))
 }
 
 /// A track from 0.25x to 3x in steps of 0.25x, with a tick at 1x and the thumb of a push
 /// button, which lights up under the pointer.
 fn speed_slider(speed: Binding<f32>) -> Div {
     let options = SliderOptions::new().step(SPEED_STEP).inset(TRACK_INSET);
-    slider_with(speed, SPEED_LOW, SPEED_HIGH, options, |s| {
+    slider_with(speed, SPEED_MIN, SPEED_MAX, options, |s| {
         let lit = move || s.hovered() || s.dragging();
         let track = div()
             .absolute()
@@ -101,7 +163,7 @@ fn speed_slider(speed: Binding<f32>) -> Div {
                     .bg(c.field)
                     .border_color(c.field_border)
             });
-        let one = (1.0 - SPEED_LOW) / (SPEED_HIGH - SPEED_LOW);
+        let one = (1.0 - SPEED_MIN) / (SPEED_MAX - SPEED_MIN);
         let tick = div()
             .absolute()
             .left(TRACK_INSET + one * TRACK_WIDTH - 0.5)

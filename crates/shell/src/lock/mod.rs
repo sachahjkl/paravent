@@ -59,6 +59,7 @@ pub fn lock() {
     let Some(auth) = AUTH.with(Cell::get) else {
         return;
     };
+    crate::compositor::send("cancelResize", serde_json::Value::Null);
     batch(|| {
         auth.typed.set(String::new());
         auth.message.set(String::new());

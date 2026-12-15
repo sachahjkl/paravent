@@ -47,6 +47,7 @@ const LAST_RETRY: Duration = Duration::from_millis(250);
 struct Line {
     out: Sender<Out>,
     up: SharedSignal<bool>,
+    layout: SharedSignal<(bool, Option<usize>)>,
     next_id: Mutex<u64>,
     /// What the frames are drawn with, as last sent: sent again when the line comes up.
     latest: Mutex<Vec<(String, Value)>>,
@@ -66,6 +67,7 @@ fn line() -> &'static Arc<Line> {
         let line = Arc::new(Line {
             out,
             up: shared_signal(false),
+            layout: shared_signal((false, None)),
             next_id: Mutex::new(0),
             latest: Mutex::new(Vec::new()),
         });
@@ -120,6 +122,7 @@ fn run(path: String, rx: Receiver<Out>, line: Arc<Line>) {
         let reader = stream.try_clone().ok();
         let answers = pending.clone();
         let closed = line.out.clone();
+        let layout = line.layout.clone();
         let this = connection;
         if let Some(r) = reader {
             std::thread::spawn(move || {
@@ -128,10 +131,21 @@ fn run(path: String, rx: Receiver<Out>, line: Arc<Line>) {
                     let Ok(v) = serde_json::from_str::<Value>(&text) else {
                         continue;
                     };
-                    // Events the compositor sends unasked: the Alt+Tab panel's titles.
-                    if v.get("event").and_then(Value::as_str) == Some("alt-tab") {
-                        crate::dialogs::alt_tab_event(v.get("payload"));
-                        continue;
+                    match v.get("event").and_then(Value::as_str) {
+                        Some("alt-tab") => {
+                            crate::dialogs::alt_tab_event(v.get("payload"));
+                            continue;
+                        }
+                        Some("layout") => {
+                            let state = &v["payload"];
+                            let workspace = state["workspace"]
+                                .as_u64()
+                                .filter(|&n| n < 4)
+                                .map(|n| n as usize);
+                            layout.set((state["tiling"] == true, workspace));
+                            continue;
+                        }
+                        _ => {}
                     }
                     let Some(id) = v.get("id").and_then(Value::as_u64) else {
                         continue;
@@ -182,6 +196,19 @@ pub fn available() -> bool {
     line().up.get()
 }
 
+/// The manager confirms both menu requests and keyboard changes on the same line.
+pub fn layout_mode() -> bool {
+    line().layout.get().0
+}
+
+pub fn active_workspace() -> Option<usize> {
+    line().layout.get().1
+}
+
+pub fn select_workspace(index: usize) {
+    send("selectWorkspace", json!(index));
+}
+
 /// Sends a message; lost when the line is down.
 pub fn send(method: &str, params: Value) {
     let text = json!({ "method": method, "params": params }).to_string();
@@ -224,9 +251,6 @@ fn send_kept(method: &str, params: Value) {
 /// setting sends nothing.
 pub fn share_settings() {
     share("input", || settings().with(|s| json!(s.input)));
-    share("virtualDesktops", || {
-        settings().with(|s| json!(s.virtual_desktops))
-    });
     share("flip3D", || settings().with(|s| json!(s.flip_3d)));
     share("locatePointer", || {
         settings().with(|s| json!(s.locate_pointer))
@@ -248,9 +272,22 @@ pub fn share_settings() {
         json!(if on { strength } else { 0 })
     });
     share("animations", || {
-        let on = animations();
-        let speed = settings().with(|s| s.animation_speed);
-        json!({ "on": on, "speed": speed })
+        json!({
+            "on": animations(),
+            "profiles": crate::settings::resolved_motion_profile(),
+        })
+    });
+    // Send one policy so a reconnect cannot merge workspaces between two settings.
+    share("layout", || {
+        settings().with(|s| {
+            json!({
+                "tiling": s.tiling,
+                "workspaces": s.virtual_desktops,
+                "colors": s.tiling_colors.to_json(),
+                "innerGap": s.tiling_inner_gap,
+                "outerGap": s.tiling_outer_gap,
+            })
+        })
     });
     share("glass", || {
         let (level, colour, strength) =

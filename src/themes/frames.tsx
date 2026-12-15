@@ -18,7 +18,9 @@ import { KTAB, kernelFrame } from "./kernel/frame";
 import { KCOLOR } from "./kernel/metrics";
 import { frameMetrics, themeName, type ThemeName } from "./choice";
 import { captionTabs, type TabOptions } from "./tabs";
+import { tilingFrame } from "./tiling";
 import { highlightShadow } from "../highlight";
+import { WIN_TILED } from "../window-manager";
 
 /** What a frame is given, whatever the theme. */
 export interface FrameOptions {
@@ -46,6 +48,9 @@ export function windowFrame(
   window: WaylandWindow,
   options: FrameOptions,
 ): CompositionRenderable {
+  if (window.state[WIN_TILED]()) {
+    return tilingFrame(window, options.tabs);
+  }
   return FRAMES[themeName()](window, options);
 }
 

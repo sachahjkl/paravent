@@ -1,5 +1,5 @@
 //! The shell's own icons of the notification area (Action Center, notifications, Bluetooth,
-//! network, volume), the clock, and the panels they open, with the services behind them.
+//! network, volume, window layout), the clock, and the panels they open.
 //!
 //! At most one panel is open on the whole desktop, on one output: opening one closes the
 //! others, as the QML taskbar's `closePopups` did. Each panel is a popup of its icon, placed
@@ -21,6 +21,7 @@ mod network;
 pub(crate) use network::{rate_label, reveal_key, wifi_list};
 mod notifications;
 mod privacy;
+mod tiling;
 pub(crate) use notifications::{
     do_not_disturb, presentation_control, presentation_guard, presenting,
 };
@@ -47,6 +48,7 @@ pub enum Panel {
     Network,
     Volume,
     Calendar,
+    Tiling,
 }
 
 /// The panel that is open, and the screen it is on.
@@ -109,8 +111,7 @@ pub fn popup_open_on(output_name: &str) -> bool {
     open_state().with(|s| s.as_ref().is_some_and(|(o, _)| o == output_name))
 }
 
-/// The shell's own icons of the notification area, in the taskbar's order: Action Center,
-/// notifications, Bluetooth, network, volume.
+/// The shell's own icons of the notification area, in taskbar order.
 pub fn area(output: Output) -> Div {
     div()
         .flex()
@@ -126,6 +127,7 @@ pub fn area(output: Output) -> Div {
         .child(bluetooth::icon(&output.name))
         .child(network::icon(&output.name))
         .child(audio::icon(&output.name))
+        .child(tiling::icon(&output.name))
 }
 
 /// The clock of the taskbar, with its calendar.

@@ -18,6 +18,9 @@ use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
+pub mod motion;
+use motion::{Preset, Profile};
+
 /// A place on the desktop, from the right and top edges of the screen less the bar.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Place {
@@ -31,6 +34,65 @@ pub struct ExtraClock {
     /// An IANA zone, as `America/New_York`.
     pub zone: String,
     pub label: String,
+}
+
+pub const TILING_GAP_DEFAULT: u32 = 4;
+pub const TILING_GAP_MAX: u32 = 64;
+
+/// Title background, rules, title text and client frame, in that order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TilingColors {
+    pub focus: [String; 4],
+    pub selected: [String; 4],
+    pub inactive: [String; 4],
+    pub urgent: [String; 4],
+}
+
+impl Default for TilingColors {
+    fn default() -> Self {
+        Self {
+            focus: ["#285577", "#4c7899", "#ffffff", "#285577"].map(String::from),
+            selected: ["#5f676a", "#333333", "#ffffff", "#5f676a"].map(String::from),
+            inactive: ["#222222", "#333333", "#888888", "#222222"].map(String::from),
+            urgent: ["#900000", "#2f343a", "#ffffff", "#900000"].map(String::from),
+        }
+    }
+}
+
+impl TilingColors {
+    pub fn parse_color(value: &str) -> Option<String> {
+        let hex = value.strip_prefix('#')?;
+        (hex.len() == 6 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .then(|| value.to_ascii_lowercase())
+    }
+
+    fn from_json(value: &Value) -> Self {
+        let mut colors = Self::default();
+        for (key, slots) in [
+            ("focus", &mut colors.focus),
+            ("selected", &mut colors.selected),
+            ("inactive", &mut colors.inactive),
+            ("urgent", &mut colors.urgent),
+        ] {
+            if let Some(values) = value[key].as_array() {
+                for (slot, value) in slots.iter_mut().zip(values) {
+                    if let Some(color) = value.as_str().and_then(Self::parse_color) {
+                        *slot = color;
+                    }
+                }
+            }
+        }
+        colors
+    }
+
+    pub fn to_json(&self) -> Value {
+        json!({
+            "focus": self.focus,
+            "selected": self.selected,
+            "inactive": self.inactive,
+            "urgent": self.urgent,
+        })
+    }
 }
 
 /// Every setting of the shell. The field names are the file's keys in snake_case.
@@ -82,6 +144,10 @@ pub struct Settings {
     pub flip_3d: bool,
     pub pinned_preview: bool,
     pub virtual_desktops: bool,
+    pub tiling: bool,
+    pub tiling_colors: TilingColors,
+    pub tiling_inner_gap: u32,
+    pub tiling_outer_gap: u32,
     pub restore_session: bool,
     pub saved_session: Vec<Value>,
     pub move_between_screens: bool,
@@ -91,8 +157,8 @@ pub struct Settings {
     /// screenshot, ...): command lines. A key missing or empty: the session's.
     pub programs: Map<String, Value>,
     pub input: Map<String, Value>,
-    /// 1 is normal, 2 twice as fast.
-    pub animation_speed: f64,
+    pub motion_desktop: Profile,
+    pub motion_tiling: Profile,
     /// Mode and scale per screen, by connector: `{ "DP-2": { width, height, refreshRate, scale } }`.
     pub display_choices: Map<String, Value>,
     pub display_profiles: Map<String, Value>,
@@ -207,13 +273,18 @@ impl Default for Settings {
             flip_3d: false,
             pinned_preview: true,
             virtual_desktops: false,
+            tiling: false,
+            tiling_colors: TilingColors::default(),
+            tiling_inner_gap: TILING_GAP_DEFAULT,
+            tiling_outer_gap: TILING_GAP_DEFAULT,
             restore_session: false,
             saved_session: Vec::new(),
             move_between_screens: true,
             theme: "kernel".into(),
             programs: Map::new(),
             input: Map::new(),
-            animation_speed: 1.0,
+            motion_desktop: Profile::new(Preset::Classic),
+            motion_tiling: Profile::new(Preset::Off),
             display_choices: Map::new(),
             display_profiles: Map::new(),
             auto_profiles: false,
@@ -320,6 +391,10 @@ const KEYS: &[&str] = &[
     "flip3D",
     "pinnedPreview",
     "virtualDesktops",
+    "tiling",
+    "tilingColors",
+    "tilingInnerGap",
+    "tilingOuterGap",
     "restoreSession",
     "savedSession",
     "moveBetweenScreens",
@@ -327,6 +402,8 @@ const KEYS: &[&str] = &[
     "programs",
     "input",
     "animationSpeed",
+    "motionDesktop",
+    "motionTiling",
     "displayChoices",
     "displayProfiles",
     "autoProfiles",
@@ -393,6 +470,13 @@ fn place(v: &Value) -> Option<Place> {
         right: v.get("right")?.as_f64()? as f32,
         top: v.get("top")?.as_f64()? as f32,
     })
+}
+
+fn tiling_gap(value: &Value) -> Option<u32> {
+    if let Some(gap) = value.as_i64() {
+        return Some(gap.clamp(0, i64::from(TILING_GAP_MAX)) as u32);
+    }
+    value.as_u64().map(|_| TILING_GAP_MAX)
 }
 
 impl Settings {
@@ -463,6 +547,19 @@ impl Settings {
         set!(flip_3d, b("flip3D"));
         set!(pinned_preview, b("pinnedPreview"));
         set!(virtual_desktops, b("virtualDesktops"));
+        s.apply_tiling(b("tiling").unwrap_or_default());
+        set!(
+            tiling_colors,
+            obj.get("tilingColors").map(TilingColors::from_json)
+        );
+        set!(
+            tiling_inner_gap,
+            obj.get("tilingInnerGap").and_then(tiling_gap)
+        );
+        set!(
+            tiling_outer_gap,
+            obj.get("tilingOuterGap").and_then(tiling_gap)
+        );
         set!(restore_session, b("restoreSession"));
         if let Some(items) = obj.get("savedSession").and_then(Value::as_array) {
             s.saved_session = items.iter().take(32).cloned().collect();
@@ -471,7 +568,9 @@ impl Settings {
         set!(theme, st("theme"));
         set!(programs, m("programs"));
         set!(input, m("input"));
-        set!(animation_speed, f("animationSpeed"));
+        s.motion_desktop = Profile::from_json(&v["motionDesktop"], Preset::Classic);
+        s.motion_desktop.speed = f("animationSpeed").map_or(1.0, motion::speed);
+        s.motion_tiling = Profile::from_json(&v["motionTiling"], Preset::Off);
         set!(display_choices, m("displayChoices"));
         set!(display_profiles, m("displayProfiles"));
         set!(auto_profiles, b("autoProfiles"));
@@ -546,6 +645,8 @@ impl Settings {
 
     pub fn to_json(&self) -> Value {
         let place = |p: &Place| json!({ "right": p.right, "top": p.top });
+        let mut tiling_motion = self.motion_tiling.to_json();
+        tiling_motion["speed"] = json!(self.motion_tiling.speed);
         let mut v = json!({
             "wallpaper": self.wallpaper,
             "screenBackgrounds": self.screen_backgrounds,
@@ -585,13 +686,19 @@ impl Settings {
             "flip3D": self.flip_3d,
             "pinnedPreview": self.pinned_preview,
             "virtualDesktops": self.virtual_desktops,
+            "tiling": self.tiling,
+            "tilingColors": self.tiling_colors.to_json(),
+            "tilingInnerGap": self.tiling_inner_gap,
+            "tilingOuterGap": self.tiling_outer_gap,
             "restoreSession": self.restore_session,
             "savedSession": self.saved_session,
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme,
             "programs": self.programs,
             "input": self.input,
-            "animationSpeed": self.animation_speed,
+            "animationSpeed": self.motion_desktop.speed,
+            "motionDesktop": self.motion_desktop.to_json(),
+            "motionTiling": tiling_motion,
             "displayChoices": self.display_choices,
             "displayProfiles": self.display_profiles,
             "autoProfiles": self.auto_profiles,
@@ -661,6 +768,11 @@ impl Settings {
             next.push(id.to_owned());
         }
         next
+    }
+
+    fn apply_tiling(&mut self, tiling: bool) {
+        self.tiling = tiling;
+        self.virtual_desktops |= tiling;
     }
 }
 
@@ -930,6 +1042,10 @@ pub fn change(f: impl FnOnce(&mut Settings)) {
     settings().update(f);
 }
 
+pub fn set_tiling(tiling: bool) {
+    change(|s| s.apply_tiling(tiling));
+}
+
 // ----- light or dark ---------------------------------------------------------------------------
 
 const SCHEME_KEY: &str = "/org/gnome/desktop/interface/color-scheme";
@@ -1087,13 +1203,30 @@ pub fn set_animations(on: bool) {
     );
 }
 
-/// The length of an animation: `ms` at the chosen speed, or 0 when the system asks for none.
+/// Both modes travel together so a mode switch can start without another socket round trip.
+pub fn resolved_motion_profile() -> Value {
+    let enabled = animations();
+    settings().with(|s| {
+        json!({
+            "desktop": s.motion_desktop.resolved_json(enabled),
+            "tiling": s.motion_tiling.resolved_json(enabled),
+        })
+    })
+}
+
+/// The length of a shell animation at the speed of the active profile.
 pub fn motion(ms: f32) -> u64 {
-    if !animations() {
+    let enabled = animations();
+    let speed = settings().with(|s| {
+        if s.tiling {
+            s.motion_tiling.effective_speed(enabled)
+        } else {
+            s.motion_desktop.effective_speed(enabled)
+        }
+    });
+    if speed == 0.0 {
         return 0;
     }
-    let speed = settings().get().animation_speed;
-    let speed = if speed > 0.0 { speed } else { 1.0 };
     (ms as f64 / speed).round() as u64
 }
 
@@ -1132,6 +1265,81 @@ mod tests {
     fn the_file_reads_back_what_was_written() {
         let s = with_wallpaper("/tmp/a.png");
         assert_eq!(Settings::from_json(&s.to_json()), s);
+    }
+
+    #[test]
+    fn keeps_separate_animation_speeds_in_the_settings_file() {
+        let settings = Settings::from_json(&json!({
+            "animationSpeed": 1.25, "motionTiling": { "preset": "Glide", "speed": 2.0 },
+        }));
+        assert_eq!(settings.motion_desktop.speed, 1.25);
+        assert_eq!(settings.motion_tiling.speed, 2.0);
+        assert_eq!(Settings::from_json(&settings.to_json()), settings);
+    }
+
+    #[test]
+    fn returning_to_desktop_keeps_the_workspaces_enabled() {
+        let mut settings = Settings::from_json(&json!({ "tiling": true }));
+        assert!(settings.tiling);
+        assert!(settings.virtual_desktops);
+
+        settings.apply_tiling(false);
+        let saved = settings.to_json();
+        assert_eq!(saved["tiling"], false);
+        assert_eq!(saved["virtualDesktops"], true);
+    }
+
+    #[test]
+    fn tiling_colors_round_trip_with_defaults_for_invalid_slots() {
+        let settings = Settings::from_json(&json!({
+            "tilingColors": { "focus": ["#ABCDEF", "#123", false, "#123456"] }
+        }));
+        let saved = settings.to_json();
+        assert_eq!(
+            saved["tilingColors"]["focus"],
+            json!(["#abcdef", "#4c7899", "#ffffff", "#123456"])
+        );
+        assert_eq!(
+            saved["tilingColors"]["urgent"],
+            json!(TilingColors::default().urgent)
+        );
+        assert_eq!(Settings::from_json(&saved), settings);
+    }
+
+    #[test]
+    fn tiling_gaps_round_trip_independently() {
+        let settings = Settings::from_json(&json!({
+            "tilingInnerGap": 0,
+            "tilingOuterGap": 17,
+        }));
+        let saved = settings.to_json();
+        assert_eq!(saved["tilingInnerGap"], 0);
+        assert_eq!(saved["tilingOuterGap"], 17);
+        assert_eq!(Settings::from_json(&saved), settings);
+    }
+
+    #[test]
+    fn tiling_gaps_clamp_integers_and_use_defaults_for_invalid_values() {
+        let defaults = Settings::from_json(&json!({}));
+        assert_eq!(
+            (defaults.tiling_inner_gap, defaults.tiling_outer_gap),
+            (4, 4)
+        );
+
+        let clamped = Settings::from_json(&json!({
+            "tilingInnerGap": -10,
+            "tilingOuterGap": u64::MAX,
+        }));
+        assert_eq!(
+            (clamped.tiling_inner_gap, clamped.tiling_outer_gap),
+            (0, 64)
+        );
+
+        let invalid = Settings::from_json(&json!({
+            "tilingInnerGap": 3.5,
+            "tilingOuterGap": "8",
+        }));
+        assert_eq!((invalid.tiling_inner_gap, invalid.tiling_outer_gap), (4, 4));
     }
 
     #[test]
