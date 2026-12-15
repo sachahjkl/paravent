@@ -244,7 +244,7 @@ pub(super) fn icon(output: &str) -> Div {
             }
         })
         .child(panel_popup(output, Panel::Privacy, Align::Center, panel));
-    crate::ui::shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
+    super::cell_tooltip(cell, || {
         streams().with(|items| {
             items
                 .iter()

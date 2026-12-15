@@ -3,15 +3,15 @@
 //! device at the top, a vertical slider, the mute button, and the link to the Sound window.
 
 use super::{
-    Panel, bar_cell, bar_picture, compact_status, footer, icon_width, is_open, lit_row_style,
-    one_line, panel_link, panel_popup, small_text,
+    Panel, StatusTone, bar_cell, bar_picture, compact_status, footer, icon_width, is_open,
+    lit_row_style, one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
-use crate::theme::{Align, away_from_bar, scheme, theme};
+use crate::theme::{Align, bar_is_i3, scheme, theme};
 use crate::ui::glyph::{self, Direction};
 use crate::ui::{
     MenuLine, VolumeControl, bar_menu_options, font, ink_asset, mute_button, popup_frame,
-    popup_menu, shell_tooltip, volume_slider, wheel_steps,
+    popup_menu, volume_slider, wheel_steps,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -116,15 +116,19 @@ pub fn icon(output_name: &str) -> Div {
     let wheel_name = name.clone();
     let cell = bar_cell(icon_width, 2.0, active)
         .node_ref(anchor)
-        .child(bar_picture(
-            || asset(&format!("speaker-{}.svg", level())),
-            2.0,
-        ))
-        .child(compact_status(|| {
-            if muted() {
-                "Mute".into()
+        .child(dyn_view(|| {
+            if bar_is_i3() {
+                compact_status(|| {
+                    if !ready() {
+                        ("Vol: unavailable".into(), StatusTone::Bad)
+                    } else if muted() {
+                        ("Vol: muted".into(), StatusTone::Degraded)
+                    } else {
+                        (format!("Vol: {}%", percent()), StatusTone::Neutral)
+                    }
+                })
             } else {
-                format!("{}%", percent())
+                bar_picture(|| asset(&format!("speaker-{}.svg", level())), 2.0)
             }
         }))
         .on_click(move |_| {
@@ -171,7 +175,7 @@ pub fn icon(output_name: &str) -> Div {
             },
         ))
         .child(panel_popup(&name, Panel::Volume, Align::Center, panel));
-    shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
+    super::cell_tooltip(cell, || {
         let state = if muted() {
             "Muted".to_owned()
         } else {

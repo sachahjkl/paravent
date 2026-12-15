@@ -20,7 +20,7 @@ use crate::paths::asset;
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
 use crate::ui::{
-    aero_scroll_gutter, cp_link, cp_link_tinted, font, section_title_with, vertical_gradient,
+    aero_scroll_gutter, cp_link, font, section_title_with, title_band, vertical_gradient,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::outputs;
@@ -50,15 +50,6 @@ const FIELD_HEIGHT: f32 = 24.0;
 const PAGE_PAD_X: f32 = 28.0;
 const PAGE_PAD_TOP: f32 = 22.0;
 const PAGE_PAD_BOTTOM: f32 = 26.0;
-
-/// The round back button, as Explorer's: its border, and the top of its gradient at rest and
-/// under the pointer, then its bottom.
-const BACK_BORDER: Color = rgb(0x1d4f86);
-const BACK_TOP: Color = rgb(0x5aa9f0);
-const BACK_TOP_HOT: Color = rgb(0x7cc0ff);
-const BACK_BOTTOM: Color = rgb(0x1c63ae);
-/// How faint the back button is on the home page, where it does nothing.
-const BACK_IDLE_OPACITY: f32 = 0.45;
 
 /// Answers the `controlpanel` commands. Call once, from the shell's root.
 pub fn install() {
@@ -298,7 +289,7 @@ fn page_view(key: &str) -> View {
     }
 }
 
-/// The pale gradient of the address bar and the pane of links.
+/// The gradient of the pane of links.
 fn side_fill() -> ShaderPaint {
     let c = scheme();
     vertical_gradient(&[(0.0, c.side_top), (1.0, c.side_bottom)])
@@ -311,83 +302,35 @@ fn on_home() -> bool {
 // ----- the address bar -------------------------------------------------------------------------
 
 fn address_bar() -> Div {
-    div()
-        .flex_none()
+    title_band()
         .h(BAR_HEIGHT)
-        .flex()
-        .flex_row()
-        .items_center()
         .gap(8.0_f32)
         .px(8.0_f32)
-        .border_b(1.0_f32)
-        .fill(side_fill)
-        .dyn_style(|s| s.border_color(scheme().menu_divider))
-        .child(back_button())
-        .child(path_box())
+        .child(address_path())
         .child(search_box())
 }
 
-/// Back to the home page, as the round arrow of Explorer.
-fn back_button() -> Div {
+fn home_link() -> Div {
     let ui = Interaction::new();
     div()
         .flex_none()
-        .size(26.0)
-        .rounded(13.0_f32)
-        .border(1.0_f32)
-        .border_color(BACK_BORDER)
-        .flex()
-        .items_center()
-        .justify_center()
-        .select_none()
-        .interaction(ui)
-        .access(|a| a.role(Role::Button).label("Back"))
-        .on_click(|_| {
-            if !untrack(on_home) {
-                state::go("home");
-            }
-        })
-        .fill(move || {
-            let top = if ui.hovered() && !on_home() {
-                BACK_TOP_HOT
-            } else {
-                BACK_TOP
-            };
-            vertical_gradient(&[(0.0, top), (1.0, BACK_BOTTOM)])
-        })
-        .dyn_style(|s| s.opacity(if on_home() { BACK_IDLE_OPACITY } else { 1.0 }))
-        .child(
-            img(asset("arrow-right.svg"))
-                .size(14.0)
-                .rotate(180.0_f32)
-                .object_fit(ObjectFit::Contain),
-        )
-}
-
-/// A field of the address bar: the path, or the search box.
-fn field_box() -> Div {
-    div()
-        .h(FIELD_HEIGHT)
         .flex()
         .flex_row()
-        .items_center()
-        .border(1.0_f32)
-        .overflow_clip()
-}
-
-/// The path: Control Panel, an arrow, the category, an arrow, the page.
-fn path_box() -> Div {
-    field_box()
-        .flex_1()
-        .min_w(0.0)
         .gap(6.0_f32)
-        .pl(6.0_f32)
-        .whitespace_nowrap()
-        .dyn_style(|s| {
-            let c = scheme();
-            s.rounded(field_radius())
-                .bg(c.field)
-                .border_color(c.field_border)
+        .h(FIELD_HEIGHT)
+        .items_center()
+        .select_none()
+        .cursor(CursorIcon::Pointer)
+        .focusable()
+        .interaction(ui)
+        .access(|a| a.role(Role::Link).label("Home"))
+        .on_click(|_| state::go("home"))
+        .dyn_style(move |s| {
+            if ui.hovered() || ui.focus_visible() {
+                s.underline()
+            } else {
+                s
+            }
         })
         .child(
             img(asset("icons/control-panel.png"))
@@ -395,31 +338,41 @@ fn path_box() -> Div {
                 .size(16.0)
                 .object_fit(ObjectFit::Contain),
         )
-        .child(cp_link_tinted(
-            TITLE,
-            false,
-            || scheme().text,
-            || state::go("home"),
-        ))
-        .child(
-            div()
-                .flex_none()
-                .dyn_style(|s| if on_home() { s.hidden() } else { s })
-                .child(dyn_view(|| {
-                    let page = state::page_info(&state::page());
-                    path_steps(&[page.category, page.title], true)
-                })),
-        )
+        .child("Home")
 }
 
-/// "Search Control Panel": typing replaces the page with the tasks it finds (`state::search`).
+/// The home link and category. The page itself gives its name.
+fn address_path() -> Div {
+    div()
+        .flex_1()
+        .min_w(0.0)
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(6.0_f32)
+        .pl(6.0_f32)
+        .whitespace_nowrap()
+        .overflow_clip()
+        .child(home_link())
+        .child(show(
+            || !on_home(),
+            || {
+                dyn_view(|| {
+                    let page = state::page_info(&state::page());
+                    path_steps(&[page.category], true)
+                })
+            },
+        ))
+}
+
+/// Typing replaces the page with the tasks it finds (`state::search`).
 /// Enter goes to the first; Escape empties it.
 fn search_box() -> Div {
     let query = state::query();
     let focused = signal(false);
     let input = text_input()
         .value(query)
-        .placeholder("Search Control Panel")
+        .placeholder("Search settings")
         .flex_1()
         .min_w(0.0)
         .on_focus_change(move |on| focused.set(on))
@@ -440,9 +393,15 @@ fn search_box() -> Div {
                 .text_color(c.text)
                 .caret_color(c.text)
         });
-    field_box()
+    div()
         .flex_none()
+        .flex()
+        .flex_row()
+        .items_center()
+        .h(FIELD_HEIGHT)
         .w(SEARCH_WIDTH)
+        .border(1.0_f32)
+        .overflow_clip()
         .gap(4.0_f32)
         .pl(6.0_f32)
         .pr(6.0_f32)
@@ -478,25 +437,16 @@ fn side_pane() -> Div {
             }
         })
     };
-    let links = div()
-        .flex()
-        .flex_col()
-        .gap(9.0_f32)
-        .p(12.0_f32)
-        .child(link("home", "Control Panel Home"))
-        .child(div().flex_none().h(6.0))
-        .children(
-            state::SIDE_PAGES
-                .iter()
-                .map(|&key| link(key, state::page_info(key).title)),
-        );
+    let links = div().flex().flex_col().gap(9.0_f32).p(12.0_f32).children(
+        state::SIDE_PAGES
+            .iter()
+            .map(|&key| link(key, state::page_info(key).title)),
+    );
     aero_scroll_gutter(links)
         .flex_none()
         .w(SIDE_WIDTH)
         .min_h(0.0)
-        .border_r(1.0_f32)
         .fill(side_fill)
-        .dyn_style(|s| s.border_color(scheme().menu_divider))
 }
 
 #[cfg(test)]

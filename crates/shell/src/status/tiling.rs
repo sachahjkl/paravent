@@ -1,11 +1,13 @@
 use super::{Panel, bar_cell, bar_text, close, icon_width, is_open, toggle};
 use crate::compositor::{
-    WORKSPACE_COUNT, active_workspace, layout_mode, occupied_workspaces, select_workspace,
+    WORKSPACE_COUNT, active_workspace, layout_mode, occupied_workspaces, select_workspace, send,
 };
 use crate::settings::set_tiling;
-use crate::theme::{Align, away_from_bar, bar_at_top, bar_is_i3, bar_scheme, bar_theme};
-use crate::ui::{MenuLine, bar_menu_options, popup_menu, shell_tooltip};
+use crate::theme::{bar_at_top, bar_is_i3, bar_scheme, bar_theme};
+use crate::ui::{MenuLine, bar_menu_options, popup_menu, wheel_steps};
 use anti_webui::prelude::*;
+use serde_json::json;
+use std::cell::Cell;
 
 const WORKSPACE_DIGIT_WIDTH: f32 = 18.0;
 const WORKSPACE_DOUBLE_DIGIT_WIDTH: f32 = 24.0;
@@ -18,30 +20,49 @@ pub(super) fn controls(output: &str) -> Div {
         .flex_none()
         .child(show(
             || layout_mode() && !bar_is_i3(),
-            || {
-                for_each(
-                    occupied_workspaces,
-                    |index| *index,
-                    |index| {
-                        workspace_button(index, false, move || active_workspace() == Some(index))
-                    },
-                )
-            },
+            || workspace_strip(false),
         ))
         .child(mode_button(output))
 }
 
 pub(crate) fn workspaces() -> Div {
+    workspace_strip(true)
+}
+
+fn workspace_strip(compact: bool) -> Div {
+    let rest = Cell::new(0.0);
     div()
         .flex()
         .flex_row()
         .items_center()
         .flex_none()
+        .on_scroll(move |event| {
+            let steps = wheel_steps(event, &rest) % WORKSPACE_COUNT as i32;
+            if steps != 0 {
+                event.stop_propagation();
+                send("stepWorkspace", json!(-steps));
+            }
+        })
         .child(for_each(
-            occupied_workspaces,
+            listed_workspaces,
             |index| *index,
-            |index| workspace_button(index, true, move || active_workspace() == Some(index)),
+            move |index| {
+                workspace_button(index, compact, move || active_workspace() == Some(index))
+            },
         ))
+}
+
+fn listed_workspaces() -> Vec<usize> {
+    include_active(occupied_workspaces(), active_workspace())
+}
+
+fn include_active(mut occupied: Vec<usize>, active: Option<usize>) -> Vec<usize> {
+    if let Some(active) = active
+        && let Err(position) = occupied.binary_search(&active)
+    {
+        occupied.insert(position, active);
+    }
+    occupied
 }
 
 fn workspace_button(
@@ -128,9 +149,7 @@ fn mode_button(output: &str) -> Div {
         untrack(|| bar_menu_options(anchor)),
         menu_lines,
     ));
-    shell_tooltip(button, untrack(|| away_from_bar(Align::Center)), || {
-        mode_name().to_owned()
-    })
+    super::cell_tooltip(button, || mode_name().to_owned())
 }
 
 fn mode_name() -> &'static str {
@@ -169,7 +188,7 @@ fn menu_lines() -> Vec<MenuLine> {
     ];
     if let Some(active) = active {
         lines.extend([MenuLine::separator(), MenuLine::heading("Workspaces")]);
-        for &index in &occupied {
+        for index in include_active(occupied.clone(), Some(active)) {
             let line = MenuLine::item(format!("Workspace {}", index + 1), move || {
                 select_workspace(index);
             })
@@ -227,6 +246,14 @@ mod tests {
     use anti_webui::core::event::WindowEvent;
     use anti_webui::core::geometry::{Scale, SizeI};
     use anti_webui::core::tree::with_doc;
+
+    #[test]
+    fn the_active_workspace_is_listed_even_without_windows() {
+        assert_eq!(include_active(vec![], Some(9)), [9]);
+        assert_eq!(include_active(vec![1, 5], Some(3)), [1, 3, 5]);
+        assert_eq!(include_active(vec![1, 5], Some(5)), [1, 5]);
+        assert_eq!(include_active(vec![1, 5], None), [1, 5]);
+    }
 
     #[test]
     fn an_empty_workspace_is_next_in_order_and_never_the_current_one() {

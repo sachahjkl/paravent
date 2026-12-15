@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { neighbour, solve, split } from "../src/tiling-layout";
-import { TilingLayout, type Container } from "../src/tiling";
+import { requiresFloating, TilingLayout, type Container } from "../src/tiling";
 
 const area = { x: 100, y: 200, width: 100, height: 80 };
 const half = split("a", "b", "width");
@@ -15,6 +15,13 @@ const noGaps = { inner: 0, outer: 0 };
 function container(id: string, desktop = 0, output = "left"): Container {
   return { id, desktop, output, minimum, members: [id], visible: true };
 }
+
+test("Cliché and transient windows require floating placement", () => {
+  assert.equal(requiresFloating("cliche", false), true);
+  assert.equal(requiresFloating("tower", true), true);
+  for (const appId of ["tower", "classeur", "ardoise", null])
+    assert.equal(requiresFloating(appId, false), false);
+});
 
 test("zero gaps cover the work area edge to edge", () => {
   const rects = solve(half, area, sizes, noGaps);
@@ -82,6 +89,42 @@ test("a new leaf that cannot fit leaves the existing split usable", () => {
   assert.deepEqual([...layout.rectangles.keys()], ["a", "b"]);
   layout.reconcile([a, b, large], areas, ["a"], false);
   assert.deepEqual([...layout.rectangles.keys()], ["a", "b"]);
+});
+
+test("the floating shortcut keeps a slot on its new output", () => {
+  const layout = new TilingLayout();
+  const a = container("a");
+  const right = { ...area, x: -160 };
+  const areas = new Map([
+    ["left", area],
+    ["right", right],
+  ]);
+  layout.reconcile([a], areas, [], false);
+  assert.equal(layout.moveToOutput("a", "right", right), true);
+  layout.reconcile([a], areas, [], false);
+  const tile = layout.rectangles.get("a");
+  assert.equal(tile?.x, right.x + layout.gaps.outer);
+
+  assert.equal(layout.toggleFloating("a"), true);
+  layout.reconcile([a], areas, [], false);
+  assert.equal(layout.rectangles.has("a"), false);
+  assert.equal(layout.output("a"), "right");
+
+  assert.equal(layout.toggleFloating("a"), false);
+  layout.reconcile([a], areas, [], false);
+  assert.deepEqual(layout.rectangles.get("a"), tile);
+});
+
+test("the floating shortcut does not lock out a window that did not fit", () => {
+  const layout = new TilingLayout();
+  const a = container("a");
+  const narrow = new Map([["left", { ...area, width: minimum.width - 1 }]]);
+  layout.reconcile([a], narrow, [], false);
+  assert.equal(layout.rectangles.has("a"), false);
+
+  assert.equal(layout.toggleFloating("a"), false);
+  layout.reconcile([a], new Map([["left", area]]), [], false);
+  assert.equal(layout.rectangles.has("a"), true);
 });
 
 test("an unplugged output migrates its tree on the same workspace", () => {

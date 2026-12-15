@@ -9,10 +9,9 @@ owns both. The shell displays the accepted state and sends requests.
 One notification area button shows overlapping windows for Desktop and a
 split rectangle for Tiling. Its menu selects Desktop or Tiling, lists the
 workspaces and opens layout and motion settings. Mark the current mode.
-Show occupied workspace numbers beside the split icon while tiling.
+Show the active workspace and every occupied workspace beside the split icon.
 Underline the full width of the active cell, including both digits of 10.
-Keep the menu available when every workspace
-is empty so the user can still change modes.
+Keep the menu available when every workspace is empty.
 
 Desktop starts with the existing floating policy, snap targets and large
 pointer grips. On entry to Tiling, keep each window's last floating bounds
@@ -46,7 +45,13 @@ direction applies to the next split once. Collapse single-child branches.
 Resize siblings within their minimum sizes. If a split cannot fit, keep
 the new window floating rather than clipping its controls.
 
-Dialogs float over their parent. A floating exception remembers its slot.
+Dialogs float over their parent. Keep Cliché floating because its shortcut
+anchor is a regular toplevel. Use the Wayland parent and transient hints for
+dialogs, and the Wayland app ID for Cliché. Do not group these windows into
+tabs or let the floating shortcut put them in the tree.
+A window the user floats moves to the front and remembers its slot.
+Clamp its saved floating bounds to the slot's current work area, including
+after a move to another output or an unplug.
 Fullscreen covers the tree without removing the leaf. Recompute affected
 trees on layout changes, never during paint. On unplug, move the missing
 output's tree to a remaining output on the same workspace.
@@ -71,6 +76,8 @@ For the i3 frame, draw a compact title strip across the full width.
 Use one physical pixel above and below the title, none on its sides. Snap
 the two rules to device pixels even at fractional scale. Start the client
 frame below the strip. Its two-pixel sides and bottom never wrap the title.
+Stop the lower title rule at the client edges. Keep it continuous between
+tabs and across the full width when the client has no side frame.
 No shadow, rounding or caption buttons. Tabs share one strip. Respect client
 decorations. Floating windows keep their full pointer grips in both modes.
 
@@ -90,9 +97,9 @@ the user can predict which window will receive focus.
 
 In Tiling, Super+1 through Super+9 select workspaces 1 to 9. Super+0
 selects workspace 10. Keep the same numbering in the overview and tray.
-Only occupied workspaces show a number in the tray. Count minimized
-windows and floating windows too. Keep all ten destinations available
-by keyboard, even when the current workspace is empty.
+Show the active workspace even when empty. For other workspaces, count
+minimized windows and floating windows as occupied. Keep all ten destinations
+available by keyboard, even when the current workspace is empty.
 Add Shift to move the focused group without following it.
 Desktop keeps the taskbar number bindings. Switch these bindings with the mode.
 

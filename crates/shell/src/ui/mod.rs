@@ -16,10 +16,9 @@ mod text;
 mod volume;
 
 pub use controls::{
-    cp_button, cp_check, cp_combo, cp_default_button, cp_link, cp_link_marked, cp_link_tinted,
-    cp_radio,
+    cp_button, cp_check, cp_combo, cp_default_button, cp_link, cp_link_marked, cp_radio,
 };
-pub use frame::{popup_frame, rich_tooltip, shell_tooltip};
+pub use frame::{popup_frame, rich_tooltip, shell_tooltip, title_band};
 pub use gradient::{horizontal_gradient, vertical_gradient};
 pub use icon::{desktop_icon, shell_icon};
 // For the modules that still call `anti_webui::shell::icon_path` on the UI thread.

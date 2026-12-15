@@ -229,6 +229,17 @@ const FOOTER_LIGHT: Color = rgba(0xffffff80);
 /// The red of an error's text and of a notification's cross under the pointer.
 pub(crate) const ERROR_RED: Color = rgb(0xd9302a);
 
+// A grabbed popup can keep its parent hovered while the pointer is inside it.
+fn cell_tooltip(cell: Div, label: impl Fn() -> String + 'static) -> Div {
+    crate::ui::shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), move || {
+        if open_state().with(Option::is_some) {
+            String::new()
+        } else {
+            label()
+        }
+    })
+}
+
 /// The box of an icon or of the clock on the bar: `width` wide at least (wider if its content
 /// is), as tall as the bar's buttons, with the white veil, `inset` from its top and bottom, that
 /// lights it under the pointer and while `active` (its panel is open). Its content is centred.
@@ -297,11 +308,14 @@ fn bar_picture(path: impl Fn() -> std::path::PathBuf + 'static, grow: f32) -> Di
 }
 
 pub(crate) fn bar_text(label: impl IntoTextSource) -> Text {
+    bar_text_with_ink(label, || bar_theme().text_on_glass)
+}
+
+fn bar_text_with_ink(label: impl IntoTextSource, ink: impl Fn() -> Color + 'static) -> Text {
     text(label).dyn_style(move |s| {
-        let t = bar_theme();
         s.font_family(bar_font())
-            .text_size(t.font_size)
-            .text_color(t.text_on_glass)
+            .text_size(bar_theme().font_size)
+            .text_color(ink())
     })
 }
 
@@ -310,13 +324,35 @@ pub(crate) fn bar_font() -> FontFamily {
     FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
 }
 
-fn compact_status(label: impl IntoTextSource + 'static) -> Div {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StatusTone {
+    Neutral,
+    Good,
+    Degraded,
+    Bad,
+}
+
+impl StatusTone {
+    fn ink(self) -> Color {
+        match self {
+            Self::Neutral => bar_theme().text_on_glass,
+            Self::Good => rgb(0x86df74),
+            Self::Degraded => rgb(0xffd75f),
+            Self::Bad => rgb(0xff6666),
+        }
+    }
+}
+
+fn compact_status(status: impl Fn() -> (String, StatusTone) + 'static) -> Div {
+    let status = memo(status);
     div()
-        .ml(3.0_f32)
-        .mr(4.0_f32)
+        .px(4.0_f32)
+        .flex_none()
         .whitespace_nowrap()
-        .dyn_style(|s| if bar_is_i3() { s } else { s.hidden() })
-        .child(bar_text(label))
+        .child(bar_text_with_ink(
+            move || status.with(|(label, _)| label.clone()),
+            move || status.with(|(_, tone)| tone.ink()),
+        ))
 }
 
 /// The badge at the bottom right of an icon (a red or yellow mark), shown while `shown`.

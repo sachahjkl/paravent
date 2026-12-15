@@ -24,6 +24,13 @@ export interface Container {
   visible: boolean;
 }
 
+export function requiresFloating(
+  appId: string | null | undefined,
+  isTransient: boolean,
+): boolean {
+  return isTransient || appId === "cliche";
+}
+
 interface Workspace {
   desktop: number;
   output: string;
@@ -75,13 +82,16 @@ export class TilingLayout {
     this.nextAxis = axis;
   }
 
-  public isFloating(id: string): boolean {
-    return this.floating.has(id);
-  }
-
   public setFloating(id: string, value: boolean): void {
     if (value) this.floating.add(id);
     else this.floating.delete(id);
+  }
+
+  public toggleFloating(id: string): boolean {
+    // A window that did not fit already floats and can retry its slot.
+    const floating = this.rectangles.has(id);
+    this.setFloating(id, floating);
+    return floating;
   }
 
   public forget(id: string): void {

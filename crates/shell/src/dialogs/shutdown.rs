@@ -11,8 +11,8 @@ use super::frame::{button_band, dialog_frame, dialog_page};
 use super::shutdown_close;
 use crate::power::{POWER_ACTIONS, PowerAction, run_power};
 use crate::settings::settings;
-use crate::theme::{corner, scheme, theme};
-use crate::ui::{cp_button, cp_default_button, font, ink_asset, vertical_gradient};
+use crate::theme::{corner, scheme};
+use crate::ui::{cp_button, cp_default_button, ink_asset, vertical_gradient};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -21,16 +21,6 @@ use std::rc::Rc;
 const DIM: Color = rgba(0x00000073);
 /// The width of the dialog.
 const WIDTH: f32 = 440.0;
-/// The banner: its height, its deep blue glass (top, middle, bottom), and the sweep of light
-/// across it, soft at both edges.
-const BANNER_HEIGHT: f32 = 64.0;
-const BANNER: [Color; 3] = [rgb(0x1c4f86), rgb(0x0f3768), rgb(0x0a2850)];
-const SWEEP: [Color; 3] = [rgba(0x7fc0ff00), rgba(0x7fc0ff40), rgba(0xffffff00)];
-/// The banner's inside width: the dialog less its frame, the page's margins and outline.
-const BANNER_WIDTH: f32 = WIDTH - 2.0 - 14.0 - 2.0;
-/// The user's name on the banner: white, with a darker copy a pixel under it.
-const NAME_SIZE: f32 = 22.0;
-const NAME_SHADOW: Color = rgba(0x00000040);
 /// The field, and a row of the open list.
 const FIELD_HEIGHT: f32 = 24.0;
 const LIST_ROW_HEIGHT: f32 = 22.0;
@@ -38,11 +28,6 @@ const DROP_WIDTH: f32 = 18.0;
 /// The choice in a focused combo box, and the lit row of its list: Windows' blue.
 const PICKED: Color = rgb(0x3399ff);
 const PICKED_TEXT: Color = Color::WHITE;
-/// The band of buttons and the line along its top.
-const BAND_DARK: Color = rgb(0x1a232c);
-const BAND_LIGHT: Color = rgb(0xf0f0f0);
-const BAND_LINE_DARK: Color = rgba(0xffffff33);
-const BAND_LINE_LIGHT: Color = rgb(0xdfdfdf);
 /// A touchpad steps the choice once per this many pixels.
 const WHEEL_STEP: f32 = 40.0;
 
@@ -146,14 +131,9 @@ pub fn view() -> Div {
     request_frame(move |_| keys.focus());
 
     let page = dialog_page()
-        .child(banner())
         .child(content(state, actions.clone(), keys))
-        .child(button_band(
-            (BAND_DARK, BAND_LIGHT),
-            Some((BAND_LINE_DARK, BAND_LINE_LIGHT)),
-            buttons(state, accept),
-        ));
-    let frame = dialog_frame("Shut down the computer", WIDTH, page).on_pointer_down(move |e| {
+        .child(button_band(buttons(state, accept)));
+    let frame = dialog_frame("Power options", WIDTH, page).on_pointer_down(move |e| {
         e.stop_propagation();
         state.list_open.set(false);
     });
@@ -232,67 +212,7 @@ fn buttons(state: State, accept: Rc<dyn Fn()>) -> View {
     })
 }
 
-/// The banner: deep blue glass with a light sweep, the account picture and the user's name.
-fn banner() -> Div {
-    let sweep = div()
-        .absolute()
-        .left(-40.0)
-        .top(30.0)
-        .w(BANNER_WIDTH * 1.4)
-        .h(90.0)
-        .rounded(45.0_f32)
-        .rotate(-6.0_f32)
-        .fill(|| vertical_gradient(&[(0.0, SWEEP[0]), (0.12, SWEEP[1]), (0.55, SWEEP[2])]));
-    let name = move || {
-        let full = crate::account::user_name();
-        if full.is_empty() {
-            "Shut Down".to_owned()
-        } else {
-            full
-        }
-    };
-    let name = Rc::new(name);
-    let shadow_name = name.clone();
-    div()
-        .relative()
-        .flex()
-        .flex_row()
-        .items_center()
-        .flex_none()
-        .h(BANNER_HEIGHT)
-        .overflow_clip()
-        .fill(|| vertical_gradient(&[(0.0, BANNER[0]), (0.55, BANNER[1]), (1.0, BANNER[2])]))
-        .child(sweep)
-        .child(user_tile(48.0).ml(16.0))
-        .child(
-            div()
-                .relative()
-                .ml(12.0)
-                .whitespace_nowrap()
-                .text_size(NAME_SIZE)
-                .font_weight(FontWeight::LIGHT)
-                .dyn_style(|s| s.font_family(font()))
-                .child(
-                    div()
-                        .absolute()
-                        .left(0.0)
-                        .top(1.0)
-                        .text_color(NAME_SHADOW)
-                        .z_index(0)
-                        .blur(1.0_f32)
-                        .child(text(move || shadow_name())),
-                )
-                .child(
-                    div()
-                        .relative()
-                        .z_index(1)
-                        .text_color(Color::WHITE)
-                        .child(text(move || name())),
-                ),
-        )
-}
-
-/// The question, the combo box of actions with its list, and what the chosen one does.
+/// The account, the action list and the effect of the selected action.
 fn content(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
     let labels = actions.clone();
     let described = actions.clone();
@@ -305,11 +225,17 @@ fn content(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
         .pb(12.0_f32)
         .child(
             div()
-                .dyn_style(|s| {
-                    s.text_color(scheme().page_heading)
-                        .text_size(theme().font_size + 2.0)
-                })
-                .child("What do you want the computer to do?"),
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(8.0_f32)
+                .child(
+                    img(crate::account::user_picture)
+                        .flex_none()
+                        .size(32.0)
+                        .object_fit(ObjectFit::Cover),
+                )
+                .child(text(crate::account::user_name)),
         )
         .child(
             div()
@@ -493,72 +419,4 @@ fn list_row(
             }
         })
         .child(label)
-}
-
-// ----- the account picture -----------------------------------------------------------------------
-
-/// The frame of the account picture on smoked glass (QML `UserTile` with `dark`), drawn at
-/// `size`: an outer line, a highlight, a band of glass, a light then a dark line, and the
-/// picture.
-const TILE_SHADOW: Color = rgba(0x001a3338);
-const TILE_OUTER: Color = rgb(0x06121c);
-const TILE_HIGHLIGHT: Color = rgb(0x7f9db4);
-/// The smoked glass, top to bottom. The QML's six stops, in the four a gradient here takes.
-const TILE_GLASS: [(f32, Color); 4] = [
-    (0.0, rgb(0xa9bccb)),
-    (0.35, rgb(0x4f6678)),
-    (0.9, rgb(0x1f3a52)),
-    (1.0, rgb(0x2a5170)),
-];
-const TILE_LIGHT_LINE: Color = rgb(0x5f7d95);
-const TILE_DARK_LINE: Color = rgb(0x0e1a24);
-
-fn user_tile(size: f32) -> Div {
-    let k = size / 136.0;
-    let band = (10.0 * k).round().max(3.0);
-    let r = (8.0 * k).max(3.0);
-    let layer = |inset: f32| div().absolute().inset(inset);
-    let picture = memo(crate::account::user_picture);
-    div()
-        .relative()
-        .flex_none()
-        .size(size)
-        .child(
-            div()
-                .absolute()
-                .left(-2.0)
-                .right(-2.0)
-                .top(0.0)
-                .bottom(-(3.0 * k).round().max(1.0))
-                .bg(TILE_SHADOW)
-                .dyn_style(move |s| s.rounded(corner(r + 2.0))),
-        )
-        .child(
-            layer(0.0)
-                .bg(TILE_OUTER)
-                .dyn_style(move |s| s.rounded(corner(r))),
-        )
-        .child(
-            layer(1.0)
-                .bg(TILE_HIGHLIGHT)
-                .dyn_style(move |s| s.rounded(corner((r - 1.0).max(0.0)))),
-        )
-        .child(
-            layer(2.0)
-                .fill(|| vertical_gradient(&TILE_GLASS))
-                .dyn_style(move |s| s.rounded(corner((r - 2.0).max(0.0)))),
-        )
-        .child(
-            layer(band - 2.0)
-                .bg(TILE_LIGHT_LINE)
-                .dyn_style(move |s| s.rounded(corner((2.0 * k).max(1.0)))),
-        )
-        .child(layer(band - 1.0).bg(TILE_DARK_LINE))
-        .child(
-            layer(band).overflow_clip().child(
-                img(move || picture.get())
-                    .size_full()
-                    .object_fit(ObjectFit::Cover),
-            ),
-        )
 }

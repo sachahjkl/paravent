@@ -32,9 +32,12 @@ interface TilingTitleProps {
   ruleWidth: ReadonlySignal<number>;
   width: ReadonlySignal<number>;
   left: ReadonlySignal<number>;
+  first: boolean;
   last: boolean;
+  side: number;
   shown: boolean;
   interactive: boolean;
+  ghost: boolean;
   options: TabOptions;
 }
 
@@ -45,9 +48,12 @@ function TilingTitle({
   ruleWidth,
   width,
   left,
+  first,
   last,
+  side,
   shown,
   interactive,
+  ghost,
   options,
 }: TilingTitleProps) {
   const rule = computed(() => ({ px: ruleWidth(), color: colors()[1] }));
@@ -59,13 +65,12 @@ function TilingTitle({
         height: I3_METRICS.caption,
         flexGrow: last ? 1 : 0,
         flexShrink: 0,
-        alignItems: "center",
+        alignItems: "stretch",
         overflow: "hidden",
-        paddingLeft: 2,
-        paddingRight: 2,
+        paddingLeft: first ? side : 0,
+        paddingRight: last ? side : 0,
         background: computed(() => colors()[0]),
         borderTop: rule,
-        borderBottom: rule,
       }}
       onHoverChange={
         !interactive || shown
@@ -83,19 +88,33 @@ function TilingTitle({
           : undefined
       }
       onMiddleClick={interactive ? () => tab.close() : undefined}
+      onRightClick={ghost ? undefined : () => options.onTitleMenu(tab)}
     >
-      <Label
-        text={tab.title}
+      <Box
+        direction="row"
         style={{
-          color: computed(() => colors()[2]),
-          fontFamily: KFONT_TITLE,
-          fontSize: 12,
-          textOverflow: "ellipsis",
-          flexShrink: 1,
+          flexGrow: 1,
           minWidth: 0,
+          alignItems: "center",
+          paddingLeft: first ? 2 - side : 2,
+          paddingRight: last ? 2 - side : 2,
+          borderBottom: rule,
           pointerEvents: "none",
         }}
-      />
+      >
+        <Label
+          text={tab.title}
+          style={{
+            color: computed(() => colors()[2]),
+            fontFamily: KFONT_TITLE,
+            fontSize: 12,
+            textOverflow: "ellipsis",
+            flexShrink: 1,
+            minWidth: 0,
+            pointerEvents: "none",
+          }}
+        />
+      </Box>
     </Box>
   );
 }
@@ -139,8 +158,9 @@ export function tilingFrame(
   const ruleWidth = computed(
     () => 1 / (outputs()[window.output() ?? ""]?.scale ?? 1),
   );
+  const side = clientDecorated ? 0 : I3_METRICS.border;
   const edge = computed(() => ({
-    px: clientDecorated ? 0 : I3_METRICS.border,
+    px: side,
     color: selectedColors()[3],
   }));
   const grab = computed(() => {
@@ -182,9 +202,12 @@ export function tilingFrame(
                 left={computed(() => index * tabWidth())}
                 width={tabWidth}
                 ruleWidth={ruleWidth}
+                first={index === 0}
                 last={index === titles.length - 1}
+                side={side}
                 shown={shown}
                 interactive={grouped && !ghost}
+                ghost={ghost}
                 options={options}
               />
             );

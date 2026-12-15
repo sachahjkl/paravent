@@ -10,7 +10,7 @@ use super::{
     icon_width, is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
-use crate::theme::{Align, away_from_bar, field_radius, scheme, theme};
+use crate::theme::{Align, away_from_bar, bar_is_i3, field_radius, scheme, theme};
 use crate::ui::glyph;
 use crate::ui::{
     MenuLine, aero_scroll, bar_menu_options, cp_button, font, ink_asset, popup_frame, popup_menu,
@@ -125,6 +125,28 @@ fn badge_name() -> &'static str {
     }
 }
 
+fn compact_network(
+    primary: Option<Primary>,
+    connectivity: Connectivity,
+) -> (String, super::StatusTone) {
+    use super::StatusTone::{Bad, Degraded, Good};
+    let degraded = !matches!(connectivity, Connectivity::Full | Connectivity::Unknown);
+    match primary {
+        None => ("Offline".into(), Bad),
+        Some(Primary::Wifi { strength, .. }) => {
+            let tone = if degraded || bars_of(strength) < 2 {
+                Degraded
+            } else {
+                Good
+            };
+            let access = if degraded { " (limited)" } else { "" };
+            (format!("Wi-Fi: {strength}%{access}"), tone)
+        }
+        Some(Primary::Wired { .. }) if degraded => ("Wired: limited".into(), Degraded),
+        Some(Primary::Wired { .. }) => ("Wired".into(), Good),
+    }
+}
+
 /// The network icon of the notification area: a screen for a wired connection, bars for a
 /// wireless one, a yellow mark when the connection has no Internet and a red one when there
 /// is none. A click opens the network panel, a right click its menu.
@@ -138,18 +160,17 @@ pub fn icon(output_name: &str) -> Div {
     };
     let opener = name.clone();
     let lines_name = name.clone();
-    let picture =
-        bar_picture(move || asset(&format!("{}.svg", glyph(has_wifi()))), 2.0).child(badge(
-            || asset(&format!("network-badge-{}.svg", badge_name())),
-            || !badge_name().is_empty(),
-        ));
     let cell = bar_cell(icon_width, 2.0, active)
         .node_ref(anchor)
-        .child(picture)
-        .child(compact_status(|| match primary() {
-            Some(Primary::Wifi { .. }) => "Wi-Fi",
-            Some(Primary::Wired { .. }) => "Wired",
-            None => "Offline",
+        .child(dyn_view(|| {
+            if bar_is_i3() {
+                compact_status(|| compact_network(primary(), network().connectivity()))
+            } else {
+                bar_picture(|| asset(&format!("{}.svg", glyph(has_wifi()))), 2.0).child(badge(
+                    || asset(&format!("network-badge-{}.svg", badge_name())),
+                    || !badge_name().is_empty(),
+                ))
+            }
         }))
         .on_click(move |_| super::toggle(&opener, Panel::Network))
         .on_aux_click(move |e| {
@@ -179,21 +200,17 @@ pub fn icon(output_name: &str) -> Div {
             },
         ))
         .child(panel_popup(&name, Panel::Network, Align::Center, panel));
-    shell_tooltip(
-        cell,
-        untrack(|| away_from_bar(Align::Center)),
-        || match primary() {
-            Some(p) => {
-                let access = if network().connectivity() == Connectivity::Full {
-                    "Internet access"
-                } else {
-                    "No Internet access"
-                };
-                format!("{}\n{access}", primary_name(&p))
-            }
-            None => "Not connected".into(),
-        },
-    )
+    super::cell_tooltip(cell, || match primary() {
+        Some(p) => {
+            let access = if network().connectivity() == Connectivity::Full {
+                "Internet access"
+            } else {
+                "No Internet access"
+            };
+            format!("{}\n{access}", primary_name(&p))
+        }
+        None => "Not connected".into(),
+    })
 }
 
 /// The selected network and its draft belong to the view, not to NetworkManager.
@@ -923,4 +940,36 @@ pub(crate) fn reveal_key(reveal: Signal<bool>) -> Div {
         untrack(|| away_from_bar(Align::Center)),
         move || label().into(),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::status::StatusTone;
+
+    #[test]
+    fn compact_network_distinguishes_signal_strength_from_limited_access() {
+        let wifi = |strength| {
+            Some(Primary::Wifi {
+                ssid: "Office".into(),
+                strength,
+            })
+        };
+        assert_eq!(
+            compact_network(wifi(85), Connectivity::Full),
+            ("Wi-Fi: 85%".into(), StatusTone::Good)
+        );
+        assert_eq!(
+            compact_network(wifi(39), Connectivity::Full),
+            ("Wi-Fi: 39%".into(), StatusTone::Degraded)
+        );
+        assert_eq!(
+            compact_network(wifi(85), Connectivity::Limited),
+            ("Wi-Fi: 85% (limited)".into(), StatusTone::Degraded)
+        );
+        assert_eq!(
+            compact_network(None, Connectivity::Unknown),
+            ("Offline".into(), StatusTone::Bad)
+        );
+    }
 }

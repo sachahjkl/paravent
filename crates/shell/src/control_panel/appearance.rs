@@ -21,7 +21,7 @@ pub(super) fn looks() -> Div {
         .items_start()
         .gap(8.0_f32)
         .self_stretch()
-        .child(note("Selecting a preset resets the styles below."))
+        .child(note("Presets reset individual styles."))
         .child(
             div()
                 .flex()
@@ -32,9 +32,9 @@ pub(super) fn looks() -> Div {
                 .access(|a| a.role(Role::Group).label("Appearance preset"))
                 .children(LOOKS.into_iter().map(preset_card)),
         )
-        .child(sub_heading("Styles by element"))
+        .child(sub_heading("Individual styles"))
         .child(note(
-            "Automatic follows the preset. In Tiling, automatic frames and taskbar use i3.",
+            "Automatic uses the preset, or i3 for frames and the taskbar in Tiling.",
         ))
         .child(
             div()
@@ -89,7 +89,7 @@ fn part_choice(part: Part, label: &'static str) -> Div {
         .child(
             note_text(move || {
                 if appearance::choice(part).is_none() {
-                    format!("Uses {}", appearance::resolved(part).label())
+                    appearance::resolved(part).label().to_owned()
                 } else {
                     String::new()
                 }

@@ -90,6 +90,7 @@ export interface TabOptions {
   windowOf: (id: string) => WaylandWindow | undefined;
   /** A press on a tab: the move it starts is the tab's (a click or a drag). */
   onTabPress: (window: WaylandWindow) => void;
+  onTitleMenu: (window: WaylandWindow) => void;
   /**
    * The pointer comes onto a tab not shown (`on`), or leaves it: `host` is
    * the frame's window, `left` and `width` the tab's place in it.
@@ -373,6 +374,7 @@ const Tab = ({
           }}
           // A middle click closes the tab, as in a browser.
           onMiddleClick={() => window.close()}
+          onRightClick={() => options.onTitleMenu(window)}
           style={{
             position: "absolute",
             inset: 0,
@@ -469,7 +471,8 @@ export function captionTabs(
     return (
       <Box
         direction="row"
-        style={{ flexGrow: 1, minWidth: 0, gap, alignItems: "center" }}
+        onRightClick={() => options.onTitleMenu(window)}
+        style={{ flexGrow: 1, minWidth: 0, height, gap, alignItems: "center" }}
       >
         {alone}
       </Box>

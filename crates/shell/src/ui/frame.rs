@@ -1,9 +1,11 @@
 //! The frame of the popups (the calendar, the network, the volume, Bluetooth, the
 //! notifications, the Action Center, the menus) and of the tooltips.
 
-use super::gradient::vertical_gradient;
+use super::gradient::{horizontal_gradient, vertical_gradient};
 use super::{clock_font, font};
-use crate::theme::{is_modus, item_radius, popup_radius, scheme, theme};
+use crate::settings::appearance::{Look, Part, resolved};
+use crate::settings::{dark, settings};
+use crate::theme::{is_modus, item_radius, parse_hex, popup_radius, scheme, theme};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -12,32 +14,46 @@ use std::time::Duration;
 /// The drop shadow under a popup. The QML shell had none (Quickshell's popups could not);
 /// this is Windows 7's soft one.
 const POPUP_SHADOW: Color = rgba(0x00000047);
+const MONO_TITLE: &str = "JetBrainsMono NF, JetBrains Mono, DejaVu Sans Mono";
 
 /// How long the pointer rests on something before its tooltip shows (the QML shell's).
 const TOOLTIP_WAIT: Duration = Duration::from_millis(600);
 
-/// The light line just inside the outline that every Windows 7 menu has, and the shadow.
-fn frame_shadows(inner_line: Color) -> Vec<BoxShadow> {
-    vec![
-        BoxShadow {
-            spread: 1.0,
-            color: inner_line,
-            inset: true,
-            ..Default::default()
-        },
-        BoxShadow {
-            offset_y: 2.0,
-            blur: 8.0,
-            color: POPUP_SHADOW,
-            ..Default::default()
-        },
-    ]
+/// The fill and text of the active window title bar, for shell surfaces without a caption.
+pub fn title_band() -> Div {
+    div()
+        .flex_none()
+        .flex()
+        .flex_row()
+        .items_center()
+        .fill(|| match resolved(Part::Frames) {
+            Look::Aero if dark() => {
+                vertical_gradient(&[(0.0, rgb(0x566f88)), (1.0, rgb(0x324a60))])
+            }
+            Look::Aero => vertical_gradient(&[(0.0, rgb(0xb9d1ea)), (1.0, rgb(0x8fb3d6))]),
+            Look::Modus => horizontal_gradient(&[(0.0, rgb(0x3f7fcd)), (1.0, rgb(0x1d3858))]),
+            Look::I3 => vertical_gradient(&[(0.0, i3_title_color(0, rgb(0x285577)))]),
+        })
+        .dyn_style(|s| {
+            let (family, size, color): (_, f32, _) = match resolved(Part::Frames) {
+                Look::Aero => {
+                    let color = if dark() { Color::WHITE } else { rgb(0x1e395b) };
+                    ("Selawik, Open Sans, Noto Sans, DejaVu Sans", 12.0, color)
+                }
+                Look::Modus => (MONO_TITLE, 12.5, rgb(0xeef5fd)),
+                Look::I3 => (MONO_TITLE, 12.0, i3_title_color(2, Color::WHITE)),
+            };
+            s.font_family(FontFamily(family.into()))
+                .text_size(size)
+                .text_color(color)
+        })
 }
 
-/// The box of a popup: a gradient from `popup_top` to `popup_bottom`, a 1 px `popup_outline`,
-/// the `popup_inner_line` inside it, `popup_radius` corners and a drop shadow. A column; the
-/// text in it has the theme's face, size and colour. The caller gives it its padding and
-/// size, and puts it in a `popup()`.
+fn i3_title_color(slot: usize, fallback: Color) -> Color {
+    settings().with(|s| parse_hex(&s.tiling_colors.focus[slot]).unwrap_or(fallback))
+}
+
+/// One edge separates menus, panels and previews from the desktop.
 pub fn popup_frame() -> Div {
     div()
         .flex()
@@ -48,11 +64,17 @@ pub fn popup_frame() -> Div {
             let c = scheme();
             vertical_gradient(&[(0.0, c.popup_top), (1.0, c.popup_bottom)])
         })
-        .dyn_style(|s| {
+        .dyn_style(move |s| {
             let c = scheme();
-            s.rounded(popup_radius())
+            let shadow = BoxShadow {
+                offset_y: 2.0,
+                blur: 8.0,
+                color: POPUP_SHADOW,
+                ..Default::default()
+            };
+            s.shadow(shadow)
+                .rounded(popup_radius())
                 .border_color(c.popup_outline)
-                .shadows(frame_shadows(c.popup_inner_line))
                 .font_family(font())
                 .text_size(theme().font_size)
                 .text_color(c.text)

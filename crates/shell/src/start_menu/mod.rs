@@ -2,7 +2,7 @@
 //! `StartMenuIpc` and their layers in `shell.qml`).
 //!
 //! One piece of state serves the whole shell: the menu has a layer on each screen, but only one
-//! of them is open at a time. The launcher (Super+Shift+D) is the menu's search alone, on the
+//! of them is open at a time. The launcher is the menu's search alone, on the
 //! focused screen. The menu and the launcher are never open together.
 //!
 //! The layers:

@@ -422,14 +422,15 @@ COMPOSITOR.key.bind("admin-menu", "Super+X", () => {
     command: shellCall("adminmenu", "toggleOn", monitor),
   });
 });
-// Super+Shift+D: the shell's launcher, the Start menu's search in the middle
-// of the focused screen.
-COMPOSITOR.key.bind("launcher", "Super+Shift+D", () => {
+function toggleLauncher(): void {
   const monitor = WINDOWS.outputName() ?? "";
   COMPOSITOR.process.spawn({
     command: shellCall("launcher", "toggleOn", monitor),
   });
-});
+}
+COMPOSITOR.key.bind("launcher", "Super+Shift+D", () =>
+  WINDOWS.tiling.peek() ? toggleStartMenu() : toggleLauncher(),
+);
 // More keys from PARAVENT_KEYS: a JSON object of shortcut to shell
 // command, for programs that would register a global shortcut through a
 // portal, for example {"Ctrl+Shift+ugrave": "papier toggle"}.
@@ -511,13 +512,12 @@ for (const [key, command] of Object.entries(MEDIA_KEYS)) {
   );
 }
 
-// Super+D shows the desktop and then puts the windows back, as on Windows 7;
-// Super+M, Windows 7's key to minimise everything, does the same.
-for (const key of ["D", "M"]) {
-  COMPOSITOR.key.bind(`show-desktop-${key}`, `Super+${key}`, () =>
-    WINDOWS.toggleShowDesktop(),
-  );
-}
+COMPOSITOR.key.bind("show-desktop-D", "Super+D", () =>
+  WINDOWS.tiling.peek() ? toggleLauncher() : WINDOWS.toggleShowDesktop(),
+);
+COMPOSITOR.key.bind("show-desktop-M", "Super+M", () =>
+  WINDOWS.toggleShowDesktop(),
+);
 
 // ---------------------------------------------------------------------------
 // Glass
@@ -688,11 +688,13 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
           interactive={interactive}
           visible={visible}
           opacity={opacity}
+          tiled={window.state[WIN_TILED]}
         >
           {tabStrip(window, {
             groups: WINDOWS.groups,
             windowOf: (id) => WINDOWS.windowById(id),
             onTabPress: (tab) => WINDOWS.pressTab(tab),
+            onTitleMenu: PEEK.openTitleMenu,
           })}
         </ManagedWindow>
       );
@@ -706,7 +708,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
         interactive={interactive}
         opacity={opacity}
         visible={visible}
-        tiled={window.state[WIN_TILED]()}
+        tiled={window.state[WIN_TILED]}
       >
         {clientFrame(window)}
       </ManagedWindow>
@@ -735,6 +737,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
           groups: WINDOWS.groups,
           windowOf: (id) => WINDOWS.windowById(id),
           onTabPress: (tab) => WINDOWS.pressTab(tab),
+          onTitleMenu: PEEK.openTitleMenu,
           onTabHover: previewTab,
         },
       })}

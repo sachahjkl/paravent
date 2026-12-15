@@ -41,7 +41,10 @@ import {
   DESKTOP_COUNT,
   type FloatingWindowManager,
   WIN_FULLSCREEN,
+  WIN_MAXIMIZED,
   WIN_MINIMIZED,
+  WIN_SNAPPED,
+  WIN_TILED,
   WIN_TOP,
   WIN_OPACITY,
   WIN_RECT,
@@ -93,6 +96,7 @@ export interface Peek {
   compose(output: OutputInfo): CompositionRenderable | null;
   /** Pushes an event to the shell (its socket's clients). */
   tell(event: string, payload: unknown): void;
+  openTitleMenu(window: WaylandWindow): void;
 }
 
 export function createPeek(
@@ -227,6 +231,16 @@ export function createPeek(
     reportLayout();
     return true;
   });
+  server.handle("stepWorkspace", (steps) => {
+    if (
+      !manager.desktopsEnabled ||
+      typeof steps !== "number" ||
+      !Number.isSafeInteger(steps)
+    )
+      return false;
+    manager.selectDesktop(manager.desktop.peek() + (steps % DESKTOP_COUNT));
+    return true;
+  });
   server.handle("selectWorkspace", (index) => {
     if (
       !manager.desktopsEnabled ||
@@ -346,6 +360,59 @@ export function createPeek(
   server.handle("terminate", (params) =>
     terminate(params, () => manager.openWindows()),
   );
+  function shownTab(window: WaylandWindow): WaylandWindow {
+    return manager.windowById(manager.groups.activeOf(window.id)) ?? window;
+  }
+
+  function titleMenuState(window: WaylandWindow) {
+    const shown = shownTab(window);
+    const tiled = shown.state[WIN_TILED].peek();
+    const resizable = window.isResizable.peek();
+    const maximized = shown.state[WIN_MAXIMIZED].peek();
+    return {
+      tiled,
+      canFloat: manager.canToggleTilingFloat(window),
+      canMove: manager.tiling.peek() ? tiled : resizable,
+      canMaximize: !tiled && resizable && !maximized,
+      canRestore:
+        !tiled && (maximized || shown.state[WIN_SNAPPED].peek() !== null),
+    };
+  }
+
+  server.handle("windowMenuAction", (params) => {
+    if (!params || typeof params !== "object") return false;
+    const { window: id, action } = params as Record<string, unknown>;
+    if (typeof id !== "string") return false;
+    const window = windowByIdentifier(id, manager.openWindows());
+    if (!window) return false;
+    // A hidden tab keeps its own rectangle. Use the visible member to test
+    // placement, then show the named tab before applying the placement.
+    const state = titleMenuState(window);
+    if (action === "close") window.close();
+    else if (action === "minimize") manager.setMinimized(window, true);
+    else if (action === "float" && state.canFloat) {
+      manager.activate(window);
+      manager.toggleTilingFloat(window);
+    } else if (action === "maximize" && state.canMaximize) {
+      manager.activate(window);
+      manager.setMaximized(window, true);
+    } else if (action === "restore" && state.canRestore) {
+      manager.activate(window);
+      manager.restore(window);
+    } else if ((action === "left" || action === "right") && state.canMove) {
+      manager.activate(window);
+      if (state.tiled) {
+        manager.navigateTiles(
+          action === "left" ? "Left" : "Right",
+          true,
+          window,
+        );
+      } else {
+        manager.snap(window, action);
+      }
+    } else return false;
+    return true;
+  });
   server.handle("show-desktop", () => {
     // The desktop is what the pointer was peeking at; show it for real.
     peeking.set(false);
@@ -443,6 +510,20 @@ export function createPeek(
     compose,
     tell(event, payload) {
       server.broadcast(event, payload);
+    },
+    openTitleMenu(window) {
+      const id = window.foreignToplevelId();
+      const cursor = COMPOSITOR.cursor.getPosition();
+      if (!id || !cursor?.outputName) return;
+      const output = COMPOSITOR.output.current[cursor.outputName];
+      if (!output) return;
+      server.broadcast("title-menu", {
+        window: id,
+        output: output.name,
+        x: cursor.x - output.position.x,
+        y: cursor.y - output.position.y,
+        ...titleMenuState(window),
+      });
     },
   };
 }

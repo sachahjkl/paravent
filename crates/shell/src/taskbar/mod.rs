@@ -21,10 +21,12 @@ mod launcher_entries;
 mod media;
 mod orb;
 mod thumbnails;
+mod title_menu;
 mod tray;
 
 pub use media::media_controls;
 pub(crate) use thumbnails::live_picture;
+pub(crate) use title_menu::title_menu_event;
 pub(crate) use tray::{items as tray_items, set_tray_visible, tray_visible};
 
 use crate::apps::WindowGroup;
@@ -418,6 +420,7 @@ pub fn open(output: Output) {
         }
     });
     thumbnails::follow(bar.clone());
+    title_menu::open(&output);
     tray::follow_overflow(bar);
 }
 
@@ -426,24 +429,40 @@ fn action_icon(name: &str) -> PathBuf {
 }
 
 /// Keep Close near the taskbar button when possible. Never put Terminate first in reading order.
-fn window_menu(windows: &[Toplevel], mut lines: Vec<MenuLine>, close_first: bool) -> Vec<MenuLine> {
+fn window_menu(windows: &[Toplevel], lines: Vec<MenuLine>, close_first: bool) -> Vec<MenuLine> {
     if windows.is_empty() {
         return lines;
     }
-    let (close_label, terminate_label) = if windows.len() == 1 {
-        ("Close window", "Terminate")
-    } else {
-        ("Close all windows", "Terminate all windows")
-    };
+    let multiple = windows.len() > 1;
     let windows: Rc<[Toplevel]> = Rc::from(windows);
     let closing = windows.clone();
-    let close = MenuLine::item(close_label, move || {
-        for window in closing.iter() {
-            let _ = window.close();
-        }
-    })
-    .icon_file(action_icon("close"));
-    let terminate = MenuLine::item(terminate_label, move || terminate(&windows))
+    window_menu_rows(
+        lines,
+        close_first,
+        multiple,
+        move || {
+            for window in closing.iter() {
+                let _ = window.close();
+            }
+        },
+        move || terminate(&windows),
+    )
+}
+
+fn window_menu_rows(
+    mut lines: Vec<MenuLine>,
+    close_first: bool,
+    multiple: bool,
+    close: impl Fn() + 'static,
+    terminate: impl Fn() + 'static,
+) -> Vec<MenuLine> {
+    let (close_label, terminate_label) = if multiple {
+        ("Close all windows", "Terminate all windows")
+    } else {
+        ("Close window", "Terminate")
+    };
+    let close = MenuLine::item(close_label, close).icon_file(action_icon("close"));
+    let terminate = MenuLine::item(terminate_label, terminate)
         .icon_file(action_icon("terminate"))
         .dangerous();
     if !close_first && !lines.is_empty() {
@@ -468,10 +487,15 @@ fn window_menu(windows: &[Toplevel], mut lines: Vec<MenuLine>, close_first: bool
 /// signals (`terminate` in `src/terminate.ts`). A window with no identifier cannot be named
 /// there and is left out.
 fn terminate(windows: &[Toplevel]) {
-    let ids: Vec<String> = windows
-        .iter()
-        .filter_map(|w| w.identifier.clone())
-        .collect();
+    terminate_identifiers(
+        windows
+            .iter()
+            .filter_map(|w| w.identifier.clone())
+            .collect(),
+    );
+}
+
+fn terminate_identifiers(ids: Vec<String>) {
     if ids.is_empty() {
         return;
     }

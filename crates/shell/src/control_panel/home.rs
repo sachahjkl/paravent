@@ -2,7 +2,7 @@
 //! of search results that replaces it while something is typed in the search box.
 
 use super::state::{self, FoundTask};
-use super::{heading, heading_text, note_box, path_steps};
+use super::{heading_text, note_box, path_steps};
 use crate::paths::asset;
 use crate::ui::{cp_link, cp_link_marked};
 use anti_webui::prelude::*;
@@ -113,15 +113,6 @@ fn wrapping(link: Div) -> Div {
     })
 }
 
-pub fn home_page() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(18.0_f32)
-        .child(heading("Adjust your computer's settings"))
-        .child(categories())
-}
-
 fn wrapping_row() -> Div {
     div()
         .flex()
@@ -133,7 +124,7 @@ fn wrapping_row() -> Div {
 }
 
 // Wrap a whole pair before rounding can leave one of the halves a pixel too narrow.
-fn categories() -> Div {
+pub fn home_page() -> Div {
     wrapping_row().children(PAIRS.into_iter().map(|pair| {
         wrapping_row()
             .flex_grow(1.0_f32)
@@ -275,7 +266,7 @@ mod tests {
     #[test]
     fn each_resize_step_lays_out_its_columns_at_once() {
         let row = node_ref();
-        let mut ui = Ui::new(move || div().w_full().child(categories().node_ref(row)));
+        let mut ui = Ui::new(move || div().w_full().child(home_page().node_ref(row)));
         let steps = [
             (567, 1),
             (771, 1),

@@ -77,11 +77,6 @@ const TAB_STRIP_HEIGHT: f32 = 26.0;
 const TAB_HEIGHT: f32 = 24.0;
 const TAB_HEIGHT_BACK: f32 = 21.0;
 const MODUS_TAB_BAR: f32 = 2.0;
-/// The band of buttons and the line along its top, as "Shut Down Windows" has them.
-const BAND_DARK: Color = rgb(0x1a232c);
-const BAND_LIGHT: Color = rgb(0xf0f0f0);
-const BAND_LINE_DARK: Color = rgba(0xffffff33);
-const BAND_LINE_LIGHT: Color = rgb(0xdfdfdf);
 
 // ----- the request -------------------------------------------------------------------------------
 
@@ -439,11 +434,7 @@ fn dialog(request: Request, output: &Output) -> Div {
                 .child(tab_strip(state, keys))
                 .child(panel),
         )
-        .child(button_band(
-            (BAND_DARK, BAND_LIGHT),
-            Some((BAND_LINE_DARK, BAND_LINE_LIGHT)),
-            buttons(state, share.clone(), cancel.clone()),
-        ));
+        .child(button_band(buttons(state, share.clone(), cancel.clone())));
     let frame = dialog_frame("Share your screen", WIDTH, page).on_pointer_down(move |e| {
         e.stop_propagation();
         keys.focus();
@@ -539,10 +530,7 @@ fn header(app_id: String) -> Div {
                         .text_size(theme().font_size + 2.0)
                 })
                 .child(text(move || {
-                    format!(
-                        "{} wants to see your screen. Choose what it can see.",
-                        program_name(&app_id)
-                    )
+                    format!("{} requests screen access.", program_name(&app_id))
                 })),
         )
 }

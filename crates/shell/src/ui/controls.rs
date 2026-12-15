@@ -353,17 +353,7 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
 /// A link of the Control Panel in `link2`, underlined and lighter under the pointer. `large`
 /// for a page's main links.
 pub fn cp_link(label: impl IntoTextSource, large: bool, on_click: impl Fn() + 'static) -> Div {
-    cp_link_tinted(label, large, || scheme().link2, on_click)
-}
-
-/// A link with a custom text colour.
-pub fn cp_link_tinted(
-    label: impl IntoTextSource,
-    large: bool,
-    tint: impl Fn() -> Color + 'static,
-    on_click: impl Fn() + 'static,
-) -> Div {
-    link_with(text(label).into_view(), large, tint, on_click)
+    link_with(text(label).into_view(), large, on_click)
 }
 
 /// A link of the search results: the letters a search matched (`marks`, in characters)
@@ -377,17 +367,11 @@ pub fn cp_link_marked(
     link_with(
         super::marked_text(label, marks).into_view(),
         large,
-        || scheme().link2,
         on_click,
     )
 }
 
-fn link_with(
-    label: View,
-    large: bool,
-    tint: impl Fn() -> Color + 'static,
-    on_click: impl Fn() + 'static,
-) -> Div {
+fn link_with(label: View, large: bool, on_click: impl Fn() + 'static) -> Div {
     let ui = Interaction::new();
     div()
         .flex_none()
@@ -400,7 +384,7 @@ fn link_with(
         .on_click(move |_| on_click())
         .dyn_style(move |s| {
             let t = theme();
-            let rest = tint();
+            let rest = scheme().link2;
             let colour = if !ui.hovered() {
                 rest
             } else if is_modus() {

@@ -55,11 +55,7 @@ const PICKED_TEXT: Color = Color::WHITE;
 /// The "Cannot find" message.
 const NOT_FOUND_DARK: Color = rgb(0xff8a80);
 const NOT_FOUND_LIGHT: Color = rgb(0xc42b1c);
-/// The band of buttons.
-const BAND_DARK: Color = rgb(0x1b242d);
-const BAND_LIGHT: Color = rgb(0xf0f0f0);
-
-const SENTENCE: &str = "Type the name of a program, folder, document, or Internet resource, and it will be opened for you.";
+const SENTENCE: &str = "Enter a command, path, or URL.";
 
 // ----- the history -------------------------------------------------------------------------------
 
@@ -496,18 +492,14 @@ fn view() -> Div {
         )
         // The room a taller window gives: the buttons stay at the bottom.
         .child(div().flex_1().min_h(0.0))
-        .child(button_band(
-            (BAND_DARK, BAND_LIGHT),
-            None,
-            fragment([
-                cp_button("OK", {
-                    let accept = accept.clone();
-                    move || accept()
-                })
-                .into_view(),
-                cp_button("Cancel", run_close).into_view(),
-            ]),
-        ))
+        .child(button_band(fragment([
+            cp_button("OK", {
+                let accept = accept.clone();
+                move || accept()
+            })
+            .into_view(),
+            cp_button("Cancel", run_close).into_view(),
+        ])))
 }
 
 /// "Open:" and the field, with its arrow and the history under it.

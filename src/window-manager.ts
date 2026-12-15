@@ -46,7 +46,12 @@ import {
 } from "./groups";
 import { frameMetrics } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
-import { TilingLayout, type Container, type TilingSnapshot } from "./tiling";
+import {
+  TilingLayout,
+  requiresFloating,
+  type Container,
+  type TilingSnapshot,
+} from "./tiling";
 import {
   directionAxis,
   neighbour,
@@ -498,8 +503,7 @@ export class FloatingWindowManager {
     return computed(
       () =>
         rank() +
-        (window.state[WIN_TOP]() ? 1_000_000_000 : 0) +
-        (this.tiling() && !window.state[WIN_TILED]() ? 100_000_000 : 0) -
+        (window.state[WIN_TOP]() ? 1_000_000_000 : 0) -
         (window.state[WIN_WORKSPACE_EXIT]() ? 500_000_000 : 0),
     );
   }
@@ -678,6 +682,24 @@ export class FloatingWindowManager {
     return this.groups.membersPeek(window.id)[0];
   }
 
+  private requiresFloating(window: WaylandWindow): boolean {
+    return requiresFloating(
+      window.appId.peek(),
+      window.isTransient.peek() || !!window.parentId.peek(),
+    );
+  }
+
+  private canTile(members: string[]): boolean {
+    return members.every((id) => {
+      const tab = this.windowById(id);
+      return (
+        tab?.isResizable.peek() &&
+        !tab.state[WIN_TOP].peek() &&
+        !this.requiresFloating(tab)
+      );
+    });
+  }
+
   private onSameDesktop(window: WaylandWindow, desktop: number): void {
     const root = this.transientRoot(window);
     const moving = new Set(this.groups.membersPeek(root.id));
@@ -714,18 +736,11 @@ export class FloatingWindowManager {
   ): Container[] {
     const containers: Container[] = [];
     for (const window of this.openWindows()) {
-      if (
-        !window.state[WIN_PLACED].peek() ||
-        this.groups.isAwayPeek(window.id) ||
-        window.isTransient.peek()
-      )
+      if (!window.state[WIN_PLACED].peek() || this.groups.isAwayPeek(window.id))
         continue;
       const id = this.containerId(window);
       const members = this.groups.membersPeek(window.id);
-      const tilable = members.every((id) => {
-        const tab = this.windowById(id);
-        return tab?.isResizable.peek() && !tab.state[WIN_TOP].peek();
-      });
+      const tilable = this.canTile(members);
       if (!tilable && this.tileLayout.output(id) === undefined) continue;
       containers.push({
         id,
@@ -814,7 +829,7 @@ export class FloatingWindowManager {
       this.applyTile(window, areas);
     }
     for (const window of windows) {
-      if (window.isTransient.peek() && window.state[WIN_PLACED].peek())
+      if (window.parentId.peek() && window.state[WIN_PLACED].peek())
         this.placeDialog(window, areas);
     }
     this.tileAreas = areas;
@@ -830,7 +845,6 @@ export class FloatingWindowManager {
     const wasTiled = state[WIN_TILED].peek();
     const fullscreen = state[WIN_FULLSCREEN].peek();
     const output = this.tileLayout.output(id);
-    const area = areas.get(output ?? "");
     const floatingRect = keptRect(
       fullscreen ? state[WIN_FULLSCREEN_RECT].peek() : state[WIN_RECT].peek(),
     );
@@ -865,15 +879,20 @@ export class FloatingWindowManager {
     } else if (wasTiled) {
       if (state[WIN_MINIMIZED].peek()) return;
       state[WIN_TILED].set(false);
+      const currentOutput =
+        output ??
+        this.outputAtRect(snapshotRect(state[WIN_RECT].peek()), areas) ??
+        areas.keys().next().value;
+      const area = areas.get(currentOutput ?? "");
       const saved = this.tilingFloating.get(window.id);
       const target = saved
         ? area
           ? this.clampToArea(saved, area)
           : saved
-        : this.initialRect(window, output);
+        : this.initialRect(window, currentOutput);
       if (fullscreen) {
         state[WIN_FULLSCREEN_RECT].set(target);
-        this.setFrameRect(window, this.outputRect(output) ?? target);
+        this.setFrameRect(window, this.outputRect(currentOutput) ?? target);
       } else this.setFrameRect(window, target);
     } else if (floatingRect) {
       this.tilingFloating.set(window.id, floatingRect);
@@ -1102,8 +1121,11 @@ export class FloatingWindowManager {
     this.tileLayout.prepareSplit(axis);
   }
 
-  public navigateTiles(direction: Direction, move: boolean): void {
-    const window = this.focusedWindow();
+  public navigateTiles(
+    direction: Direction,
+    move: boolean,
+    window = this.focusedWindow(),
+  ): void {
     if (!window) return;
     const id = this.containerId(this.transientRoot(window));
     const candidates = new Map<string, Rect>();
@@ -1139,13 +1161,22 @@ export class FloatingWindowManager {
     }
   }
 
+  public canToggleTilingFloat(window: WaylandWindow): boolean {
+    return (
+      this.tiling.peek() && this.canTile(this.groups.membersPeek(window.id))
+    );
+  }
+
   public toggleTilingFloat(window: WaylandWindow): void {
-    if (window.isTransient.peek()) return;
+    if (!this.canToggleTilingFloat(window)) return;
     this.cancelTileGesture();
     this.cancelTilingResize();
     const id = this.containerId(window);
-    this.tileLayout.setFloating(id, !this.tileLayout.isFloating(id));
+    const floating = this.tileLayout.toggleFloating(id);
     this.reflowTiles();
+    if (floating) {
+      this.raise(this.windowById(this.groups.activeOf(window.id)) ?? window);
+    }
   }
 
   public startTilingResize(lock: () => void): void {
@@ -1356,7 +1387,7 @@ export class FloatingWindowManager {
           [saved.app],
           group.map((s) => s.layout.app),
         ) &&
-        this.drawnByUs(members)
+        this.canTab(members)
       ) {
         this.groups.restore({ members, active, first: 0, follow: true });
         if (window.state[WIN_DESKTOP].peek() === this.desktop.peek())
@@ -1791,6 +1822,8 @@ export class FloatingWindowManager {
       window.decoration.subscribe(updateTile),
       window.isResizable.subscribe(updateTile),
       window.isTransient.subscribe(updateTile),
+      window.parentId.subscribe(updateTile),
+      window.appId.subscribe(updateTile),
       window.state[WIN_TOP].subscribe(updateTile),
     ]);
     this.stack.add(window);
@@ -2100,6 +2133,7 @@ export class FloatingWindowManager {
       gesture.detached = true;
       this.tileLayout.setFloating(this.containerId(window), true);
       this.reflowTiles();
+      this.raise(window);
     }
     if (gesture.detached) {
       const rect = snapshotRect(window.state[WIN_RECT].peek());
@@ -2916,8 +2950,8 @@ export class FloatingWindowManager {
       // Never a window that draws its own title bar, whatever the Control
       // Panel says: the tab strip would sit over or under that bar.
       if (
-        !this.drawnByUs(this.groups.membersPeek(dragged.id)) ||
-        !this.drawnByUs(members)
+        !this.canTab(this.groups.membersPeek(dragged.id)) ||
+        !this.canTab(members)
       ) {
         return null;
       }
@@ -2976,13 +3010,16 @@ export class FloatingWindowManager {
   }
 
   /**
-   * Whether every window of `ids` is in our frame (server decorations): only
-   * those can be tabs. A window gone or not known yet counts as not.
+   * Dialogs keep their own frame so they can stay over their parent.
    */
-  private drawnByUs(ids: readonly string[]): boolean {
+  private canTab(ids: readonly string[]): boolean {
     return ids.every((id) => {
       const window = this.windowsById.get(id);
-      return window !== undefined && !usesClientDecoration(window);
+      return (
+        window !== undefined &&
+        !usesClientDecoration(window) &&
+        !this.requiresFloating(window)
+      );
     });
   }
 
@@ -3004,12 +3041,7 @@ export class FloatingWindowManager {
    */
   private openAsTab(window: WaylandWindow): void {
     const appId = window.appId();
-    if (
-      !appId ||
-      !opensAsTab(appId) ||
-      window.isTransient() ||
-      usesClientDecoration(window)
-    ) {
+    if (!appId || !opensAsTab(appId) || !this.canTab([window.id])) {
       return;
     }
     const host = this.recentWindows().find((other) => other !== window);
@@ -3017,14 +3049,12 @@ export class FloatingWindowManager {
       !host ||
       host.appId() !== appId ||
       this.closing.has(host.id) ||
-      host.isTransient() ||
-      host.state[WIN_MINIMIZED]() ||
-      usesClientDecoration(host)
+      host.state[WIN_MINIMIZED]()
     ) {
       return;
     }
     const members = this.groups.membersPeek(host.id);
-    if (!this.drawnByUs(members)) {
+    if (!this.canTab(members)) {
       return;
     }
     // The host can be in a group of other programs, made while "Group any

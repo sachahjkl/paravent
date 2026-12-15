@@ -907,10 +907,7 @@ pub fn appearance_page() -> Div {
     page(12.0)
         .child(heading("Appearance"))
         .child(super::appearance::looks())
-        .child(sub_heading("Light and Dark"))
-        .child(wide_note(
-            "Programs that follow the system color scheme use this setting.",
-        ))
+        .child(sub_heading("System color scheme"))
         .child(
             flow(18.0)
                 .child(scheme_choice("light", "Light"))
@@ -971,10 +968,7 @@ fn aero_glass() -> Div {
     page(8.0)
         .self_stretch()
         .child(sub_heading("Aero Glass"))
-        .child(wide_note(
-            "How much the caption bars, the taskbar and the menus blur what is behind them. \
-             More blur costs more of the graphics card.",
-        ))
+        .child(wide_note("More blur increases graphics load."))
         .child(
             flow(16.0).children(BLUR_LEVELS.iter().map(|&(level, label)| {
                 cp_radio(
@@ -1949,9 +1943,7 @@ pub fn taskbar_page() -> Div {
         ))
         .child(
             row(10.0)
-                .child(note(
-                    "Programs started last in the launcher (Super+Shift+D):",
-                ))
+                .child(note("Recent programs in the launcher:"))
                 .child(
                     cp_combo(
                         LAUNCHER_COUNTS

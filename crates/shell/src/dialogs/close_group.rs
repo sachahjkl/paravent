@@ -16,9 +16,6 @@ use anti_webui::shell::prelude::*;
 const WIDTH: f32 = 420.0;
 /// The titles listed in the dialog; the others are in the tooltip of the line after them.
 const LISTED: usize = 8;
-/// The band of buttons, on dark and on light colours.
-const BAND_DARK: Color = rgb(0x1b242d);
-const BAND_LIGHT: Color = rgb(0xf0f0f0);
 
 /// The titles of the windows named by `identifiers`, in their order; a window gone is left out.
 fn titles(identifiers: &[String]) -> Vec<String> {
@@ -110,30 +107,20 @@ pub fn view(window: Place, identifiers: Vec<String>) -> Div {
                         .flex()
                         .flex_col()
                         .gap(8.0_f32)
-                        .child(
-                            div()
-                                .font_weight(FontWeight::BOLD)
-                                .child(text(format!("Close all {count} tabs?"))),
-                        )
-                        .child(text("These windows close:"))
                         .child(list)
                         .children(more),
                 ),
         )
-        .child(button_band(
-            (BAND_DARK, BAND_LIGHT),
-            None,
-            fragment([
-                cp_default_button("Close all tabs", {
-                    let confirm = confirm.clone();
-                    move || confirm()
-                })
-                .into_view(),
-                cp_button("Cancel", close_group_close).into_view(),
-            ]),
-        ));
+        .child(button_band(fragment([
+            cp_default_button("Close all tabs", {
+                let confirm = confirm.clone();
+                move || confirm()
+            })
+            .into_view(),
+            cp_button("Cancel", close_group_close).into_view(),
+        ])));
 
-    let frame = dialog_frame("Close the window", WIDTH, page)
+    let frame = dialog_frame(format!("Close all {count} tabs?"), WIDTH, page)
         .flex_none()
         .on_pointer_down(|e| e.stop_propagation());
     // A box the window's size at its place, the dialog in its middle (a window smaller than the

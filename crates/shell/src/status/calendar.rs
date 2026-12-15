@@ -13,11 +13,9 @@ use super::{
 };
 use crate::paths::asset;
 use crate::settings::settings;
-use crate::theme::{
-    Align, away_from_bar, bar_is_i3, bar_theme, corner, item_radius, scheme, theme,
-};
+use crate::theme::{Align, bar_is_i3, bar_theme, corner, item_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{MenuLine, bar_menu_options, font, popup_frame, popup_menu, shell_tooltip};
+use crate::ui::{MenuLine, bar_menu_options, font, popup_frame, popup_menu};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -176,7 +174,7 @@ pub fn clock_view(output_name: &str) -> Div {
                     || settings().with(|s| s.show_date),
                     move || line(short_date),
                 ))
-                .child(line(short_time))
+                .child(line(short_time).dyn_style(|s| s.text_color(rgb(0x9acfff))))
         } else {
             parts
                 .flex_col()
@@ -222,7 +220,7 @@ pub fn clock_view(output_name: &str) -> Div {
             },
         ))
         .child(panel_popup(&name, Panel::Calendar, Align::End, calendar));
-    shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
+    super::cell_tooltip(cell, || {
         let mut lines = vec![long_date(&local_time(Every::Minute))];
         lines.extend(world_clocks().into_iter().map(|c| {
             let day = if c.day == "Today" {

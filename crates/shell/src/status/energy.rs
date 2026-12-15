@@ -1,7 +1,7 @@
 use super::*;
 use crate::paths::asset;
 use crate::settings::settings as shell_settings;
-use crate::ui::{cp_button, popup_frame, section_title, shell_tooltip};
+use crate::ui::{cp_button, popup_frame, section_title};
 
 #[derive(Clone, Copy, PartialEq)]
 struct Charge {
@@ -59,6 +59,26 @@ fn summary(charge: Option<Charge>) -> String {
         ChargeStatus::PluggedIn => "Plugged in",
     };
     format!("{status} · {}", charge.percentage_label())
+}
+
+fn compact_charge(charge: Charge, show_percentage: bool) -> (String, StatusTone) {
+    let (label, tone) = match charge.status {
+        ChargeStatus::Charging => ("Charging", StatusTone::Good),
+        ChargeStatus::PluggedIn => ("Plugged in", StatusTone::Neutral),
+        ChargeStatus::OnBattery if charge.percentage <= 10.0 => {
+            ("Battery critical", StatusTone::Bad)
+        }
+        ChargeStatus::OnBattery if charge.percentage <= 25.0 => {
+            ("Low battery", StatusTone::Degraded)
+        }
+        ChargeStatus::OnBattery => ("Battery", StatusTone::Neutral),
+    };
+    let text = if show_percentage {
+        format!("{label}: {}", charge.percentage_label())
+    } else {
+        label.into()
+    };
+    (text, tone)
 }
 
 fn gauge(
@@ -141,7 +161,18 @@ pub(super) fn icon(output: &str) -> Div {
             || bar_picture(|| asset("power-white.svg"), 3.0),
         ))
         .child(show(
-            move || charge.get().is_some(),
+            move || bar_is_i3() && charge.get().is_some(),
+            move || {
+                compact_status(move || {
+                    charge.get().map_or_else(
+                        || (String::new(), StatusTone::Neutral),
+                        |charge| compact_charge(charge, show_percentage.get()),
+                    )
+                })
+            },
+        ))
+        .child(show(
+            move || !bar_is_i3() && charge.get().is_some(),
             move || {
                 let ink = || bar_theme().text_on_glass;
                 div()
@@ -150,14 +181,7 @@ pub(super) fn icon(output: &str) -> Div {
                     .gap(4.0_f32)
                     .px(4.0_f32)
                     .pointer_events_none()
-                    .child(dyn_view(move || {
-                        if bar_is_i3() {
-                            let width = bar_theme().tray_icon_size;
-                            gauge(charge, width, width / 2.0 + 1.0, ink)
-                        } else {
-                            gauge(charge, 24.0, 12.0, ink)
-                        }
-                    }))
+                    .child(gauge(charge, 24.0, 12.0, ink))
                     .child(show(
                         move || show_percentage.get(),
                         move || {
@@ -167,13 +191,7 @@ pub(super) fn icon(output: &str) -> Div {
                                     .map(Charge::percentage_label)
                                     .unwrap_or_default()
                             };
-                            div().whitespace_nowrap().child(dyn_view(move || {
-                                if bar_is_i3() {
-                                    bar_text(label)
-                                } else {
-                                    small_text(label, ink)
-                                }
-                            }))
+                            div().whitespace_nowrap().child(small_text(label, ink))
                         },
                     ))
             },
@@ -190,9 +208,7 @@ pub(super) fn icon(output: &str) -> Div {
             Align::Center,
             move || panel(charge),
         ));
-    shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), move || {
-        summary(charge.get())
-    })
+    super::cell_tooltip(cell, move || summary(charge.get()))
 }
 
 fn settings() {
@@ -344,5 +360,22 @@ mod tests {
 
         let pending = Charge::new(true, 80.0, false, BatteryState::PendingCharge);
         assert_eq!(summary(pending), "Plugged in · 80%");
+    }
+
+    #[test]
+    fn compact_charge_distinguishes_low_battery_from_charging() {
+        let charge = |percentage, status| Charge { percentage, status };
+        assert_eq!(
+            compact_charge(charge(10.0, ChargeStatus::OnBattery), true),
+            ("Battery critical: 10%".into(), StatusTone::Bad)
+        );
+        assert_eq!(
+            compact_charge(charge(25.0, ChargeStatus::OnBattery), false),
+            ("Low battery".into(), StatusTone::Degraded)
+        );
+        assert_eq!(
+            compact_charge(charge(10.0, ChargeStatus::Charging), true),
+            ("Charging: 10%".into(), StatusTone::Good)
+        );
     }
 }

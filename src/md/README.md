@@ -129,6 +129,10 @@ directory that the system already keeps across boots.
 
 - [features/placement.md](features/placement.md): drag targets, shake and monitor shortcuts.
 - [features/appearance.md](features/appearance.md): presets, component choices and compact i3 surfaces.
+- [features/bar-status.md](features/bar-status.md): workspace indicators and status colors.
+- [features/shell-frames.md](features/shell-frames.md): menu edges and dialog captions.
+- [features/title-menu.md](features/title-menu.md): window actions at the pointer.
+- [features/desktop-input.md](features/desktop-input.md): shortcuts, wheel steps and popup focus.
 - [features/tiling.md](features/tiling.md): layout modes, workspace controls and motion profiles.
 - [features/power.md](features/power.md): how the power button follows the system battery.
 - [features/wifi.md](features/wifi.md): nearby networks and keyboard focus in the network panel.
@@ -166,5 +170,7 @@ directory that the system already keeps across boots.
 - [features/taskbar-thumbnails.md](features/taskbar-thumbnails.md): the live previews over a
   taskbar button, who hides them and when, the live picture shared with the tab preview, and
   Terminate (a window's process ended from a card's menu or the jump list).
+- [features/title-menu.md](features/title-menu.md): menu placement and actions bound to the
+  window or tab under the pointer.
 
 Add the intent of a feature in `features/` when its design is decided.

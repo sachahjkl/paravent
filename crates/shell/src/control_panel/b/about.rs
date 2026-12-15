@@ -152,9 +152,6 @@ pub fn page() -> Div {
         .child(info_row("Shell", || {
             "paravent-shell (AntiWebUI)".to_owned()
         }))
-        .child(info_row("Launcher", || {
-            "The Start menu's search (Super+Shift+D)".to_owned()
-        }))
         .child(fact("User", Facts::user))
         .child(info_row("Settings file", move || settings_file.clone()))
 }

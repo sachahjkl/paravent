@@ -171,6 +171,10 @@ fn run(path: String, rx: Receiver<Out>, line: Arc<Line>) {
                             layout.set(Layout::from_event(&v["payload"]));
                             continue;
                         }
+                        Some("title-menu") => {
+                            crate::taskbar::title_menu_event(v.get("payload"));
+                            continue;
+                        }
                         _ => {}
                     }
                     let Some(id) = v.get("id").and_then(Value::as_u64) else {
@@ -208,6 +212,7 @@ fn run(path: String, rx: Receiver<Out>, line: Arc<Line>) {
             }
         }
         line.up.set(false);
+        crate::taskbar::title_menu_event(None);
         // Ends the reader when a write failed first.
         let _ = writer.shutdown(Shutdown::Both);
         for (_, answer) in pending.lock().unwrap().drain() {

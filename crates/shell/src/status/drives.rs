@@ -245,9 +245,7 @@ pub(super) fn icon(output: &str) -> Div {
             }
         })
         .child(panel_popup(output, Panel::Drives, Align::Center, panel));
-    crate::ui::shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), || {
-        "USB drives".to_owned()
-    })
+    super::cell_tooltip(cell, || "USB drives".to_owned())
 }
 
 fn panel() -> Div {

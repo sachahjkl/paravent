@@ -1,4 +1,4 @@
-//! The launcher (Super+Shift+D): the Start menu's search alone, near the top of the focused
+//! The launcher: the Start menu's search alone, on the focused
 //! screen (QML `Launcher`), or centred in i3. The same search and rows: type, then Return starts the
 //! first program, opens the task or the file, or runs what was typed. Up and Down pick a row;
 //! Escape or a click outside closes it, whatever is typed.
