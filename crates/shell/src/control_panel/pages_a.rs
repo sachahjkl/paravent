@@ -1,16 +1,17 @@
-//! The first pages of the Control Panel: light, dark and glass (with the theme), the desktop
+//! The first pages of the Control Panel: appearance, the desktop
 //! background (with the slide show), the lock screen, the account picture, the taskbar and the
 //! Start menu, and the icons of the notification area.
 
 use super::picture_chooser::{built_in_wallpaper, picture_chooser, user_picture_source};
 use super::{heading, note, sub_heading};
 use crate::paths::asset;
+use crate::settings::appearance::{Look, Part, resolved};
 use crate::settings::{
     Settings, TILING_GAP_DEFAULT, TILING_GAP_MAX, TilingColors, change, set_tiling, settings,
 };
 use crate::sun::{SunDay, choose_mode};
 use crate::taskbar::{set_tray_visible, tray_items, tray_visible};
-use crate::theme::{corner, field_radius, is_kernel, parse_hex, scheme, theme};
+use crate::theme::{corner, field_radius, parse_hex, scheme, theme};
 use crate::ui::{
     cp_button, cp_check, cp_combo, cp_link, cp_radio, font, label_text, shell_icon,
     vertical_gradient,
@@ -410,7 +411,6 @@ pub fn placement_page() -> Div {
             setting(|s| s.shake_window, |s, v| s.shake_window = v),
             "Shake it again or press Super+Home to bring them back.",
         ))
-        .child(tiling_palette())
 }
 
 fn workspace_controls() -> Div {
@@ -478,7 +478,7 @@ fn tiling_gap_slider(
         .child(super::note_text(move || format!("{} px", settings().with(get))).w(44.0))
 }
 
-fn tiling_palette() -> Div {
+fn i3_palette() -> Div {
     const STATES: [&str; 4] = [
         "Focused",
         "Selected in an inactive group",
@@ -538,7 +538,7 @@ fn tiling_palette() -> Div {
 
     let mut editor = page(10.0)
         .self_stretch()
-        .child(sub_heading("Tiling Colors"));
+        .child(sub_heading("i3 Frame Colors"));
     for (state, fields) in STATES.into_iter().zip(drafts) {
         let mut colors = flow(10.0);
         for (part, value) in PARTS.into_iter().zip(fields) {
@@ -902,18 +902,14 @@ fn system_scheme_available() -> bool {
     })
 }
 
-/// "Choose light or dark", the theme, the corners and the glass.
+/// Presets, component styles and settings for specific looks.
 pub fn appearance_page() -> Div {
-    let theme_choice = setting(|s| s.theme.clone(), |s, v| s.theme = v);
-    let kernel_theme = theme_choice;
-    let corners = setting(|s| s.square_corners, |s, v| s.square_corners = v);
-    let square = corners;
     page(12.0)
-        .child(heading("Choose light or dark"))
+        .child(heading("Appearance"))
+        .child(super::appearance::looks())
+        .child(sub_heading("Light and Dark"))
         .child(wide_note(
-            "This is the system's own setting: programs that follow it (GTK, libadwaita, Qt, \
-             Firefox, Chromium) change with it, and so do the menus of this desktop. The \
-             taskbar and the window frames stay dark glass.",
+            "Programs that follow the system color scheme use this setting.",
         ))
         .child(
             flow(18.0)
@@ -936,35 +932,45 @@ pub fn appearance_page() -> Div {
                 .dyn_style(|s| s.text_color(ERROR_TEXT))
             },
         ))
-        .child(sub_heading("Theme"))
-        .child(wide_note(
-            "How the window frames and this desktop's own surfaces are drawn. Aero: pale \
-             glass that blurs what is behind it. Kernel: a deep blue-black desk, frames with a steel-blue caption plate \
-             and a dark outline.",
+        .child(show(
+            || {
+                uses_aero(&[
+                    Part::Frames,
+                    Part::Bar,
+                    Part::Start,
+                    Part::Launcher,
+                    Part::Controls,
+                ])
+            },
+            aero_corners,
         ))
+        .child(show(
+            || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
+            aero_glass,
+        ))
+        .child(i3_palette())
+}
+
+fn uses_aero(parts: &[Part]) -> bool {
+    parts.iter().any(|&part| resolved(part) == Look::Aero)
+}
+
+fn aero_corners() -> Div {
+    let corners = setting(|s| s.square_corners, |s, v| s.square_corners = v);
+    page(8.0)
+        .self_stretch()
+        .child(sub_heading("Aero Corners"))
         .child(
             flow(16.0)
-                .child(cp_radio("Aero", theme_choice, "aero".to_owned()))
-                .child(cp_radio("Kernel", kernel_theme, "kernel".to_owned())),
+                .child(cp_radio("Rounded", corners, false))
+                .child(cp_radio("Square", corners, true)),
         )
-        .child(show(
-            || !is_kernel(),
-            move || {
-                page(12.0)
-                    .self_stretch()
-                    .child(sub_heading("Corners"))
-                    .child(wide_note(
-                        "The shape of the windows, menus, buttons and fields. What is round by \
-                         nature, as the Start button, stays round.",
-                    ))
-                    .child(
-                        flow(16.0)
-                            .child(cp_radio("Rounded", corners, false))
-                            .child(cp_radio("Square", square, true)),
-                    )
-            },
-        ))
-        .child(sub_heading("Glass"))
+}
+
+fn aero_glass() -> Div {
+    page(8.0)
+        .self_stretch()
+        .child(sub_heading("Aero Glass"))
         .child(wide_note(
             "How much the caption bars, the taskbar and the menus blur what is behind them. \
              More blur costs more of the graphics card.",
@@ -978,9 +984,16 @@ pub fn appearance_page() -> Div {
                 )
             })),
         )
-        .child(wide_note(
-            "The colour of the taskbar's and the Start menu's glass:",
+        .child(show(
+            || uses_aero(&[Part::Bar, Part::Start]),
+            aero_glass_tint,
         ))
+}
+
+fn aero_glass_tint() -> Div {
+    page(8.0)
+        .self_stretch()
+        .child(wide_note("Taskbar and Start menu tint"))
         .child(
             flow(8.0).children(
                 GLASS_COLOURS

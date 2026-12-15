@@ -1,5 +1,5 @@
-# The GTK themes of the desktop's two looks, for GTK 3 and GTK 4: Kernel and Kernel-dark, Aero
-# and Aero-dark. Each is GTK's own Adwaita (GTK 3) or Default (GTK 4) theme, compiled from the
+# Light and dark themes for Kernel, Aero and i3. Each uses GTK's own
+# Adwaita (GTK 3) or Default (GTK 4) theme, compiled from the
 # SCSS sources of the GTK in nixpkgs with the look's palette (gtk-theme/_kernel.scss,
 # gtk-theme/_aero.scss) and the widgets that carry the look (gtk-theme/_widgets.scss): the
 # shell's scroll bar, plates for buttons, the caption plate for header bars, the look's tabs.
@@ -16,7 +16,7 @@
         gtk4Source = pkgs.gtk4.src;
         nativeBuildInputs = [pkgs.sassc];
         meta = {
-          description = "Paravent's Kernel and Aero themes for GTK 3 and GTK 4";
+          description = "Paravent's Kernel, Aero and i3 themes for GTK 3 and GTK 4";
           # Adwaita's sources and assets, which the themes are built from.
           license = lib.licenses.lgpl21Plus;
           platforms = lib.platforms.linux;
@@ -54,10 +54,11 @@
         prepare "$gtk3Source" gtk/theme/Adwaita gtk3
         prepare "$gtk4Source" gtk/theme/Default gtk4
 
-        for look in kernel aero; do
+        for look in kernel aero i3; do
           case $look in
             kernel) name=Kernel ;;
             aero) name=Aero ;;
+            i3) name=Paravent-i3 ;;
           esac
           for theme in "$name" "$name-dark"; do
             # The light theme's gtk-dark.css is its dark variant, for a program that asks for

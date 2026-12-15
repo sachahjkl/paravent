@@ -10,7 +10,7 @@ use super::glyph::{self, Direction};
 use super::icon::{icon_box, icon_box_with_fallback};
 use super::{font, heading_font, ink_asset, text_fn};
 use crate::settings::{motion, settings};
-use crate::theme::{Align, away_from_bar, corner, item_radius, scheme, theme};
+use crate::theme::{Align, Scheme, Theme, away_from_bar, corner, item_radius, scheme, theme};
 use anti_webui::prelude::*;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -480,14 +480,19 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
         row
     };
     match &line.pin {
-        Some((pinned, toggle)) => row.child(pin_button(*pinned, toggle.clone(), lit)),
+        Some((pinned, toggle)) => row.child(pin_button(
+            MenuRowStyle::default(),
+            *pinned,
+            toggle.clone(),
+            lit,
+        )),
         None => row,
     }
 }
 
 /// A row's description, in muted text after its label, the letters at `marks` highlighted: it
 /// takes the room the label leaves, and an ellipsis ends it when it is wider than that room.
-fn description(words: String, marks: Vec<usize>) -> Div {
+fn description(style: MenuRowStyle, lit: Memo<bool>, words: String, marks: Vec<usize>) -> Div {
     // AntiWebUI has no `text-overflow`: compare the text's own width with its room, both known
     // from layout, so that no text is measured here. The room is the box that holds the
     // ellipsis too, so that showing the ellipsis does not change what decides it.
@@ -501,10 +506,11 @@ fn description(words: String, marks: Vec<usize>) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .dyn_style(|s| {
-            s.font_family(font())
-                .text_size(theme().font_size)
-                .text_color(scheme().text_muted)
+        .dyn_style(move |s| {
+            let t = (style.theme)();
+            s.font_family(row_font(t, false))
+                .text_size(t.font_size)
+                .text_color(style.row_text(lit.get(), (style.scheme)().text_muted))
         })
         .on_resized(move |w, _| room.set_if_changed(w))
         .child(
@@ -527,7 +533,12 @@ fn description(words: String, marks: Vec<usize>) -> Div {
 
 /// The pin at the end of a jump list line, shown while `shown` says so (the line is lit): a
 /// press runs `toggle`, and goes no further than the pin.
-fn pin_button(pinned: bool, toggle: Rc<dyn Fn()>, shown: impl Fn() -> bool + 'static) -> Div {
+fn pin_button(
+    style: MenuRowStyle,
+    pinned: bool,
+    toggle: Rc<dyn Fn()>,
+    shown: impl Fn() -> bool + 'static,
+) -> Div {
     let ui = Interaction::new();
     div()
         .absolute()
@@ -545,8 +556,8 @@ fn pin_button(pinned: bool, toggle: Rc<dyn Fn()>, shown: impl Fn() -> bool + 'st
             toggle();
         })
         .dyn_style(move |s| {
-            let c = scheme();
-            let s = s.rounded(corner(2.0));
+            let c = (style.scheme)();
+            let s = s.rounded((style.corner)(2.0));
             let s = if ui.hovered() {
                 s.bg(c.hover).border_color(c.selection_border)
             } else {
@@ -635,11 +646,60 @@ fn marked_spans(label: &str, marks: &[usize]) -> Vec<Span> {
     spans
 }
 
-/// A row of the Start menu: an icon (a name of the icon theme or a file; "" for none) and a
-/// label, lit under the pointer or while `selected` says so (the keys are on it). Its height
-/// and icon size follow the "large icons" setting. The caller adds what it does
-/// (`on_click`, `on_aux_click`, `draggable`).
+#[derive(Clone, Copy)]
+pub(crate) struct MenuRowStyle {
+    pub theme: fn() -> Theme,
+    pub scheme: fn() -> Scheme,
+    pub corner: fn(f32) -> f32,
+    pub selected_text: fn() -> Option<Color>,
+}
+
+impl Default for MenuRowStyle {
+    fn default() -> Self {
+        Self {
+            theme,
+            scheme,
+            corner,
+            selected_text: || None,
+        }
+    }
+}
+
+impl MenuRowStyle {
+    fn row_text(self, lit: bool, normal: Color) -> Color {
+        if lit {
+            (self.selected_text)().unwrap_or(normal)
+        } else {
+            normal
+        }
+    }
+}
+
+fn row_font(t: Theme, heading: bool) -> FontFamily {
+    let names = if heading {
+        format!(
+            "{}, {}, {}",
+            t.heading_family, t.font_family, t.font_fallback
+        )
+    } else {
+        format!("{}, {}", t.font_family, t.font_fallback)
+    };
+    FontFamily(names.into())
+}
+
+/// A row with an icon and label, lit under the pointer or while `selected` says so.
+/// Its height and icon size follow the "large icons" setting.
 pub fn menu_row(
+    icon: impl IntoTextSource,
+    label: impl IntoTextSource,
+    look: RowLook,
+    selected: impl Fn() -> bool + 'static,
+) -> Div {
+    menu_row_with(MenuRowStyle::default(), icon, label, look, selected)
+}
+
+pub(crate) fn menu_row_with(
+    style: MenuRowStyle,
     icon: impl IntoTextSource,
     label: impl IntoTextSource,
     look: RowLook,
@@ -647,11 +707,11 @@ pub fn menu_row(
 ) -> Div {
     let ui = Interaction::new();
     let heading = look.heading;
-    let lit = move || !heading && (selected() || ui.hovered());
+    let lit = memo(move || !heading && (selected() || ui.hovered()));
     let icon = text_fn(icon);
     let large = memo(|| settings().with(|s| s.start_menu_large_icons));
     let icon = dyn_view(move || {
-        let t = theme();
+        let t = (style.theme)();
         let size = if large.get() {
             t.menu_icon_size
         } else {
@@ -672,22 +732,24 @@ pub fn menu_row(
         .gap(6.0_f32)
         .children(arrow_before.map(|d| glyph::arrow(d, ARROW_SIZE)))
         .dyn_style(move |s| {
-            let t = theme();
-            let c = scheme();
+            let t = (style.theme)();
+            let c = (style.scheme)();
             let s = if bold || heading {
                 s.font_weight(FontWeight::BOLD)
             } else {
                 s
             };
             if heading {
-                s.font_family(heading_font())
+                s.font_family(row_font(t, true))
                     .text_size(t.font_size_small)
                     .letter_spacing(t.heading_spacing)
                     .text_color(c.menu_heading)
             } else {
-                s.font_family(font())
+                s.font_family(row_font(t, false))
                     .text_size(t.font_size)
-                    .text_color(if places { c.places_text } else { c.text })
+                    .text_color(
+                        style.row_text(lit.get(), if places { c.places_text } else { c.text }),
+                    )
             }
         })
         .child(dyn_view(move || {
@@ -695,7 +757,7 @@ pub fn menu_row(
             if !marks.is_empty() {
                 return marked_text(&now, &marks).into_view();
             }
-            text(if heading && theme().heading_caps {
+            text(if heading && (style.theme)().heading_caps {
                 now.to_uppercase()
             } else {
                 now
@@ -716,7 +778,12 @@ pub fn menu_row(
     let label = if look.description.is_empty() {
         label
     } else {
-        label.child(description(look.description, look.description_marks))
+        label.child(description(
+            style,
+            lit,
+            look.description,
+            look.description_marks,
+        ))
     };
     let row = div()
         .relative()
@@ -731,15 +798,15 @@ pub fn menu_row(
         .select_none()
         .interaction(ui)
         .dyn_style(move |s| {
-            let t = theme();
-            let c = scheme();
+            let t = (style.theme)();
+            let c = (style.scheme)();
             let height = if large.get() {
                 t.menu_row_height
             } else {
                 t.menu_row_height_small
             };
-            let s = s.h(height).rounded(item_radius());
-            if lit() {
+            let s = s.h(height).rounded((style.corner)(3.0));
+            if lit.get() {
                 s.bg(c.selection).border_color(c.selection_border)
             } else {
                 s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
@@ -751,9 +818,9 @@ pub fn menu_row(
         row.child(
             div()
                 .flex_none()
-                .dyn_style(|s| {
-                    s.text_size(theme().font_size)
-                        .text_color(scheme().text_muted)
+                .dyn_style(move |s| {
+                    s.text_size((style.theme)().font_size)
+                        .text_color(style.row_text(lit.get(), (style.scheme)().text_muted))
                 })
                 .child(glyph::arrow(Direction::Right, ARROW_SIZE)),
         )
@@ -761,7 +828,9 @@ pub fn menu_row(
         row
     };
     match look.pin {
-        Some((pinned, toggle)) => row.child(pin_button(pinned, toggle, move || ui.hovered())),
+        Some((pinned, toggle)) => {
+            row.child(pin_button(style, pinned, toggle, move || ui.hovered()))
+        }
         None => row,
     }
 }

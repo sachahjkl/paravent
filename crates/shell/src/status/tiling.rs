@@ -1,9 +1,9 @@
-use super::{Panel, bar_cell, close, icon_width, is_open, small_text, toggle};
+use super::{Panel, bar_cell, bar_text, close, icon_width, is_open, toggle};
 use crate::compositor::{
     WORKSPACE_COUNT, active_workspace, layout_mode, occupied_workspaces, select_workspace,
 };
 use crate::settings::set_tiling;
-use crate::theme::{Align, away_from_bar, theme};
+use crate::theme::{Align, away_from_bar, bar_at_top, bar_is_i3, bar_scheme, bar_theme};
 use crate::ui::{MenuLine, bar_menu_options, popup_menu, shell_tooltip};
 use anti_webui::prelude::*;
 
@@ -16,25 +16,54 @@ pub(super) fn controls(output: &str) -> Div {
         .flex_row()
         .items_center()
         .flex_none()
-        .child(show(layout_mode, || {
-            for_each(
-                occupied_workspaces,
-                |index| *index,
-                |index| workspace_button(index, move || active_workspace() == Some(index)),
-            )
-        }))
+        .child(show(
+            || layout_mode() && !bar_is_i3(),
+            || {
+                for_each(
+                    occupied_workspaces,
+                    |index| *index,
+                    |index| {
+                        workspace_button(index, false, move || active_workspace() == Some(index))
+                    },
+                )
+            },
+        ))
         .child(mode_button(output))
 }
 
-fn workspace_button(index: usize, active: impl Fn() -> bool + Copy + 'static) -> Div {
+pub(crate) fn workspaces() -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .flex_none()
+        .child(for_each(
+            occupied_workspaces,
+            |index| *index,
+            |index| workspace_button(index, true, move || active_workspace() == Some(index)),
+        ))
+}
+
+fn workspace_button(
+    index: usize,
+    compact: bool,
+    active: impl Fn() -> bool + Copy + 'static,
+) -> Div {
     let number = index + 1;
     let width = if number < 10 {
         WORKSPACE_DIGIT_WIDTH
     } else {
         WORKSPACE_DOUBLE_DIGIT_WIDTH
     };
-    bar_cell(move || width, 2.0, active)
+    bar_cell(move || width, 2.0, move || !compact && active())
         .w(width)
+        .dyn_style(move |s| {
+            if compact && active() {
+                s.bg(bar_scheme().selection)
+            } else {
+                s
+            }
+        })
         .focusable()
         .access(move |a| {
             a.role(Role::Radio)
@@ -45,16 +74,33 @@ fn workspace_button(index: usize, active: impl Fn() -> bool + Copy + 'static) ->
             close(Panel::Tiling);
             select_workspace(index);
         })
-        .child(small_text(number.to_string(), || theme().text_on_glass))
-        .child(show(active, || {
+        .child(bar_text(number.to_string()).dyn_style(move |s| {
+            let t = bar_theme();
+            s.text_size(if compact {
+                t.font_size
+            } else {
+                t.font_size_small
+            })
+        }))
+        .child(show(active, move || {
             div()
                 .absolute()
                 .left(0.0)
                 .right(0.0)
-                .bottom(2.0)
                 .h(2.0)
                 .pointer_events_none()
-                .dyn_style(|s| s.bg(theme().text_on_glass))
+                .dyn_style(move |s| {
+                    if compact {
+                        let s = s.bg(bar_scheme().selection_border);
+                        if bar_at_top() {
+                            s.bottom(0.0)
+                        } else {
+                            s.top(0.0)
+                        }
+                    } else {
+                        s.bottom(2.0).bg(bar_theme().text_on_glass)
+                    }
+                })
         }))
 }
 
@@ -101,8 +147,8 @@ fn layout_icon(tiling: bool) -> Svg {
         .view_box(0.0, 0.0, 16.0, 16.0)
         .flex_none()
         .dyn_style(|s| {
-            s.size(theme().tray_icon_size)
-                .text_color(theme().text_on_glass)
+            let t = bar_theme();
+            s.size(t.tray_icon_size).text_color(t.text_on_glass)
         })
         .child(
             svg::path(path)
@@ -195,6 +241,11 @@ mod tests {
 
     #[test]
     fn ten_workspaces_fit_a_narrow_strip_without_shifting_on_selection() {
+        assert_workspace_widths(false);
+        assert_workspace_widths(true);
+    }
+
+    fn assert_workspace_widths(compact: bool) {
         let strip = node_ref();
         let active = signal(0);
         let mut ui = Ui::new(move || {
@@ -205,7 +256,9 @@ mod tests {
                 .node_ref(strip)
                 .children(
                     (0..WORKSPACE_COUNT)
-                        .map(|index| workspace_button(index, move || active.get() == index))
+                        .map(|index| {
+                            workspace_button(index, compact, move || active.get() == index)
+                        })
                         .collect::<Vec<_>>(),
                 )
                 .child(bar_cell(icon_width, 2.0, || false))
@@ -230,6 +283,11 @@ mod tests {
                         let label = doc.get(cell.children[1]).unwrap().abs;
                         assert!(label.width > 0 && label.x >= rect.x);
                         assert!(label.x + label.width <= right);
+                        if compact && active.get() == index {
+                            let fragment = doc.get(cell.children[2]).unwrap();
+                            let indicator = doc.get(fragment.children[0]).unwrap().abs;
+                            assert_eq!((indicator.x, indicator.width), (rect.x, rect.width));
+                        }
                     }
                     cells.push(rect);
                 }

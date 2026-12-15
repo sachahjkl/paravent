@@ -229,7 +229,14 @@ pub(super) fn icon(output: &str) -> Div {
                 s.hidden()
             }
         })
-        .child(desktop_icon("microphone", 16.0))
+        .child(dyn_view(|| {
+            let size = if crate::theme::bar_is_i3() {
+                crate::theme::bar_theme().tray_icon_size
+            } else {
+                16.0
+            };
+            untrack(|| desktop_icon("microphone", size))
+        }))
         .on_click(move |_| toggle(&opener, Panel::Privacy))
         .on_aux_click(|e| {
             if e.button == Some(PointerButton::Secondary) {

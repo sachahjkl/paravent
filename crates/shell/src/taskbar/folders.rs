@@ -117,13 +117,25 @@ pub(super) fn button(bar: Bar) -> Div {
         .justify_center()
         .dyn_style(move |s| {
             if visible.get() {
-                s.w(theme().pinned_button_width)
-                    .h(theme().task_button_height)
+                let t = bar_theme();
+                let width = if bar_is_i3() {
+                    t.tray_icon_size + 8.0
+                } else {
+                    t.pinned_button_width
+                };
+                s.w(width).h(t.task_button_height)
             } else {
                 s.hidden()
             }
         })
-        .child(desktop_icon("folder", 24.0))
+        .child(dyn_view(|| {
+            let size = if bar_is_i3() {
+                bar_theme().tray_icon_size
+            } else {
+                24.0
+            };
+            untrack(|| desktop_icon("folder", size))
+        }))
         .on_click(move |_| {
             let show = !open.get_untracked();
             bar.close_popups();

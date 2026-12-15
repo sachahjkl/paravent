@@ -29,6 +29,7 @@ pub use menu::{
     MenuLine, RowLook, bar_menu_options, marked_text, menu_row, popup_menu, popup_menu_sized,
     with_context_menu,
 };
+pub(crate) use menu::{MenuRowStyle, menu_row_with};
 pub use scroll::{aero_scroll, aero_scroll_gutter};
 pub use text::{label_text, section_title, section_title_with, shadow_text, soft_shadowed};
 pub use volume::{VolumeControl, balance_bar, mute_button, volume_bar, volume_slider, wheel_steps};

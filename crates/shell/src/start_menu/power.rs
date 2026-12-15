@@ -1,11 +1,12 @@
 //! The Start menu's power button and its arrow (QML `PowerPart`, `PowerMenu`), and the red split
 //! button of the log-on screen (QML `PowerSplitButton`). The actions are `crate::power`'s.
 
+use super::appearance::start::{corner, font, scheme, theme};
 use super::close;
 pub use crate::power::{POWER_ACTIONS, power_action, power_button_action, run_power};
-use crate::theme::{button_radius, corner, theme};
+use crate::theme::start_is_i3;
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{MenuLine, font, popup_menu, vertical_gradient};
+use crate::ui::{MenuLine, popup_menu, vertical_gradient};
 use anti_webui::prelude::*;
 
 // ----- the Start menu's power button ------------------------------------------------------------
@@ -44,11 +45,29 @@ fn power_part(
     hot: impl Fn() -> bool + 'static,
     pressed: impl Fn() -> bool + 'static,
 ) -> Div {
+    if untrack(start_is_i3) {
+        return div()
+            .relative()
+            .flex_none()
+            .h_full()
+            .border(1.0f32)
+            .dyn_style(move |s| {
+                let c = scheme();
+                let fill = if pressed() {
+                    c.button_pressed_top
+                } else if hot() {
+                    c.button_hot_top
+                } else {
+                    c.button_top
+                };
+                s.bg(fill).border_color(c.field_border)
+            });
+    }
     let hot = std::rc::Rc::new(hot);
     let pressed = std::rc::Rc::new(pressed);
     let (hot_fill, pressed_fill) = (hot.clone(), pressed.clone());
     let (hot_rim, pressed_rim) = (hot.clone(), pressed.clone());
-    let overhang = move || button_radius() + 1.0;
+    let overhang = move || corner(3.0) + 1.0;
     let shape = div()
         .absolute()
         .top(0.0)
@@ -66,7 +85,7 @@ fn power_part(
             vertical_gradient(&[(0.0, f[0]), (1.0, f[1])])
         })
         .dyn_style(move |s| {
-            let s = s.rounded(button_radius());
+            let s = s.rounded(corner(3.0));
             if left {
                 s.left(0.0).right(-overhang())
             } else {
@@ -87,8 +106,7 @@ fn power_part(
                     } else {
                         RIM_REST
                     };
-                    s.rounded(corner((button_radius() - 1.0).max(0.0)))
-                        .border_color(rim)
+                    s.rounded(corner(2.0)).border_color(rim)
                 }),
         );
     let part = div()
@@ -136,21 +154,24 @@ pub(super) fn power_button() -> Div {
         .relative()
         .whitespace_nowrap()
         .dyn_style(|s| s.font_family(font()).text_size(theme().font_size))
-        .child(
-            div()
-                .absolute()
-                .left(0.0)
-                .top(1.0)
-                .text_color(LABEL_SHADOW)
-                .z_index(0)
-                .child(text(label)),
-        )
+        .child(show(
+            || !start_is_i3(),
+            move || {
+                div()
+                    .absolute()
+                    .left(0.0)
+                    .top(1.0)
+                    .text_color(LABEL_SHADOW)
+                    .z_index(0)
+                    .child(text(label))
+            },
+        ))
         // Over the dark line: a positioned copy is drawn over the text otherwise.
         .child(
             div()
                 .relative()
                 .z_index(1)
-                .text_color(LABEL)
+                .dyn_style(|s| s.text_color(if start_is_i3() { scheme().text } else { LABEL }))
                 .child(text(label)),
         );
     let main = power_part(true, move || button.hovered(), move || button.pressed())
@@ -182,7 +203,7 @@ pub(super) fn power_button() -> Div {
         div()
             .relative()
             .text_size(7.0_f32)
-            .text_color(ARROW)
+            .dyn_style(|s| s.text_color(if start_is_i3() { scheme().text } else { ARROW }))
             .child(glyph::arrow(Direction::Right, 7.0)),
     )
     .child(power_menu(menu_open, arrow_anchor));

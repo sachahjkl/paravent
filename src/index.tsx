@@ -25,7 +25,7 @@ import {
   type WaylandWindow,
 } from "shoji_wm";
 import { clientFrame, tabStrip, windowFrame } from "./themes/frames";
-import { frameMetrics } from "./themes/choice";
+import { frameTheme, surfaceTheme, type ShellSurface } from "./themes/choice";
 import { forgetHighlight, highlightZIndex } from "./highlight";
 import { createAltTab } from "./alt-tab";
 import { installInput } from "./input";
@@ -46,6 +46,7 @@ import {
   WIN_RECT,
   WIN_TILED,
   WIN_WORKSPACE_EXIT,
+  frameCaption,
   usesClientDecorationState,
 } from "./window-manager";
 
@@ -245,7 +246,7 @@ function previewTab(
     typeof value === "number" ? value : value();
   const x = Math.round(at(rect.x) - screen.x + left);
   const y = Math.round(at(rect.y) - screen.y);
-  const height = frameMetrics().caption;
+  const height = frameCaption(host);
   COMPOSITOR.process.spawn({
     command: shellCall(
       "tabpreview",
@@ -522,25 +523,25 @@ for (const key of ["D", "M"]) {
 // Glass
 // ---------------------------------------------------------------------------
 
-COMPOSITOR.effect.layer = (layer) => {
-  const namespace = layer.namespace() ?? "";
-  // The shell's own glass surfaces. Other programs' layers and the shell's
-  // full-screen catchers named "no_blur" get none: a blur costs a capture
-  // and a pass every frame they change.
-  if (namespace.startsWith("paravent-")) {
-    const glass = layerGlassEffect();
-    return glass ? { behind: glass } : {};
-  }
-  return {};
+const SHELL_SURFACES: Partial<Record<string, ShellSurface>> = {
+  "paravent-taskbar": "bar",
+  "paravent-start": "start",
+  "paravent-launcher": "launcher",
 };
 
-// The popups of layer surfaces are the shell's own panels and menus (the
-// notification area's, the calendar, the jump lists): the same glass. A
-// window's popups (a program's menus) draw their own background.
+COMPOSITOR.effect.layer = (layer) => {
+  const namespace = layer.namespace();
+  if (!namespace?.startsWith("paravent-")) return {};
+  const surface = SHELL_SURFACES[namespace] ?? "controls";
+  if (surfaceTheme(surface) === "i3") return {};
+  const glass = layerGlassEffect();
+  return glass ? { behind: glass } : {};
+};
+
+// Panels and menus use the controls style, even when opened from an i3 bar.
 COMPOSITOR.effect.popup = (popup) => {
-  if (popup.parentKind !== "layer") {
+  if (popup.parentKind !== "layer" || surfaceTheme("controls") === "i3")
     return {};
-  }
   const glass = popupGlassEffect();
   return glass ? { behind: glass } : {};
 };
@@ -725,7 +726,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
       tiled={true}
     >
       {windowFrame(window, {
-        glass: windowGlassEffect(),
+        glass: frameTheme() === "aero" ? windowGlassEffect() : null,
         glassSuspended: ALT_TAB.blurSuspended(),
         onMinimize: () => WINDOWS.setMinimized(window, true),
         onToggleMaximize: () => WINDOWS.toggleMaximized(window),

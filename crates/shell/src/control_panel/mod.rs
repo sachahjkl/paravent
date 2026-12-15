@@ -8,6 +8,7 @@
 //!
 //! `paravent-shell msg controlpanel open`, `openPage <page>` and `close` drive it.
 
+mod appearance;
 pub mod home;
 pub mod pages_a;
 pub mod pages_b;
@@ -110,7 +111,7 @@ fn open_size() -> (i32, i32) {
         .find(|o| o.name == primary)
         .map(|o| (o.logical_size.width, o.logical_size.height));
     match screen {
-        Some(screen) => fit(wanted, screen, theme().taskbar_height),
+        Some(screen) => fit(wanted, screen, crate::theme::bar_theme().taskbar_height),
         None => wanted,
     }
 }

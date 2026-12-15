@@ -44,7 +44,7 @@ import {
   type DropTarget,
   type GroupSnapshot,
 } from "./groups";
-import { TILING_METRICS, frameMetrics } from "./themes/choice";
+import { frameMetrics } from "./themes/choice";
 import { cell, columnAt, Shake } from "./placement";
 import { TilingLayout, type Container, type TilingSnapshot } from "./tiling";
 import {
@@ -217,6 +217,13 @@ export function usesClientDecoration(window: WaylandWindow): boolean {
  */
 export function hasTabStrip(id: string): boolean {
   return GROUPS.membersPeek(id).length > 1;
+}
+
+export function frameCaption(window: WaylandWindow): number {
+  const metrics = frameMetrics();
+  return window.state[WIN_MAXIMIZED].peek() && !usesClientDecoration(window)
+    ? metrics.captionMaximized
+    : metrics.caption;
 }
 
 /** What the frame adds to the client surface, per axis. */
@@ -720,21 +727,6 @@ export class FloatingWindowManager {
         return tab?.isResizable.peek() && !tab.state[WIN_TOP].peek();
       });
       if (!tilable && this.tileLayout.output(id) === undefined) continue;
-      const minimum = { width: 1, height: 1 };
-      for (const member of members) {
-        const tab = this.windowById(member);
-        if (!tab) continue;
-        const extra = this.tileFrameExtra(tab);
-        const constraints = tab.sizeConstraints.peek().min;
-        minimum.width = Math.max(
-          minimum.width,
-          Math.ceil((constraints?.width ?? 1) + extra.width),
-        );
-        minimum.height = Math.max(
-          minimum.height,
-          Math.ceil((constraints?.height ?? 1) + extra.height),
-        );
-      }
       containers.push({
         id,
         members,
@@ -746,22 +738,48 @@ export class FloatingWindowManager {
             areas,
           ) ??
           this.outputOf(window),
-        minimum,
+        minimum: this.tileMinimum(members, this.tileLayout.rectangles.get(id)),
         visible: tilable && !window.state[WIN_MINIMIZED].peek(),
       });
     }
     return containers;
   }
 
-  private tileFrameExtra(window: WaylandWindow): {
+  private tileMinimum(
+    members: string[],
+    rect?: Rect,
+  ): {
     width: number;
     height: number;
   } {
-    if (usesClientDecoration(window)) return { width: 0, height: 0 };
-    return {
-      width: 2 * TILING_METRICS.border,
-      height: TILING_METRICS.caption + TILING_METRICS.border,
-    };
+    const minimum = { width: 1, height: 1 };
+    for (const member of members) {
+      const tab = this.windowById(member);
+      if (!tab) continue;
+      const extra = frameExtra(tab);
+      const constraints = tab.sizeConstraints.peek().min;
+      const width = Math.ceil(constraints?.width ?? 1);
+      const height = Math.ceil(constraints?.height ?? 1);
+      // A thicker frame must not evict an existing tile from its slot.
+      minimum.width = Math.max(
+        minimum.width,
+        width,
+        Math.min(width + extra.width, rect?.width ?? Infinity),
+      );
+      minimum.height = Math.max(
+        minimum.height,
+        height,
+        Math.min(height + extra.height, rect?.height ?? Infinity),
+      );
+    }
+    return minimum;
+  }
+
+  private updateTileResizeMinimums(): void {
+    // Appearance changes leave the layout alone. Refresh its limits before resizing.
+    this.tileLayout.updateResizeMinimums((members, rect) =>
+      this.tileMinimum(members, rect),
+    );
   }
 
   public onLayoutChange(): void {
@@ -1156,6 +1174,7 @@ export class FloatingWindowManager {
           key === "Down"
         ) {
           const area = this.workArea(this.tileLayout.output(id));
+          this.updateTileResizeMinimums();
           if (area && this.tileLayout.resize(id, area, key)) this.reflowTiles();
         }
       },
@@ -2335,6 +2354,7 @@ export class FloatingWindowManager {
       const area = this.workArea(this.tileLayout.output(id));
       window.focus();
       if (!area) return;
+      this.updateTileResizeMinimums();
       for (const [edge, direction] of [
         ["left", "Left"],
         ["right", "Right"],
@@ -2886,13 +2906,8 @@ export class FloatingWindowManager {
       }
       // A client-decorated window: our strip if it has one, else its own
       // title bar, taken as as tall as our caption.
-      const metrics = window.state[WIN_TILED].peek()
-        ? TILING_METRICS
-        : frameMetrics();
-      const caption =
-        window.state[WIN_MAXIMIZED]() && !usesClientDecoration(window)
-          ? metrics.captionMaximized
-          : metrics.caption;
+      const metrics = frameMetrics();
+      const caption = frameCaption(window);
       if (point.y >= y + caption) {
         // The pointer is on this window, not on a caption with tabs.
         return null;
@@ -3073,11 +3088,7 @@ export class FloatingWindowManager {
       // the pointer where it held the caption.
       const rect = snapshotRect(host.state[WIN_RECT]());
       drag.grabX = clamp(event.startPointer.x - rect.x, 0, rect.width);
-      drag.grabY = clamp(
-        event.startPointer.y - rect.y,
-        0,
-        frameMetrics().caption,
-      );
+      drag.grabY = clamp(event.startPointer.y - rect.y, 0, frameCaption(host));
       const wasAway = this.groups.isAwayPeek(tab.id);
       this.leaveGroup(tab);
       if (wasAway) {
@@ -3125,16 +3136,12 @@ export class FloatingWindowManager {
     window: WaylandWindow,
     shown: WaylandWindow,
   ): DropTarget | null {
-    const metrics = shown.state[WIN_TILED].peek()
-      ? TILING_METRICS
-      : frameMetrics();
+    const metrics = frameMetrics();
     const rect = shown.state[WIN_RECT]();
     const x = read(rect.x);
     const y = read(rect.y);
     const width = read(rect.width);
-    const caption = shown.state[WIN_MAXIMIZED]()
-      ? metrics.captionMaximized
-      : metrics.caption;
+    const caption = frameCaption(shown);
     // A little slack above and below, so a drag along the strip stays on it.
     if (
       point.x < x ||

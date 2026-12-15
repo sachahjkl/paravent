@@ -25,11 +25,14 @@ mod tiling;
 pub(crate) use notifications::{
     do_not_disturb, presentation_control, presentation_guard, presenting,
 };
+pub(crate) use tiling::workspaces;
 pub(crate) use tiling::{empty_workspace_available, open_empty_workspace};
 
 use crate::background::every;
 use crate::settings::motion;
-use crate::theme::{Align, away_from_bar, corner, item_radius, popup_radius, scheme, theme};
+use crate::theme::{
+    Align, away_from_bar, bar_is_i3, bar_theme, corner, item_radius, popup_radius, scheme, theme,
+};
 use crate::ui::{dark_look, font};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -119,7 +122,7 @@ pub fn area(output: Output) -> Div {
         .flex_row()
         .items_center()
         .flex_none()
-        .dyn_style(|s| s.gap(theme().tray_gap))
+        .dyn_style(|s| s.gap(bar_theme().tray_gap))
         .child(action_center::icon(&output.name))
         .child(notifications::icon(&output.name))
         .child(drives::icon(&output.name))
@@ -235,7 +238,7 @@ fn bar_cell(
     active: impl Fn() -> bool + 'static,
 ) -> Div {
     let ui = Interaction::new();
-    let length = untrack(|| motion(theme().fade));
+    let length = untrack(|| motion(bar_theme().fade));
     let veil = follow(
         move || {
             if active() {
@@ -257,7 +260,7 @@ fn bar_cell(
         .select_none()
         .interaction(ui)
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             s.min_w(width())
                 .h(t.taskbar_height - t.taskbar_padding * 2.0)
         })
@@ -266,11 +269,12 @@ fn bar_cell(
                 .absolute()
                 .left(0.0)
                 .right(0.0)
-                .top(inset)
-                .bottom(inset)
                 .pointer_events_none()
                 .dyn_style(move |s| {
-                    s.rounded(item_radius())
+                    let inset = if bar_is_i3() { 0.0 } else { inset };
+                    s.top(inset)
+                        .bottom(inset)
+                        .rounded(crate::taskbar::bar_item_radius())
                         .bg(Color::WHITE.with_alpha(veil.get().clamp(0.0, 1.0)))
                 }),
         )
@@ -278,7 +282,7 @@ fn bar_cell(
 
 /// The room of a tray icon on the bar (QML `trayIconSize + 8`).
 fn icon_width() -> f32 {
-    theme().tray_icon_size + 8.0
+    bar_theme().tray_icon_size + 8.0
 }
 
 /// A picture of the bar's icons, `grow` pixels over the theme's tray icon size.
@@ -286,8 +290,33 @@ fn bar_picture(path: impl Fn() -> std::path::PathBuf + 'static, grow: f32) -> Di
     div()
         .relative()
         .flex_none()
-        .dyn_style(move |s| s.size(theme().tray_icon_size + grow))
+        .dyn_style(move |s| {
+            s.size(bar_theme().tray_icon_size + if bar_is_i3() { 0.0 } else { grow })
+        })
         .child(img(path).w_full().h_full().object_fit(ObjectFit::Contain))
+}
+
+pub(crate) fn bar_text(label: impl IntoTextSource) -> Text {
+    text(label).dyn_style(move |s| {
+        let t = bar_theme();
+        s.font_family(bar_font())
+            .text_size(t.font_size)
+            .text_color(t.text_on_glass)
+    })
+}
+
+pub(crate) fn bar_font() -> FontFamily {
+    let t = bar_theme();
+    FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
+}
+
+fn compact_status(label: impl IntoTextSource + 'static) -> Div {
+    div()
+        .ml(3.0_f32)
+        .mr(4.0_f32)
+        .whitespace_nowrap()
+        .dyn_style(|s| if bar_is_i3() { s } else { s.hidden() })
+        .child(bar_text(label))
 }
 
 /// The badge at the bottom right of an icon (a red or yellow mark), shown while `shown`.

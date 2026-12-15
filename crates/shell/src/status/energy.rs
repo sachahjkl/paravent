@@ -143,26 +143,37 @@ pub(super) fn icon(output: &str) -> Div {
         .child(show(
             move || charge.get().is_some(),
             move || {
-                let ink = || theme().text_on_glass;
+                let ink = || bar_theme().text_on_glass;
                 div()
                     .flex()
                     .items_center()
                     .gap(4.0_f32)
                     .px(4.0_f32)
                     .pointer_events_none()
-                    .child(gauge(charge, 24.0, 12.0, ink))
+                    .child(dyn_view(move || {
+                        if bar_is_i3() {
+                            let width = bar_theme().tray_icon_size;
+                            gauge(charge, width, width / 2.0 + 1.0, ink)
+                        } else {
+                            gauge(charge, 24.0, 12.0, ink)
+                        }
+                    }))
                     .child(show(
                         move || show_percentage.get(),
                         move || {
-                            div().whitespace_nowrap().child(small_text(
-                                move || {
-                                    charge
-                                        .get()
-                                        .map(Charge::percentage_label)
-                                        .unwrap_or_default()
-                                },
-                                ink,
-                            ))
+                            let label = move || {
+                                charge
+                                    .get()
+                                    .map(Charge::percentage_label)
+                                    .unwrap_or_default()
+                            };
+                            div().whitespace_nowrap().child(dyn_view(move || {
+                                if bar_is_i3() {
+                                    bar_text(label)
+                                } else {
+                                    small_text(label, ink)
+                                }
+                            }))
                         },
                     ))
             },

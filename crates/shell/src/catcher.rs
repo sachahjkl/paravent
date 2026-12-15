@@ -6,7 +6,7 @@
 //! union of the claims open there, and a press on it closes them all. See
 //! `src/md/features/click-catcher.md`.
 
-use crate::theme::{bar_at_top, theme};
+use crate::theme::{bar_at_top, bar_theme};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -132,7 +132,7 @@ pub fn open(output: &Output) {
                 InputRegion::Rects(vec![outside_bar(
                     size.width,
                     size.height,
-                    theme().taskbar_height as i32,
+                    bar_theme().taskbar_height as i32,
                     bar_at_top(),
                 )])
             }

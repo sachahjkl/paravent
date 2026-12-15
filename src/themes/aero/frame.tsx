@@ -33,7 +33,7 @@ import type { CompositionRenderable } from "shoji_wm/types";
 import type { FrameOptions } from "../frames";
 import { captionTabs, type TabStyle } from "../tabs";
 import { CAPTION_BUTTON, COLOR, FONT, FRAME } from "./metrics";
-import { WIN_MAXIMIZED } from "../../window-manager";
+import { WIN_MAXIMIZED, WIN_TILED } from "../../window-manager";
 import { corner, squareCorners } from "./corners";
 import { glassColour } from "../../glass";
 import { highlightShadow } from "../../highlight";
@@ -288,6 +288,10 @@ export function aeroFrame(
 ): CompositionRenderable {
   const focused = window.isFocused;
   const maximized = window.state[WIN_MAXIMIZED];
+  const tiled = window.state[WIN_TILED];
+  const square = computed(() => maximized() || tiled());
+  const grab = computed(() => (maximized() ? 0 : tiled() ? 3 : 6));
+  const canMaximize = computed(() => !tiled() && window.isResizable());
 
   // Maximised, Windows pushes the frame off the screen: square corners, no
   // outer lines, a shorter caption and only the two lines around the client.
@@ -306,9 +310,9 @@ export function aeroFrame(
 
   const paint = paintShader("./assets/frame.frag", {
     uniforms: {
-      radius_top: computed(() => (maximized() ? 0 : corner(FRAME.radiusTop))),
+      radius_top: computed(() => (square() ? 0 : corner(FRAME.radiusTop))),
       radius_bottom: computed(() =>
-        maximized() ? 0 : corner(FRAME.radiusBottom),
+        square() ? 0 : corner(FRAME.radiusBottom),
       ),
       outer_lines: computed(() => (maximized() ? 0 : 1)),
       sheen: computed(() => (focused() ? 1 : 0.55)),
@@ -406,7 +410,7 @@ export function aeroFrame(
           width={CAPTION_BUTTON.maximize}
           label={"Maximize"}
           focused={focused}
-          enabled={window.isResizable}
+          enabled={canMaximize}
           onClick={options.onToggleMaximize}
         />
         <CaptionButton
@@ -445,19 +449,20 @@ export function aeroFrame(
   return (
     <WindowBorder
       style={{
-        borderRadius: computed(() =>
-          maximized() ? 0 : corner(FRAME.radiusTop),
+        borderRadius: computed(() => (square() ? 0 : corner(FRAME.radiusTop))),
+        boxShadow: highlightShadow(
+          window,
+          computed(() => (tiled() ? [] : shadow())),
         ),
-        boxShadow: highlightShadow(window, shadow),
         background: "#00000000",
       }}
       interaction={{
         // Maximised, no edge resizes: the bands would sit over the client's
         // own edges (a browser's scroll bar) and take its clicks.
         resizeHitArea: {
-          edgePx: computed(() => (maximized() ? 0 : 6)),
-          cornerPx: computed(() => (maximized() ? 0 : 16)),
-          insetPx: computed(() => (maximized() ? 0 : 6)),
+          edgePx: grab,
+          cornerPx: computed(() => (square() ? 0 : 16)),
+          insetPx: grab,
         },
       }}
     >

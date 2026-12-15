@@ -26,7 +26,7 @@ const APPEARANCE: Category = Category {
     name: "Appearance and Personalization",
     target: "appearance",
     links: &[
-        ("Choose light or dark", "appearance"),
+        ("Choose a look", "appearance"),
         ("Change desktop background", "background"),
         ("Adjust display settings", "display"),
         ("Choose desktop gadgets", "gadgets"),

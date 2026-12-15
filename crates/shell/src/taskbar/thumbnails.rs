@@ -13,7 +13,7 @@ mod pinned;
 use super::media::{player_program, transport};
 use crate::apps::{icon_for, title_of};
 use crate::settings::motion;
-use crate::theme::{bar_at_top, corner, scheme, theme};
+use crate::theme::{bar_at_top, bar_theme, corner, scheme, theme};
 use crate::ui::{MenuLine, font, popup_frame, popup_menu, shell_icon, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -142,9 +142,8 @@ impl Place {
 
 /// Where the layer goes: around the frame of `count` cards, away from the bar.
 fn margin(bar: &Bar, count: f32) -> Margin {
-    let t = theme();
     let left = frame_left(bar, count).round() as i32;
-    let away = (t.taskbar_height + t.popup_gap).round() as i32;
+    let away = (bar_theme().taskbar_height + theme().popup_gap).round() as i32;
     if bar_at_top() {
         Margin {
             top: away,

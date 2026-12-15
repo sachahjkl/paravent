@@ -5,7 +5,7 @@
 #   gtk-switch.sh DCONF KEY dark|light [LOOK]
 #
 # With the desktop's themes (PARAVENT_GTK_THEMES, by default Kernel,
-# Kernel-dark, Aero and Aero-dark), the theme becomes the light or dark one
+# Kernel-dark, Aero, Aero-dark, Paravent-i3 and Paravent-i3-dark), the theme becomes the light or dark one
 # of the desktop's look: LOOK, else the "theme" of the
 # shell's settings.json, else kernel. A change of look then changes the GTK
 # theme too. PARAVENT_GTK_THEMES lists "look:light:dark" triples
@@ -27,7 +27,7 @@ installed() {
   return 1
 }
 
-pairs="${PARAVENT_GTK_THEMES-kernel:Kernel:Kernel-dark aero:Aero:Aero-dark}"
+pairs="${PARAVENT_GTK_THEMES-kernel:Kernel:Kernel-dark aero:Aero:Aero-dark i3:Paravent-i3:Paravent-i3-dark}"
 [ "$pairs" = none ] && pairs=
 look=$4
 if [ -z "$look" ]; then

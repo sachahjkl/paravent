@@ -2,8 +2,8 @@
 //! `StartMenuIpc` and their layers in `shell.qml`).
 //!
 //! One piece of state serves the whole shell: the menu has a layer on each screen, but only one
-//! of them is open at a time. The launcher (Super+Shift+D) is the menu's search alone, near the
-//! top of the focused screen. The menu and the launcher are never open together.
+//! of them is open at a time. The launcher (Super+Shift+D) is the menu's search alone, on the
+//! focused screen. The menu and the launcher are never open together.
 //!
 //! The layers:
 //!
@@ -13,6 +13,7 @@
 //!   the catcher, it is not unmapped;
 //! - while the launcher is open: the launcher's panel.
 
+mod appearance;
 mod launcher;
 mod menu;
 mod places;
@@ -23,7 +24,7 @@ mod user_tile;
 pub use user_tile::{user_picture, user_tile};
 
 use crate::settings::settings;
-use crate::theme::{bar_at_top, menu_tile_overhang, theme};
+use crate::theme::{Theme, bar_at_top, bar_theme, menu_tile_overhang, start_is_i3};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -113,8 +114,7 @@ pub fn toggle_launcher(output_name: &str) {
 }
 
 /// The height of a row of the menu, large or compact (the "large icons" setting).
-fn row_height() -> f32 {
-    let t = theme();
+fn row_height(t: Theme) -> f32 {
     if settings().with(|s| s.start_menu_large_icons) {
         t.menu_row_height
     } else {
@@ -124,7 +124,7 @@ fn row_height() -> f32 {
 
 /// The height of the menu's glass, large or compact.
 fn menu_height() -> f32 {
-    let t = theme();
+    let t = appearance::start::theme();
     if settings().with(|s| s.start_menu_large_icons) {
         t.menu_height
     } else {
@@ -188,8 +188,8 @@ fn ipc() {
 
 /// Where the menu's layer stands: on the bar's side, by the screen's left edge, past the bar.
 fn menu_place() -> (Anchor, Margin) {
-    let t = theme();
-    let past_bar = (t.taskbar_height + t.menu_margin).round() as i32;
+    let t = appearance::start::theme();
+    let past_bar = (bar_theme().taskbar_height + t.menu_margin).round() as i32;
     let margin = Margin {
         top: if bar_at_top() { past_bar } else { 0 },
         bottom: if bar_at_top() { 0 } else { past_bar },
@@ -207,7 +207,7 @@ fn menu_place() -> (Anchor, Margin) {
 /// The menu's size: room above the glass for the account picture, which stands over its top
 /// edge.
 fn menu_size() -> (i32, i32) {
-    let t = theme();
+    let t = appearance::start::theme();
     (
         t.menu_width.round() as i32,
         (menu_height() + menu_tile_overhang()).round() as i32,
@@ -235,9 +235,16 @@ fn menu_layer(output: Output) {
             .output(&output)
             .namespace("paravent-start"),
         move || {
+            let i3 = memo(start_is_i3);
             div().size_full().child(show(
                 move || open.get(),
-                move || menu::start_menu(content_name.clone()),
+                move || {
+                    let name = content_name.clone();
+                    dyn_view(move || {
+                        i3.get();
+                        untrack(|| menu::start_menu(name.clone()))
+                    })
+                },
             ))
         },
     );
@@ -278,18 +285,13 @@ fn launcher_layers() {
             return;
         };
         untrack(move || {
-            let screen_height = output.logical_size.height as f32;
-            let top = (screen_height * 0.18).round() as i32;
             let (width, height) = launcher::window_size(&output);
             let content_output = output.clone();
             let layer = open_layer(
                 LayerOptions::new()
                     .layer(Layer::Overlay)
                     .anchor(Anchor::TOP)
-                    .margin(Margin {
-                        top,
-                        ..Default::default()
-                    })
+                    .margin(launcher::window_margin(&output))
                     .size(width, height)
                     .exclusive(Exclusive::Ignore)
                     .keyboard(Keyboard::Exclusive)
@@ -299,6 +301,7 @@ fn launcher_layers() {
             );
             effect(move || {
                 let (width, height) = launcher::window_size(&output);
+                layer.set_margin(launcher::window_margin(&output));
                 layer.set_size(LayerSize::Fixed(width), LayerSize::Fixed(height));
             });
         });

@@ -13,11 +13,11 @@ use super::{
 };
 use crate::paths::asset;
 use crate::settings::settings;
-use crate::theme::{Align, away_from_bar, corner, item_radius, scheme, theme};
-use crate::ui::glyph::{self, Direction};
-use crate::ui::{
-    MenuLine, bar_menu_options, clock_font, font, popup_frame, popup_menu, shell_tooltip,
+use crate::theme::{
+    Align, away_from_bar, bar_is_i3, bar_theme, corner, item_radius, scheme, theme,
 };
+use crate::ui::glyph::{self, Direction};
+use crate::ui::{MenuLine, bar_menu_options, font, popup_frame, popup_menu, shell_tooltip};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -145,31 +145,54 @@ pub fn clock_view(output_name: &str) -> Div {
             .flex_none()
             .whitespace_nowrap()
             .dyn_style(|s| {
-                let t = theme();
-                s.font_family(clock_font())
+                let t = bar_theme();
+                let font = if bar_is_i3() {
+                    super::bar_font()
+                } else {
+                    FontFamily(
+                        format!("{}, {}, {}", t.clock_family, t.font_family, t.font_fallback)
+                            .into(),
+                    )
+                };
+                s.font_family(font)
                     .text_size(t.clock_font_size)
                     .line_height(LineHeight::Px(t.clock_line_height))
                     .text_color(t.text_on_glass)
             })
             .child(text(move || f(&local_time(Every::Minute))))
     };
-    let column = div()
-        .relative()
-        .flex()
-        .flex_col()
-        .items_center()
-        .dyn_style(|s| s.px(theme().clock_padding))
-        .child(line(short_time))
-        .child(line(short_date).dyn_style(|s| {
-            if settings().with(|s| s.show_date) {
-                s
-            } else {
-                s.hidden()
-            }
-        }));
-    let cell = bar_cell(|| theme().clock_width, 0.0, active)
+    let label = dyn_view(move || {
+        let compact = bar_is_i3();
+        let parts = div()
+            .relative()
+            .flex()
+            .items_center()
+            .dyn_style(|s| s.px(bar_theme().clock_padding));
+        if compact {
+            parts
+                .flex_row()
+                .gap(6.0_f32)
+                .child(show(
+                    || settings().with(|s| s.show_date),
+                    move || line(short_date),
+                ))
+                .child(line(short_time))
+        } else {
+            parts
+                .flex_col()
+                .child(line(short_time))
+                .child(line(short_date).dyn_style(|s| {
+                    if settings().with(|s| s.show_date) {
+                        s
+                    } else {
+                        s.hidden()
+                    }
+                }))
+        }
+    });
+    let cell = bar_cell(|| bar_theme().clock_width, 0.0, active)
         .node_ref(anchor)
-        .child(column)
+        .child(label)
         .on_click(move |_| toggle(&opener, Panel::Calendar))
         .on_aux_click(move |e| {
             if e.button == Some(PointerButton::Secondary) {

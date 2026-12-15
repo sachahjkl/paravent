@@ -96,7 +96,7 @@ pub fn view(output_name: String) -> Div {
                 .absolute()
                 .node_ref(orb)
                 .dyn_style(|s| {
-                    let t = theme();
+                    let t = crate::theme::bar_theme();
                     let s = s.left(t.orb_left).w(t.orb_size).h(t.taskbar_height);
                     if bar_at_top() {
                         s.top(0.0)

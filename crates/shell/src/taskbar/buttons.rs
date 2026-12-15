@@ -10,15 +10,16 @@
 //! the Start menu or as a `.desktop` file is pinned where it lands. The other buttons stand
 //! aside meanwhile, as Windows 7 shows it.
 
-use super::Bar;
 use super::launcher_entries::launcher_entry;
+use super::{Bar, bar_corner, bar_item_radius};
 use crate::apps::{
     PROGRAM_MIME, ProgramDrag, WindowGroup, activate_group, dropped_program_id, group_is_current,
     launch, move_button, pin_dropped_at, title_of,
 };
 use crate::settings::{motion, settings};
-use crate::theme::{Align, away_from_bar, bar_at_top, corner, item_radius, theme};
-use crate::ui::{font, horizontal_gradient, shell_icon, shell_tooltip, vertical_gradient};
+use crate::status::bar_font;
+use crate::theme::{Align, away_from_bar, bar_at_top, bar_theme};
+use crate::ui::{horizontal_gradient, shell_icon, shell_tooltip, vertical_gradient};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -112,7 +113,7 @@ impl Row {
         let Some(to) = self.drop_before.get() else {
             return 0.0;
         };
-        let t = theme();
+        let t = bar_theme();
         let from = self.drag_from.get();
         let room = from
             .and_then(|f| self.slots.with(|s| s.get(f).map(|s| s.w)))
@@ -139,7 +140,7 @@ pub(super) fn buttons(bar: Bar) -> Div {
     let available = signal(0.0f32);
     let groups = bar.groups;
     let slots = memo(move || {
-        let t = theme();
+        let t = bar_theme();
         let compact = settings().with(|s| s.taskbar_compact);
         let room = available.get();
         groups.with(|list| {
@@ -223,7 +224,7 @@ pub(super) fn buttons(bar: Bar) -> Div {
         .self_end()
         .overflow_clip()
         .dyn_style(|s| {
-            let t = theme();
+            let t = bar_theme();
             s.h(t.task_button_height)
                 .ml(t.task_button_gap * 2.0)
                 .mb((t.taskbar_height - t.task_button_height) / 2.0)
@@ -278,9 +279,9 @@ pub(super) fn buttons(bar: Bar) -> Div {
 /// so, fading in quickly and out slowly as the glass plates do.
 fn flat_layer(colour: fn() -> Color, shown: impl Fn() -> bool + 'static) -> Div {
     div().absolute().inset(0.0).dyn_style(move |s| {
-        let t = theme();
+        let t = bar_theme();
         let on = shown();
-        s.rounded(corner(item_radius()))
+        s.rounded(bar_item_radius())
             .bg(colour())
             .opacity(if on { 1.0 } else { 0.0_f32 })
             .transition(Transition::ms(motion(if on {
@@ -304,7 +305,7 @@ enum Plate {
 impl Plate {
     /// The gradient's colours, at 0, 0.46, 0.5 and 1, and the light line inside the outline.
     fn colours(self) -> ([Color; 4], Color) {
-        let t = theme();
+        let t = bar_theme();
         match self {
             Plate::Rest => (
                 [
@@ -365,9 +366,9 @@ fn plate(kind: Plate, shown: impl Fn() -> bool + 'static) -> Div {
         .border(1.0_f32)
         .fill(move || glossy(kind.colours().0))
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let on = style_shown() && !t.task_flat;
-            s.rounded(corner((item_radius() - 1.0).max(0.0)))
+            s.rounded(bar_corner((bar_item_radius() - 1.0).max(0.0)))
                 .border_color(kind.colours().1)
                 .opacity(if on { 1.0 } else { 0.0_f32 })
                 .transition(Transition::ms(motion(if on {
@@ -422,7 +423,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         })?;
         launcher_entry(&id)
     });
-    let body_w = move || slot.get().map_or(0.0, |s| s.w) - theme().stack_room;
+    let body_w = move || slot.get().map_or(0.0, |s| s.w) - bar_theme().stack_room;
     let icon = memo(move || group.with(|g| g.as_ref().map(|g| g.icon.clone()).unwrap_or_default()));
     let label = memo(move || {
         group.with(|g| match g {
@@ -444,12 +445,12 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
             .border(1.0_f32)
             .z_index(-1 - i as i32)
             .dyn_style(move |s| {
-                let t = theme();
+                let t = bar_theme();
                 let s = s
                     .left((i + 1) as f32 * 2.0)
                     .w(body_w())
                     .h(t.task_button_height)
-                    .rounded(item_radius())
+                    .rounded(bar_item_radius())
                     .bg(t.button_stack)
                     .border_color(t.button_stack_border);
                 if count.get() > i + 1 && !t.task_flat {
@@ -462,7 +463,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
     // Flat: a thin line right of the button for each other window, each shorter than the last.
     let stack_lines = (0..STACK_EDGES).map(move |i| {
         div().absolute().w(2.0).dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let inset = STACK_LINE_INSET + i as f32 * 2.0;
             let s = s
                 .left(body_w() + 1.0 + i as f32 * 3.0)
@@ -483,11 +484,11 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .bottom(0.0)
         .border(1.0_f32)
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let gone = idle() && !ui.hovered() && !ui.pressed();
             s.w(body_w())
                 .h(t.task_button_height)
-                .rounded(item_radius())
+                .rounded(bar_item_radius())
                 .border_color(if t.task_flat {
                     Color::TRANSPARENT
                 } else {
@@ -507,13 +508,19 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .left(0.0)
         .bottom(0.0)
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let s = s.w(body_w()).h(t.task_button_height);
             if t.task_flat { s } else { s.hidden() }
         })
-        .child(flat_layer(|| theme().task_active, move || current.get()))
-        .child(flat_layer(|| theme().task_hover, hovered))
-        .child(flat_layer(|| theme().task_pressed, move || ui.pressed()))
+        .child(flat_layer(
+            || bar_theme().task_active,
+            move || current.get(),
+        ))
+        .child(flat_layer(|| bar_theme().task_hover, hovered))
+        .child(flat_layer(
+            || bar_theme().task_pressed,
+            move || ui.pressed(),
+        ))
         // Along the bar's outer edge: short and soft for a program with a window open, across
         // the button and bright for the one in front. A pinned program with none has no mark.
         // Square, as Kernel's plates are, lit in its middle and glowing into the button.
@@ -521,7 +528,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
             div()
                 .absolute()
                 .fill(move || {
-                    let t = theme();
+                    let t = bar_theme();
                     let base = if current.get() {
                         t.task_front_mark
                     } else {
@@ -532,7 +539,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                     horizontal_gradient(&[(0.0, edge), (0.5, light), (1.0, edge)])
                 })
                 .dyn_style(move |s| {
-                    let t = theme();
+                    let t = bar_theme();
                     let front = current.get();
                     let width = if front {
                         (body_w() - 2.0 * MARK_INSET).max(0.0)
@@ -570,7 +577,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
             glossy(if urgent { URGENT } else { PROGRESS })
         })
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let entry = shows.get();
             let urgent = entry.is_some_and(|e| e.urgent);
             let share = if urgent {
@@ -580,7 +587,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
             };
             let s = s
                 .h(t.task_button_height - 4.0)
-                .rounded(corner((item_radius() - 1.0).max(0.0)))
+                .rounded(bar_corner((bar_item_radius() - 1.0).max(0.0)))
                 .opacity(PROGRESS_OPACITY)
                 .transition(Transition::ms(motion(t.fade * 2.0)));
             match share {
@@ -604,7 +611,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         })
         .child(shell_icon(
             move || icon.get(),
-            untrack(|| theme().task_icon_size),
+            untrack(|| bar_theme().task_icon_size),
         ));
     let words = move |color: Color, dy: f32| {
         div()
@@ -633,7 +640,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         })
         .child(shell_icon(
             move || icon.get(),
-            untrack(|| theme().task_icon_size),
+            untrack(|| bar_theme().task_icon_size),
         ))
         .child(
             div()
@@ -641,9 +648,9 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                 .flex_1()
                 .min_w(0.0)
                 .dyn_style(move |s| {
-                    let t = theme();
+                    let t = bar_theme();
                     let s = s
-                        .font_family(font())
+                        .font_family(bar_font())
                         .text_size(t.font_size)
                         .h(t.font_size * 1.4);
                     if body_w() > LABEL_ROOM { s } else { s.hidden() }
@@ -668,7 +675,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .font_weight(FontWeight::BOLD)
         .fill(|| vertical_gradient(&[(0.0, BADGE_TOP), (1.0, BADGE_BOTTOM)]))
         .dyn_style(move |s| {
-            let t = theme();
+            let t = bar_theme();
             let left = if icon_only() {
                 body_w() / 2.0 + 2.0
             } else {
@@ -676,8 +683,8 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
             };
             let s = s
                 .left(left)
-                .rounded(corner(BADGE_HEIGHT / 2.0))
-                .font_family(font());
+                .rounded(bar_corner(BADGE_HEIGHT / 2.0))
+                .font_family(bar_font());
             if shows.get().and_then(|e| e.count).is_some_and(|n| n > 0) {
                 s
             } else {
@@ -726,7 +733,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                 bar.preview_on_hover(&visit, || Some(center()));
                 return;
             }
-            let wait = Duration::from_millis(untrack(|| theme().thumb_delay) as u64);
+            let wait = Duration::from_millis(untrack(|| bar_theme().thumb_delay) as u64);
             rest.set(Some(set_timeout(wait, move || {
                 bar.preview_on_hover(&visit, || (!untrack(idle)).then(center));
             })));
@@ -813,7 +820,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                 let shift = index.get().map_or(0.0, |i| row.shift_of(i));
                 s.translate_x(shift)
                     .z_index(0)
-                    .transition(Transition::ms(motion(theme().hover_in)).ease_out())
+                    .transition(Transition::ms(motion(bar_theme().hover_in)).ease_out())
             }
         })
         .children(stack)

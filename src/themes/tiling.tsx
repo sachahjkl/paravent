@@ -12,8 +12,9 @@ import {
 } from "shoji_wm";
 import type { CompositionRenderable } from "shoji_wm/types";
 import { stripLayout } from "../groups";
-import { WIN_RECT } from "../window-manager";
-import { TILING_METRICS, tilingColors, type TilingState } from "./choice";
+import { highlightShadow } from "../highlight";
+import { WIN_MAXIMIZED, WIN_RECT, WIN_TILED } from "../window-manager";
+import { I3_METRICS, tilingColors, type TilingState } from "./choice";
 import { KFONT_TITLE } from "./kernel/metrics";
 import type { TabOptions } from "./tabs";
 
@@ -55,7 +56,7 @@ function TilingTitle({
       direction="row"
       style={{
         width,
-        height: TILING_METRICS.caption,
+        height: I3_METRICS.caption,
         flexGrow: last ? 1 : 0,
         flexShrink: 0,
         alignItems: "center",
@@ -116,6 +117,7 @@ function titleState(
 export function tilingFrame(
   window: WaylandWindow,
   options: TabOptions,
+  clientDecorated = false,
 ): CompositionRenderable {
   const members = options.groups.members(window.id);
   const drop = options.groups.dropOn(window.id);
@@ -131,26 +133,33 @@ export function tilingFrame(
   );
   const rect = window.state[WIN_RECT];
   const tabWidth = computed(
-    () => stripLayout(rect().width, titles.length, TILING_METRICS).width,
+    () => stripLayout(rect().width, titles.length, I3_METRICS).width,
   );
   // ShojiWM snaps each border to its output's physical pixel grid.
   const ruleWidth = computed(
     () => 1 / (outputs()[window.output() ?? ""]?.scale ?? 1),
   );
   const edge = computed(() => ({
-    px: TILING_METRICS.border,
+    px: clientDecorated ? 0 : I3_METRICS.border,
     color: selectedColors()[3],
   }));
+  const grab = computed(() => {
+    if (clientDecorated || window.state[WIN_MAXIMIZED]()) return 0;
+    return window.state[WIN_TILED]() ? 3 : 6;
+  });
+  const corner = computed(() => (grab() === 6 ? 16 : 0));
   return (
     <WindowBorder
-      style={{ background: "#00000000" }}
+      style={{ background: "#00000000", boxShadow: highlightShadow(window) }}
       // ShojiWM sends resize events from the grab band and move events from the rest of the title.
-      interaction={{ resizeHitArea: { edgePx: 3, cornerPx: 0, insetPx: 3 } }}
+      interaction={{
+        resizeHitArea: { edgePx: grab, cornerPx: corner, insetPx: grab },
+      }}
     >
       <Box direction="column" style={{ flexGrow: 1 }}>
         <Box
           direction="row"
-          style={{ height: TILING_METRICS.caption, flexShrink: 0 }}
+          style={{ height: I3_METRICS.caption, flexShrink: 0 }}
         >
           {titles.map(({ id, ghost }, index) => {
             const tab = id === window.id ? window : options.windowOf(id);

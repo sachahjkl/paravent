@@ -36,7 +36,7 @@ pub(super) fn jump_list(
     )
 }
 
-fn lines(group: &WindowGroup) -> Vec<MenuLine> {
+pub(super) fn lines(group: &WindowGroup) -> Vec<MenuLine> {
     let mut lines = Vec::new();
     if let Some(entry) = &group.entry {
         let pinned = pinned_files_for(entry);

@@ -17,7 +17,7 @@
 
 use super::Bar;
 use crate::settings::{Settings, change, motion, settings};
-use crate::theme::{bar_at_top, item_radius, scheme, theme};
+use crate::theme::{bar_at_top, bar_is_i3, bar_theme, item_radius, scheme, theme};
 use crate::ui::{MenuLine, bar_menu_options, cp_link, popup_frame, popup_menu, shell_icon};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -168,7 +168,20 @@ fn hidden_items() -> Vec<TrayItem> {
 
 /// The room an icon takes in the row.
 fn slot() -> f32 {
-    theme().tray_icon_size + ICON_ROOM + ROW_GAP
+    bar_icon_size() + ICON_ROOM + ROW_GAP
+}
+
+fn bar_icon_size() -> f32 {
+    bar_theme().tray_icon_size
+}
+
+fn bar_cell_height() -> f32 {
+    if bar_is_i3() {
+        let t = bar_theme();
+        t.taskbar_height - t.taskbar_padding * 2.0
+    } else {
+        bar_icon_size() + ICON_ROOM
+    }
 }
 
 /// Where among the shown icons a drop at `e` goes.
@@ -288,8 +301,7 @@ pub(super) fn area(bar: Bar) -> Div {
         .opacity(GHOST_OPACITY)
         .pointer_events_none()
         .dyn_style(move |s| {
-            let t = theme();
-            let s = s.w(t.tray_icon_size + ICON_ROOM);
+            let s = s.w(bar_icon_size() + ICON_ROOM);
             match incoming.get() {
                 Some((_, before)) => s.left(before as f32 * slot() - slot()),
                 None => s.hidden(),
@@ -299,7 +311,7 @@ pub(super) fn area(bar: Bar) -> Div {
             let (key, _) = incoming.get()?;
             Some(picture(
                 move || items().into_iter().find(|i| i.key() == key),
-                untrack(|| theme().tray_icon_size),
+                bar_icon_size,
             ))
         }));
     let icons = div()
@@ -320,7 +332,7 @@ pub(super) fn area(bar: Bar) -> Div {
                     let shift = index.get().map_or(0.0, shift_of);
                     s.translate_x(shift)
                         .opacity(if ghosted() { GHOST_OPACITY } else { 1.0 })
-                        .transition(Transition::ms(motion(theme().hover_in)).ease_out())
+                        .transition(Transition::ms(motion(bar_theme().hover_in)).ease_out())
                 })
             }
         }));
@@ -360,7 +372,7 @@ fn arrow(bar: Bar, state: Memo<Arrow>) -> Div {
         .items_center()
         .justify_center()
         .interaction(ui)
-        .dyn_style(|s| s.h(theme().tray_icon_size + ICON_ROOM))
+        .dyn_style(|s| s.h(bar_cell_height()))
         .child(
             div()
                 .absolute()
@@ -371,19 +383,23 @@ fn arrow(bar: Bar, state: Memo<Arrow>) -> Div {
                 .bg(HOVER_ON_GLASS)
                 .dyn_style(move |s| {
                     let lit = ui.hovered() || open.get() || (over.get() && dragging_icon());
-                    s.rounded(item_radius())
+                    s.rounded(super::bar_item_radius())
                         .opacity(if lit { 1.0 } else { 0.0_f32 })
-                        .transition(Transition::ms(motion(theme().fade)))
+                        .transition(Transition::ms(motion(bar_theme().fade)))
                 }),
         )
         .child(
             div()
                 .relative()
                 .text_size(ARROW_GLYPH_SIZE)
-                .dyn_style(|s| s.text_color(theme().text_on_glass))
-                .child(text(
-                    move || if open.get() { "\u{25BC}" } else { "\u{25B2}" },
-                )),
+                .dyn_style(|s| s.text_color(bar_theme().text_on_glass))
+                .child(text(move || {
+                    if open.get() != bar_at_top() {
+                        "\u{25BC}"
+                    } else {
+                        "\u{25B2}"
+                    }
+                })),
         )
         .on_click(move |_| {
             // With all icons shown, the arrow only takes a drop.
@@ -420,10 +436,10 @@ fn grid_width(count: usize) -> f32 {
 /// Where the popover's layer goes: centred over the arrow, kept on the screen, as far from the
 /// arrow as a popup of the bar would be. The arrow stands in the middle of the bar's height.
 fn overflow_margin(bar: &Bar, width: f32) -> Margin {
-    let t = theme();
-    let arrow_height = t.tray_icon_size + ICON_ROOM;
-    let away =
-        ((t.taskbar_height + arrow_height) / 2.0 + t.popup_gap + OVERFLOW_AWAY).round() as i32;
+    let away = ((bar_theme().taskbar_height + bar_cell_height()) / 2.0
+        + theme().popup_gap
+        + OVERFLOW_AWAY)
+        .round() as i32;
     let screen = bar
         .output
         .current()
@@ -612,8 +628,8 @@ fn named_icon(name: &str, theme_path: Option<&str>, pixels: u32) -> Option<PathB
 
 /// An item's picture, `size` logical pixels square: its attention icon while it asks to be
 /// looked at, a name of the icon theme, or the pictures it sends.
-fn picture(item: impl Fn() -> Option<TrayItem> + 'static, size: f32) -> Div {
-    let pixels = memo(move || (size * window_scale().as_f32()).ceil().max(1.0) as u32);
+fn picture(item: impl Fn() -> Option<TrayItem> + 'static, size: fn() -> f32) -> Div {
+    let pixels = memo(move || (size() * window_scale().as_f32()).ceil().max(1.0) as u32);
     // The icon shown: a new item that shows the same icon draws nothing again.
     let shown = memo(move || {
         let item = item()?;
@@ -640,21 +656,25 @@ fn picture(item: impl Fn() -> Option<TrayItem> + 'static, size: f32) -> Div {
         task(move || named_icon(&name, theme_path.as_deref(), pixels))
             .then(move |file| named.set(file));
     });
-    div().flex_none().size(size).child(dyn_view(move || {
-        let icon = shown.get()?;
-        let pixels = pixels.get();
-        Some(match (named.get(), icon.best(pixels)) {
-            (Some(file), _) => img(file)
-                .size(size)
-                .object_fit(ObjectFit::Contain)
-                .into_view(),
-            (None, Some(bitmap)) => bitmap_view(move || Some(bitmap.clone()))
-                .size(size)
-                .object_fit(ObjectFit::Contain)
-                .into_view(),
-            (None, None) => shell_icon(icon.name.clone().unwrap_or_default(), size).into_view(),
-        })
-    }))
+    div()
+        .flex_none()
+        .dyn_style(move |s| s.size(size()))
+        .child(dyn_view(move || {
+            let icon = shown.get()?;
+            let pixels = pixels.get();
+            let size = size();
+            Some(match (named.get(), icon.best(pixels)) {
+                (Some(file), _) => img(file)
+                    .size(size)
+                    .object_fit(ObjectFit::Contain)
+                    .into_view(),
+                (None, Some(bitmap)) => bitmap_view(move || Some(bitmap.clone()))
+                    .size(size)
+                    .object_fit(ObjectFit::Contain)
+                    .into_view(),
+                (None, None) => shell_icon(icon.name.clone().unwrap_or_default(), size).into_view(),
+            })
+        }))
 }
 
 /// The lines of an item's menu, as deep as it goes.
@@ -766,7 +786,11 @@ fn tray_icon(bar: Bar, item: TrayItem, in_taskbar: bool) -> Div {
         dropped,
     };
     let menu_bar = bar.clone();
-    let size = untrack(|| theme().tray_icon_size);
+    let size = if in_taskbar {
+        bar_icon_size
+    } else {
+        || theme().tray_icon_size
+    };
     div()
         .relative()
         .flex_none()
@@ -775,7 +799,11 @@ fn tray_icon(bar: Bar, item: TrayItem, in_taskbar: bool) -> Div {
         .justify_center()
         .node_ref(anchor)
         .interaction(ui)
-        .dyn_style(|s| s.size(theme().tray_icon_size + ICON_ROOM))
+        .dyn_style(move |s| {
+            let width = size() + ICON_ROOM;
+            s.w(width)
+                .h(if in_taskbar { bar_cell_height() } else { width })
+        })
         .child(
             div()
                 .absolute()
@@ -789,10 +817,20 @@ fn tray_icon(bar: Bar, item: TrayItem, in_taskbar: bool) -> Div {
                     } else {
                         scheme().selection
                     };
-                    s.rounded(item_radius())
+                    let radius = if in_taskbar {
+                        super::bar_item_radius()
+                    } else {
+                        item_radius()
+                    };
+                    let fade = if in_taskbar {
+                        bar_theme().fade
+                    } else {
+                        theme().fade
+                    };
+                    s.rounded(radius)
                         .bg(band)
                         .opacity(if ui.hovered() { 1.0 } else { 0.0_f32 })
-                        .transition(Transition::ms(motion(theme().fade)))
+                        .transition(Transition::ms(motion(fade)))
                 }),
         )
         .child(picture(move || now.get(), size).relative())

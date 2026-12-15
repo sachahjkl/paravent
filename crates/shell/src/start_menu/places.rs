@@ -2,13 +2,17 @@
 //! glass (QML `PlaceRow`), Recent Items with its submenu, the jump list of the program under the
 //! pointer in their place, and the power button at the foot.
 
+use super::appearance::{
+    ARC_SELECTED_TEXT,
+    start::{corner, font, row, scheme, theme},
+};
 use super::menu::Menu;
 use super::search::open_file;
 use super::{close, power, row_height};
 use crate::settings::{home, settings};
-use crate::theme::{corner, item_radius, menu_tile_overhang, scheme, theme};
+use crate::theme::{menu_tile_overhang, start_is_i3};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{MenuLine, RowLook, font, menu_row, popup_menu, vertical_gradient};
+use crate::ui::{MenuLine, RowLook, popup_menu, vertical_gradient};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -130,8 +134,17 @@ pub(super) fn places(menu: Menu) -> Div {
         .bottom(1.0)
         .dyn_style(|s| {
             let t = theme();
-            s.top(menu_tile_overhang() + 1.0)
-                .w(t.menu_width - t.menu_programs_width - 2.0)
+            let s = s
+                .top(menu_tile_overhang() + 1.0)
+                .w(t.menu_width - t.menu_programs_width - 2.0);
+            if start_is_i3() {
+                let c = scheme();
+                s.bg(c.places_top)
+                    .border_l(1.0_f32)
+                    .border_color(c.menu_divider)
+            } else {
+                s
+            }
         })
         .child(jump)
         .child(column)
@@ -173,7 +186,12 @@ fn place_column(menu: Menu) -> Div {
         .gap(2.0_f32)
         .dyn_style(|s| {
             let t = theme();
-            s.p(t.menu_padding)
+            let s = s.p(t.menu_padding);
+            if start_is_i3() {
+                s.bottom(t.menu_footer_height).overflow_y_scroll()
+            } else {
+                s
+            }
         })
         .child(div().flex_none().dyn_style(|s| {
             let t = theme();
@@ -186,6 +204,13 @@ fn place_column(menu: Menu) -> Div {
 
 /// An etched line, dark over light, short of both edges.
 fn separator() -> Div {
+    if untrack(start_is_i3) {
+        return div()
+            .flex_none()
+            .h(1.0)
+            .mx(8.0)
+            .dyn_style(|s| s.bg(scheme().menu_divider));
+    }
     let line = |colour: Color| {
         div()
             .h(1.0)
@@ -286,6 +311,28 @@ fn place_line(
 /// the place instead. `on_hover` hears the pointer come and go.
 fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> Div {
     let ui = Interaction::new();
+    if untrack(start_is_i3) {
+        return div()
+            .relative()
+            .flex_none()
+            .flex()
+            .items_center()
+            .px(8.0_f32)
+            .overflow_clip()
+            .whitespace_nowrap()
+            .interaction(ui)
+            .on_hover(on_hover)
+            .dyn_style(move |s| {
+                let c = scheme();
+                let s = s.h(row_height(theme()));
+                if ui.hovered() {
+                    s.bg(c.selection).text_color(ARC_SELECTED_TEXT)
+                } else {
+                    s.text_color(c.text)
+                }
+            })
+            .child(text(label));
+    }
     let band = div()
         .absolute()
         .inset(0.0)
@@ -300,7 +347,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
             vertical_gradient(&[(0.0, f[0]), (0.5, f[1]), (1.0, f[2])])
         })
         .dyn_style(move |s| {
-            let s = s.rounded(item_radius());
+            let s = s.rounded(corner(3.0));
             if ui.hovered() { s } else { s.hidden() }
         })
         // The darker line outside the rim. Placed from inside the band's border, as absolute
@@ -311,7 +358,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
                 .inset(-2.0)
                 .border(1.0_f32)
                 .border_color(BAND_OUTLINE)
-                .dyn_style(|s| s.rounded(corner(item_radius() + 1.0))),
+                .dyn_style(|s| s.rounded(corner(4.0))),
         );
     div()
         .relative()
@@ -319,7 +366,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
         .select_none()
         .interaction(ui)
         .on_hover(on_hover)
-        .dyn_style(|s| s.h(row_height()))
+        .dyn_style(|s| s.h(row_height(theme())))
         .child(band)
         .child(
             div()
@@ -384,7 +431,7 @@ fn jump_list(menu: Menu) -> Div {
         let pinned = crate::apps::pinned_files_for(&app);
         let recent = crate::apps::recent_unpinned(&app);
         let _heading = |label: &'static str| {
-            menu_row(
+            row(
                 "",
                 label,
                 RowLook {
@@ -397,7 +444,7 @@ fn jump_list(menu: Menu) -> Div {
         let file_row = |file: crate::apps::JumpFile, pinned: bool| {
             let (app, path) = (app.clone(), file.path.clone());
             let opened = (app.clone(), path.clone());
-            menu_row(
+            row(
                 crate::apps::file_icon(&file.name),
                 file.name.clone(),
                 RowLook {
@@ -433,8 +480,14 @@ fn jump_list(menu: Menu) -> Div {
         .top(0.0)
         .dyn_style(|s| {
             let t = theme();
-            s.p(t.menu_padding)
-                .pt(t.menu_padding + t.menu_tile_size - menu_tile_overhang())
+            let s = s
+                .p(t.menu_padding)
+                .pt(t.menu_padding + t.menu_tile_size - menu_tile_overhang());
+            if start_is_i3() {
+                s.bottom(t.menu_footer_height).overflow_y_scroll()
+            } else {
+                s
+            }
         })
         .child(list)
 }

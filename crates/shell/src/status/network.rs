@@ -6,8 +6,8 @@
 //! Panel.
 
 use super::{
-    ERROR_RED, Panel, badge, bar_cell, bar_picture, body_text, divider, footer, icon_width,
-    is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
+    ERROR_RED, Panel, badge, bar_cell, bar_picture, body_text, compact_status, divider, footer,
+    icon_width, is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
 use crate::theme::{Align, away_from_bar, field_radius, scheme, theme};
@@ -146,6 +146,11 @@ pub fn icon(output_name: &str) -> Div {
     let cell = bar_cell(icon_width, 2.0, active)
         .node_ref(anchor)
         .child(picture)
+        .child(compact_status(|| match primary() {
+            Some(Primary::Wifi { .. }) => "Wi-Fi",
+            Some(Primary::Wired { .. }) => "Wired",
+            None => "Offline",
+        }))
         .on_click(move |_| super::toggle(&opener, Panel::Network))
         .on_aux_click(move |e| {
             if e.button == Some(PointerButton::Secondary) {

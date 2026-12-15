@@ -65,14 +65,16 @@ and remember the detached window's slot. Escape cancels the gesture and
 restores the original tree and bounds. Super+Shift+Space returns the
 floating window to its slot. Super+F toggles fullscreen in either state.
 
-Draw a compact title strip across the full width.
+By default, use the i3 bar and frame in Tiling. Resolve explicit
+[appearance choices](appearance.md) before measuring the client area.
+For the i3 frame, draw a compact title strip across the full width.
 Use one physical pixel above and below the title, none on its sides. Snap
 the two rules to device pixels even at fractional scale. Start the client
 frame below the strip. Its two-pixel sides and bottom never wrap the title.
 No shadow, rounding or caption buttons. Tabs share one strip. Respect client
 decorations. Floating windows keep their full pointer grips in both modes.
 
-Keep the Tiling palette independent of the Desktop theme. The user can set
+Keep the i3 frame palette independent of the placement mode. The user can set
 the title background, rules, title text and client frame separately for each
 state. The selected tab in an inactive container needs its own state so that
 the user can predict which window will receive focus.

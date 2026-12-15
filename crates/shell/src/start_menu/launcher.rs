@@ -1,5 +1,5 @@
 //! The launcher (Super+Shift+D): the Start menu's search alone, near the top of the focused
-//! screen (QML `Launcher`). The same search and the same rows: type, then Return starts the
+//! screen (QML `Launcher`), or centred in i3. The same search and rows: type, then Return starts the
 //! first program, opens the task or the file, or runs what was typed. Up and Down pick a row;
 //! Escape or a click outside closes it, whatever is typed.
 //!
@@ -13,12 +13,16 @@
 //! so neither a key nor a drag resizes the layer; the rest of it is clear, and a press there
 //! closes the launcher.
 
+use super::appearance::{
+    Surface,
+    launcher::{corner, font, scheme, theme},
+};
 use super::search::{self, Search};
 use super::{close_launcher, row_height};
 use crate::paths::asset;
 use crate::settings::{change, settings};
-use crate::theme::{corner, popup_radius, scheme, theme};
-use crate::ui::{aero_scroll, font, vertical_gradient};
+use crate::theme::{bar_theme, launcher_is_i3};
+use crate::ui::vertical_gradient;
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 
@@ -49,16 +53,29 @@ struct Sizes {
 fn sizes(screen: (f32, f32)) -> Sizes {
     let t = theme();
     let header = t.menu_search_height + FIELD_EXTRA + t.menu_padding * 2.0;
-    let max_list =
-        ((screen.1 * MAX_HEIGHT_SHARE).round() - t.taskbar_height - header - t.menu_padding - 8.0)
-            .max(0.0);
-    let max_width = (screen.0 * MAX_WIDTH_SHARE).round();
+    let max_width = (screen.0 * MAX_WIDTH_SHARE).round().max(1.0);
+    if launcher_is_i3() {
+        let window_height = (screen.1 - 2.0 * center_margin() as f32).max(1.0);
+        return Sizes {
+            header,
+            max_list: (window_height - header - panel_inset()).max(0.0),
+            max_width,
+            window_width: max_width,
+            window_height,
+        };
+    }
+    let max_list = ((screen.1 * MAX_HEIGHT_SHARE).round()
+        - bar_theme().taskbar_height
+        - header
+        - t.menu_padding
+        - 8.0)
+        .max(0.0);
     Sizes {
         header,
         max_list,
         max_width,
         window_width: max_width,
-        window_height: header + t.menu_padding + max_list.max(COMPACT_ROWS * row_height()),
+        window_height: header + t.menu_padding + max_list.max(COMPACT_ROWS * row_height(t)),
     }
 }
 
@@ -76,6 +93,34 @@ pub(super) fn window_size(output: &Output) -> (i32, i32) {
         s.window_width.round() as i32,
         s.window_height.round() as i32,
     )
+}
+
+pub(super) fn window_margin(output: &Output) -> Margin {
+    let top = if launcher_is_i3() {
+        center_margin()
+    } else {
+        (screen_of(output).1 * 0.18).round() as i32
+    };
+    Margin {
+        top,
+        ..Default::default()
+    }
+}
+
+fn center_margin() -> i32 {
+    (bar_theme().taskbar_height + 8.0).round() as i32
+}
+
+fn panel_inset() -> f32 {
+    if launcher_is_i3() {
+        1.0
+    } else {
+        theme().menu_padding
+    }
+}
+
+fn popup_radius() -> f32 {
+    corner(4.0)
 }
 
 /// Which edges of the panel a drag moves.
@@ -105,6 +150,7 @@ impl Edge {
 /// The launcher on a screen, as it is when it opens.
 pub(super) fn launcher(output: Output) -> Div {
     let screen = screen_of(&output);
+    let i3 = memo(launcher_is_i3);
     let sz = memo(move || sizes(screen));
     let search = Search::new();
     let pick = signal(0usize);
@@ -123,7 +169,11 @@ pub(super) fn launcher(output: Output) -> Div {
         let wanted = drag_width
             .get()
             .unwrap_or_else(|| settings().with(|s| s.launcher_width) as f32);
-        wanted.min(sz.get().max_width).max(MIN_WIDTH)
+        if launcher_is_i3() {
+            wanted.max(MIN_WIDTH).min(sz.get().max_width)
+        } else {
+            wanted.min(sz.get().max_width).max(MIN_WIDTH)
+        }
     });
     // The compact panel shows its rows only while typing, as tall as they are.
     let compact_rows = memo(move || {
@@ -131,21 +181,25 @@ pub(super) fn launcher(output: Output) -> Div {
             return 0.0;
         }
         let rows = search.rows.with(Vec::len) + usize::from(search.pick_count.get() == 0);
-        (rows as f32).min(COMPACT_ROWS)
+        let max_rows = if launcher_is_i3() {
+            (sz.get().max_list / row_height(theme())).floor()
+        } else {
+            COMPACT_ROWS
+        };
+        (rows as f32).min(max_rows.min(COMPACT_ROWS))
     });
     let panel_height = memo(move || {
-        let t = theme();
         let s = sz.get();
         if compact.get() {
             let rows = compact_rows.get();
             s.header
                 + if rows > 0.0 {
-                    rows * row_height() + t.menu_padding
+                    rows * row_height(theme()) + panel_inset()
                 } else {
                     0.0
                 }
         } else {
-            s.header + list_height.get() + t.menu_padding
+            s.header + list_height.get() + panel_inset()
         }
     });
     // Each key starts the pick again at the top.
@@ -183,14 +237,15 @@ pub(super) fn launcher(output: Output) -> Div {
         .on_focus_change(move |on| focused.set(on))
         .on_submit(move |_| accept())
         .on_key_down(move |e| {
-            let page = {
-                let shown = if untrack(|| compact.get()) {
-                    untrack(|| compact_rows.get()) * row_height()
+            let page = untrack(|| {
+                let height = row_height(theme());
+                let shown = if compact.get() {
+                    compact_rows.get() * height
                 } else {
-                    untrack(|| list_height.get())
+                    list_height.get()
                 };
-                ((shown / untrack(row_height)).floor() as isize - 1).max(1)
-            };
+                ((shown / height).floor() as isize - 1).max(1)
+            });
             match &e.key {
                 // Escape closes it, typed text or not, as every launcher does.
                 Key::Named(NamedKey::Escape) => {
@@ -246,13 +301,23 @@ pub(super) fn launcher(output: Output) -> Div {
                     c.field_border
                 })
         })
-        .child(
-            img(asset("search.svg"))
-                .size(16.0)
-                .ml(8.0)
+        .child(show(
+            || !launcher_is_i3(),
+            || {
+                img(asset("search.svg"))
+                    .size(16.0)
+                    .ml(8.0)
+                    .flex_none()
+                    .object_fit(ObjectFit::Contain)
+            },
+        ))
+        .child(show(launcher_is_i3, || {
+            div()
                 .flex_none()
-                .object_fit(ObjectFit::Contain),
-        )
+                .ml(10.0)
+                .dyn_style(|s| s.text_color(scheme().menu_heading))
+                .child("drun >")
+        }))
         .child(
             div()
                 .relative()
@@ -267,6 +332,7 @@ pub(super) fn launcher(output: Output) -> Div {
                     query,
                     "Search programs, settings and files, or type a command",
                     || theme().font_size + 2.0,
+                    Surface::Launcher,
                 )),
         );
     let results = div()
@@ -274,22 +340,32 @@ pub(super) fn launcher(output: Output) -> Div {
         .flex()
         .flex_col()
         .dyn_style(move |s| {
-            let t = theme();
+            let inset = panel_inset();
             let s = s
-                .left(t.menu_padding)
-                .right(t.menu_padding)
+                .left(inset)
+                .right(inset)
                 .top(sz.get().header)
-                .bottom(t.menu_padding);
+                .bottom(inset);
             if compact.get() && !search.active() {
                 s.hidden()
             } else {
                 s
             }
         })
-        .child(aero_scroll(search::results(search, pick, close_launcher, false)).flex_1());
-    // The panel is centred, with its top fixed: a side sets the width to twice the pointer's
-    // distance from the middle, the bottom edge sets the list's height from the pointer's
-    // height, a bottom corner both. The edge stays under the pointer.
+        .child(dyn_view(move || {
+            i3.get();
+            untrack(|| {
+                Surface::Launcher
+                    .scroll(search::results(
+                        search,
+                        pick,
+                        close_launcher,
+                        Surface::Launcher,
+                    ))
+                    .flex_1()
+            })
+        }));
+    // Measure a drag from the middle on a centred axis so the edge stays under the pointer.
     let edge = move |which: Edge| {
         let grabbed = move |e: &GrabEvent| {
             let scale = window_scale().as_f32();
@@ -306,8 +382,12 @@ pub(super) fn launcher(output: Output) -> Div {
                         drag_width.set(Some((2.0 * from_middle).round()));
                     }
                     if which.moves_height() {
-                        let t = untrack(theme);
-                        let height = (y - s.header - t.menu_padding).round();
+                        let edge = if untrack(launcher_is_i3) {
+                            2.0 * y - s.window_height
+                        } else {
+                            y
+                        };
+                        let height = (edge - s.header - untrack(panel_inset)).round();
                         drag_list.set(Some(height.clamp(0.0, s.max_list)));
                     }
                 }
@@ -334,18 +414,20 @@ pub(super) fn launcher(output: Output) -> Div {
             }
         };
         let el = div().absolute().grab_threshold(0.0).on_grab(grabbed);
+        // Keep the side resize handle clear of the overlay scrollbar thumb.
+        let side_width = move || if i3.get() { 3.0_f32 } else { EDGE };
         match which {
             Edge::Left => el
                 .left(0.0)
                 .top(0.0)
                 .bottom(0.0)
-                .w(EDGE)
+                .dyn_style(move |s| s.w(side_width()))
                 .cursor(CursorIcon::EwResize),
             Edge::Right => el
                 .right(0.0)
                 .top(0.0)
                 .bottom(0.0)
-                .w(EDGE)
+                .dyn_style(move |s| s.w(side_width()))
                 .cursor(CursorIcon::EwResize),
             Edge::Bottom => el
                 .left(EDGE)
@@ -400,9 +482,15 @@ pub(super) fn launcher(output: Output) -> Div {
         .items_center()
         .select_none()
         .dyn_style(|s| {
-            s.font_family(font())
+            let s = s
+                .font_family(font())
                 .text_size(theme().font_size)
-                .text_color(scheme().text)
+                .text_color(scheme().text);
+            if launcher_is_i3() {
+                s.justify_center()
+            } else {
+                s
+            }
         })
         .on_pointer_down(|_| close_launcher())
         // Escape too when the field does not have the keys (after a click in the list).

@@ -15,16 +15,18 @@
 //! The view is built each time the menu opens, so it opens on its first page with an empty
 //! search box.
 
+use super::appearance::{
+    Surface,
+    start::{corner, font, row, scheme, theme},
+};
 use super::search::{self, Search, app_icon, program_lines};
 use super::{close, places, user_tile};
 use crate::apps::Folder;
 use crate::paths::asset;
 use crate::settings::{motion, settings};
-use crate::theme::{
-    corner, field_radius, menu_radius, menu_tile_overhang, parse_hex, popup_radius, scheme, theme,
-};
+use crate::theme::{menu_tile_overhang, parse_hex, start_is_i3};
 use crate::ui::glyph::Direction;
-use crate::ui::{RowLook, aero_scroll, font, menu_row, vertical_gradient, with_context_menu};
+use crate::ui::{RowLook, vertical_gradient, with_context_menu};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -165,12 +167,15 @@ fn glass() -> Div {
                     ])
                 })
                 .dyn_style(|s| {
-                    s.rounded(menu_radius())
+                    s.rounded(corner(5.0))
                         .border_color(scheme().start_glass_highlight)
                 }),
         )
         .child(div().absolute().inset(1.0).dyn_style(move |s| {
-            let s = s.rounded(menu_radius());
+            let s = s.rounded(corner(5.0));
+            if start_is_i3() {
+                return s.hidden();
+            }
             match tint.get() {
                 (Some(colour), strength) => s.bg(colour).opacity(strength),
                 (None, _) => s.hidden(),
@@ -191,18 +196,27 @@ fn programs(menu: Menu) -> Div {
         let menu = menu.clone();
         show(
             move || !searching.get() && page.get() == Page::Home,
-            move || aero_scroll(home_list(menu.clone())).flex_1(),
+            move || Surface::Start.scroll(home_list(menu.clone())).flex_1(),
         )
     };
     let all = show(
         move || !searching.get() && page.get() == Page::All,
-        move || aero_scroll(folder_list(open_folder)).flex_1(),
+        move || Surface::Start.scroll(folder_list(open_folder)).flex_1(),
     );
     let results = {
         let menu = menu.clone();
         show(
             move || searching.get(),
-            move || aero_scroll(search::results(menu.search, menu.pick, close, true)).flex_1(),
+            move || {
+                Surface::Start
+                    .scroll(search::results(
+                        menu.search,
+                        menu.pick,
+                        close,
+                        Surface::Start,
+                    ))
+                    .flex_1()
+            },
         )
     };
     let list = div()
@@ -226,7 +240,7 @@ fn programs(menu: Menu) -> Div {
                 .mb(4.0)
                 .dyn_style(|s| {
                     s.mx(theme().menu_padding)
-                        .h(super::row_height() + DIVIDER_ROOM)
+                        .h(super::row_height(theme()) + DIVIDER_ROOM)
                 })
                 .child(
                     div()
@@ -241,7 +255,7 @@ fn programs(menu: Menu) -> Div {
                     } else {
                         ("All Programs", Direction::Right)
                     };
-                    menu_row(
+                    row(
                         "",
                         label,
                         RowLook {
@@ -279,13 +293,19 @@ fn programs(menu: Menu) -> Div {
                 .absolute()
                 .inset(-2.0)
                 .bg(PANE_LIGHT_LINE)
-                .dyn_style(|s| s.rounded(corner(popup_radius() + 2.0)))
+                .dyn_style(|s| {
+                    if start_is_i3() {
+                        s.hidden()
+                    } else {
+                        s.rounded(corner(6.0))
+                    }
+                })
                 .child(
                     div()
                         .absolute()
                         .inset(1.0)
                         .bg(PANE_DARK_LINE)
-                        .dyn_style(|s| s.rounded(corner(popup_radius() + 1.0))),
+                        .dyn_style(|s| s.rounded(corner(5.0))),
                 ),
         )
         .child(
@@ -296,7 +316,7 @@ fn programs(menu: Menu) -> Div {
                     let c = scheme();
                     vertical_gradient(&[(0.0, c.menu_top), (1.0, c.menu_bottom)])
                 })
-                .dyn_style(|s| s.rounded(popup_radius())),
+                .dyn_style(|s| s.rounded(corner(4.0))),
         )
         .child(
             div()
@@ -318,7 +338,7 @@ fn program_row(menu: &Menu, app: Application, bold: bool) -> Div {
     let has_arrow = has_jump_list(&app);
     let launched = app.clone();
     let hovered = (menu.clone(), app.clone());
-    let row = menu_row(
+    let row = row(
         app_icon(&app),
         app.name.clone(),
         RowLook {
@@ -413,7 +433,7 @@ fn folder_view(folder: Folder, open_folder: Signal<String>) -> Div {
     };
     let expanded_icon = expanded.clone();
     let expanded_row = expanded.clone();
-    let header = menu_row(
+    let header = row(
         move || {
             let file = if expanded_icon() {
                 "icons/folder-open.png"
@@ -454,7 +474,7 @@ fn folder_view(folder: Folder, open_folder: Signal<String>) -> Div {
 /// A program inside a folder of All Programs.
 fn folder_entry(app: Application) -> Div {
     let launched = app.clone();
-    let row = menu_row(
+    let row = row(
         app_icon(&app),
         app.name.clone(),
         RowLook {
@@ -531,7 +551,7 @@ fn search_box(menu: Menu) -> Div {
             s.mx(t.menu_padding)
                 .mb(t.menu_padding)
                 .h(t.menu_search_height)
-                .rounded(field_radius())
+                .rounded(corner(2.0))
                 .bg(c.field)
                 .border_color(if focused.get() {
                     c.field_focus
@@ -560,6 +580,7 @@ fn search_box(menu: Menu) -> Div {
                     query,
                     "Search programs, or type a command",
                     || theme().font_size,
+                    Surface::Start,
                 )),
         )
 }
@@ -599,13 +620,13 @@ fn avatar(menu: Menu) -> Div {
                 .size(t.menu_tile_size)
         })
         .child(
-            user_tile::user_tile(super::user_picture, tile_size)
+            account_tile(super::user_picture, tile_size)
                 .absolute()
                 .inset(0.0)
                 .dyn_style(move |s| s.opacity(1.0 - place_shown.get().clamp(0.0, 1.0))),
         )
         .child(
-            user_tile::user_tile(
+            account_tile(
                 move || asset(&format!("icons/{}.png", last.get())),
                 tile_size,
             )
@@ -620,4 +641,14 @@ fn avatar(menu: Menu) -> Div {
                 }
             }),
         )
+}
+
+fn account_tile(source: impl Fn() -> std::path::PathBuf + 'static, size: f32) -> Div {
+    if untrack(start_is_i3) {
+        div()
+            .size(size)
+            .child(img(source).size_full().object_fit(ObjectFit::Cover))
+    } else {
+        user_tile::user_tile(source, size)
+    }
 }

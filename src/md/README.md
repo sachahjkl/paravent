@@ -95,8 +95,8 @@ directory that the system already keeps across boots.
   screens asleep, before any frame has brought the windows back).
 - **Window tabs never take a window that draws its own title bar** (client-side decorations):
   our tab strip would sit over or under that bar. The Control Panel's choices cannot lift this.
-- **The look is one setting** (`settings.theme`) that reaches the compositor (frames), the shell
-  (its own widgets) and the GTK theme (`shell/gtk-switch.sh`). Qt takes its palette from GTK.
+- **Appearance is independent of placement.** Resolve the preset and per-part choices
+  before sending the frame and bar styles to the compositor. Qt takes its palette from GTK.
 - **Programs of other projects** (inspecteur, classeur, papier, cliche) fill the desktop's roles
   by default; each role is a command the session can change.
   Keep the released programs' Nixpkgs pins so the desktop uses the same
@@ -111,6 +111,7 @@ directory that the system already keeps across boots.
 - [features/notifications.md](features/notifications.md): opening the right item from notification history.
 
 - [features/placement.md](features/placement.md): drag targets, shake and monitor shortcuts.
+- [features/appearance.md](features/appearance.md): presets, component choices and compact i3 surfaces.
 - [features/tiling.md](features/tiling.md): layout modes, workspace controls and motion profiles.
 - [features/power.md](features/power.md): how the power button follows the system battery.
 - [features/wifi.md](features/wifi.md): nearby networks and keyboard focus in the network panel.

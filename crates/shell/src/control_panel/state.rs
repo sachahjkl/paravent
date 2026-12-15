@@ -22,7 +22,7 @@ pub const PAGES: &[Page] = &[
     },
     Page {
         key: "appearance",
-        title: "Light, dark and glass",
+        title: "Appearance",
         category: "Appearance and Personalization",
     },
     Page {
@@ -313,6 +313,11 @@ pub const TASKS: &[Task] = &[
         text: "Search files from the Start menu",
         page: "files",
         words: "index folders find home",
+    },
+    Task {
+        text: "Choose a look",
+        page: "appearance",
+        words: "appearance preset theme aero kernel i3 frames taskbar start launcher controls applications colors",
     },
     Task {
         text: "Choose light or dark",

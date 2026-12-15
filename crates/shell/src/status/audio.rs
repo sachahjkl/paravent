@@ -3,8 +3,8 @@
 //! device at the top, a vertical slider, the mute button, and the link to the Sound window.
 
 use super::{
-    Panel, bar_cell, bar_picture, footer, icon_width, is_open, lit_row_style, one_line, panel_link,
-    panel_popup, small_text,
+    Panel, bar_cell, bar_picture, compact_status, footer, icon_width, is_open, lit_row_style,
+    one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
 use crate::theme::{Align, away_from_bar, scheme, theme};
@@ -120,6 +120,13 @@ pub fn icon(output_name: &str) -> Div {
             || asset(&format!("speaker-{}.svg", level())),
             2.0,
         ))
+        .child(compact_status(|| {
+            if muted() {
+                "Mute".into()
+            } else {
+                format!("{}%", percent())
+            }
+        }))
         .on_click(move |_| {
             set_devices_open(false);
             super::toggle(&opener, Panel::Volume);

@@ -16,11 +16,10 @@ import type { CompositionRenderable } from "shoji_wm/types";
 import { ATAB, aeroFrame } from "./aero/frame";
 import { KTAB, kernelFrame } from "./kernel/frame";
 import { KCOLOR } from "./kernel/metrics";
-import { frameMetrics, themeName, type ThemeName } from "./choice";
+import { frameMetrics, frameTheme, type ThemeName } from "./choice";
 import { captionTabs, type TabOptions } from "./tabs";
 import { tilingFrame } from "./tiling";
 import { highlightShadow } from "../highlight";
-import { WIN_TILED } from "../window-manager";
 
 /** What a frame is given, whatever the theme. */
 export interface FrameOptions {
@@ -42,16 +41,14 @@ const FRAMES: Record<
 > = {
   aero: aeroFrame,
   kernel: kernelFrame,
+  i3: (window, options) => tilingFrame(window, options.tabs),
 };
 
 export function windowFrame(
   window: WaylandWindow,
   options: FrameOptions,
 ): CompositionRenderable {
-  if (window.state[WIN_TILED]()) {
-    return tilingFrame(window, options.tabs);
-  }
-  return FRAMES[themeName()](window, options);
+  return FRAMES[frameTheme()](window, options);
 }
 
 /**
@@ -77,7 +74,11 @@ export function tabStrip(
   window: WaylandWindow,
   options: TabOptions,
 ): CompositionRenderable {
-  const kernel = themeName() === "kernel";
+  const theme = frameTheme();
+  if (theme === "i3") {
+    return tilingFrame(window, options, true);
+  }
+  const kernel = theme === "kernel";
   const style = kernel ? KTAB : ATAB;
   const band = window.isFocused((on: boolean) =>
     kernel

@@ -347,8 +347,14 @@ pub fn share_settings() {
     });
     crate::settings::follow_look();
     share("theme", || {
-        let name = settings().with(|s| s.theme.clone());
-        json!({ "name": name })
+        use crate::settings::appearance::{Part, resolved};
+        json!({
+            "name": resolved(Part::Frames).key(),
+            "bar": resolved(Part::Bar).key(),
+            "start": resolved(Part::Start).key(),
+            "launcher": resolved(Part::Launcher).key(),
+            "controls": resolved(Part::Controls).key(),
+        })
     });
     share("programs", crate::programs::compositor_programs);
     share("projectionShortcut", || {

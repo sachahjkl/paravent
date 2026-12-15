@@ -1,21 +1,17 @@
 /**
- * The desktop's theme: how window frames are drawn (and, in the shell, every
- * surface of its own). Each theme is a folder of `src/themes`: its metrics, its
- * colours and its frame. The shell sends the Control Panel's choice over its
- * socket (`theme`); every window's frame reads it, so a change draws them all
- * again, and the space a frame takes (`frameMetrics`) follows.
+ * The shell resolves the style of each surface before sending it. The
+ * compositor uses the frame style for drawing and measuring window frames.
  *
  * This file holds the choice and the metrics only: the window manager reads
  * them, and the frames (`frames.tsx`) import the window manager.
  */
-import { signal } from "shoji_wm";
+import { computed, signal } from "shoji_wm";
 import type { TabMetrics } from "../groups";
 import { AERO_METRICS } from "./aero/metrics";
 import { KERNEL_METRICS } from "./kernel/metrics";
 
-export type ThemeName = "aero" | "kernel";
-
-export const THEME_NAMES: readonly ThemeName[] = ["aero", "kernel"];
+export type ThemeName = "aero" | "kernel" | "i3";
+export type ShellSurface = "bar" | "start" | "launcher" | "controls";
 
 /**
  * The room a frame takes around the client surface, and its tab strip
@@ -32,7 +28,7 @@ export interface FrameMetrics extends TabMetrics {
   borderMaximized: number;
 }
 
-export const TILING_METRICS: FrameMetrics = {
+export const I3_METRICS: FrameMetrics = {
   caption: 17,
   captionMaximized: 17,
   border: 2,
@@ -102,34 +98,45 @@ export function setTilingColors(value: unknown): void {
 const METRICS: Record<ThemeName, FrameMetrics> = {
   aero: AERO_METRICS,
   kernel: KERNEL_METRICS,
+  i3: I3_METRICS,
 };
 
-const chosen = signal<ThemeName>("kernel");
+const chosen = signal<Record<"name" | ShellSurface, ThemeName>>({
+  name: "kernel",
+  bar: "kernel",
+  start: "kernel",
+  launcher: "kernel",
+  controls: "kernel",
+});
 
-/** The theme now. Reading it makes the reader draw again on a change. */
-export function themeName(): ThemeName {
-  return chosen();
+export const frameTheme = computed(() => chosen().name);
+
+export function surfaceTheme(surface: ShellSurface): ThemeName {
+  return chosen()[surface];
 }
 
-/** The theme now, without following it. */
-export function themeNamePeek(): ThemeName {
-  return chosen.peek();
+function themeName(value: unknown): ThemeName {
+  return value === "aero" || value === "i3" ? value : "kernel";
 }
 
-/** The shell's choice: `{ name }`, one of THEME_NAMES; anything else is Kernel. */
+/** Apply the shell's resolved appearance in one update. */
 export function setTheme(params: unknown): ThemeName {
-  const name =
+  const styles =
     typeof params === "object" && params !== null
-      ? (params as { name?: unknown }).name
-      : undefined;
-  const theme = THEME_NAMES.includes(name as ThemeName)
-    ? (name as ThemeName)
-    : "kernel";
-  chosen.set(theme);
-  return theme;
+      ? (params as Record<string, unknown>)
+      : {};
+  const name = themeName(styles.name);
+  chosen.set({
+    name,
+    bar: themeName(styles.bar),
+    start: themeName(styles.start),
+    launcher: themeName(styles.launcher),
+    controls: themeName(styles.controls),
+  });
+  return name;
 }
 
 /** The frame's room in the theme now (not followed: a window's rect is read when it moves). */
 export function frameMetrics(): FrameMetrics {
-  return METRICS[chosen.peek()];
+  return METRICS[frameTheme.peek()];
 }

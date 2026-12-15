@@ -5,7 +5,7 @@
 use super::Bar;
 use crate::paths::asset;
 use crate::settings::motion;
-use crate::theme::{is_kernel, theme};
+use crate::theme::{bar_is_i3, bar_is_kernel, bar_scheme, bar_theme};
 use crate::ui::{lighter, vertical_gradient};
 use anti_webui::prelude::*;
 
@@ -27,19 +27,44 @@ const PLATE_HOT: f32 = 1.15;
 
 /// The Start button of the theme in use.
 pub(super) fn start_button(bar: Bar) -> View {
-    let kernel = memo(is_kernel);
+    let style = memo(|| (bar_is_i3(), bar_is_kernel()));
     dyn_view(move || {
         let bar = bar.clone();
-        let kernel = kernel.get();
+        let (compact, kernel) = style.get();
         // Built again for a change of theme only, not for every setting it reads.
         untrack(move || {
-            if kernel {
+            if compact {
+                compact_button(bar)
+            } else if kernel {
                 kernel_plate(bar)
             } else {
                 aero_orb(bar)
             }
         })
     })
+}
+
+fn compact_button(bar: Bar) -> Div {
+    let ui = Interaction::new();
+    let name = bar.name.clone();
+    let button = div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .px(8.0_f32)
+        .focusable()
+        .access(|a| a.role(Role::Button).label("Start"))
+        .interaction(ui)
+        .dyn_style(move |s| {
+            let s = s.h(bar_theme().taskbar_height);
+            if crate::start_menu::is_open_on(&name) || ui.hovered() {
+                s.bg(bar_scheme().selection)
+            } else {
+                s
+            }
+        })
+        .child(crate::status::bar_text("Start"));
+    with_clicks(button, bar)
 }
 
 /// What a click and a right click on the Start button do.
@@ -78,10 +103,10 @@ fn aero_orb(bar: Bar) -> Div {
     let name = bar.name.clone();
     let open = memo(move || crate::start_menu::is_open_on(&name));
     let hot = move || ui.hovered() || open.get();
-    let size = theme().orb_size;
+    let size = bar_theme().orb_size;
     let logo = (size * LOGO_SHARE).round();
     let inset = (size - logo) / 2.0;
-    let fade = move || Transition::ms(motion(theme().fade) * 2);
+    let fade = move || Transition::ms(motion(bar_theme().fade) * 2);
     let orb = div()
         .relative()
         .flex_none()
@@ -121,7 +146,7 @@ fn aero_orb(bar: Bar) -> Div {
                 .dyn_style(move |s| {
                     s.scale(if ui.pressed() { 0.94 } else { 1.0_f32 })
                         .opacity(if hot() { 1.0 } else { 0.92_f32 })
-                        .transition(Transition::ms(motion(theme().fade)))
+                        .transition(Transition::ms(motion(bar_theme().fade)))
                 }),
         )
         .child(layer("start-orb-gloss.svg", size))
@@ -146,7 +171,7 @@ fn kernel_plate(bar: Bar) -> Div {
     let name = bar.name.clone();
     let open = memo(move || crate::start_menu::is_open_on(&name));
     let sunk = move || ui.pressed() || open.get();
-    let t = theme();
+    let t = bar_theme();
     let logo = (t.taskbar_height * PLATE_LOGO_SHARE).round();
     let plate = div()
         .relative()
@@ -159,7 +184,7 @@ fn kernel_plate(bar: Bar) -> Div {
         .select_none()
         .interaction(ui)
         .fill(move || {
-            let t = theme();
+            let t = bar_theme();
             let (top, bottom) = if sunk() {
                 (t.button_pressed_top, t.button_pressed_bottom)
             } else if ui.hovered() {
@@ -181,7 +206,7 @@ fn kernel_plate(bar: Bar) -> Div {
                 .top(0.0)
                 .h(1.0)
                 .dyn_style(move |s| {
-                    let s = s.bg(theme().bar_highlight);
+                    let s = s.bg(bar_theme().bar_highlight);
                     if sunk() { s.hidden() } else { s }
                 }),
         )
@@ -192,7 +217,7 @@ fn kernel_plate(bar: Bar) -> Div {
                 .bottom(0.0)
                 .right(0.0)
                 .w(1.0)
-                .dyn_style(|s| s.bg(theme().bar_edge)),
+                .dyn_style(|s| s.bg(bar_theme().bar_edge)),
         )
         .child(
             img(asset("start-orb-logo.svg"))

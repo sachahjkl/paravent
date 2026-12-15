@@ -26,7 +26,7 @@ import {
 } from "shoji_wm";
 import type { CompositionRenderable } from "shoji_wm/types";
 import type { FrameOptions } from "../frames";
-import { WIN_MAXIMIZED } from "../../window-manager";
+import { WIN_MAXIMIZED, WIN_TILED } from "../../window-manager";
 import { KCOLOR, KFONT_TEXT, KFONT_TITLE, KFRAME } from "./metrics";
 import { captionTabs, type TabStyle } from "../tabs";
 import { highlightShadow } from "../../highlight";
@@ -300,6 +300,9 @@ export function kernelFrame(
 ): CompositionRenderable {
   const focused = window.isFocused;
   const maximized = window.state[WIN_MAXIMIZED];
+  const tiled = window.state[WIN_TILED];
+  const grab = computed(() => (maximized() ? 0 : tiled() ? 3 : 6));
+  const canMaximize = computed(() => !tiled() && window.isResizable());
   const caption = computed(() =>
     maximized() ? KFRAME.captionMaximized : KFRAME.caption,
   );
@@ -410,7 +413,7 @@ export function kernelFrame(
             height={buttonHeight}
             label="Maximize"
             focused={focused}
-            enabled={window.isResizable}
+            enabled={canMaximize}
             onClick={options.onToggleMaximize}
           />
           <CaptionButton
@@ -431,14 +434,17 @@ export function kernelFrame(
     <WindowBorder
       style={{
         borderRadius: computed(() => (maximized() ? 0 : KFRAME.radius)),
-        boxShadow: highlightShadow(window, shadow),
+        boxShadow: highlightShadow(
+          window,
+          computed(() => (tiled() ? [] : shadow())),
+        ),
         background: "#00000000",
       }}
       interaction={{
         resizeHitArea: {
-          edgePx: computed(() => (maximized() ? 0 : 6)),
-          cornerPx: computed(() => (maximized() ? 0 : 16)),
-          insetPx: computed(() => (maximized() ? 0 : 6)),
+          edgePx: grab,
+          cornerPx: computed(() => (maximized() || tiled() ? 0 : 16)),
+          insetPx: grab,
         },
       }}
     >

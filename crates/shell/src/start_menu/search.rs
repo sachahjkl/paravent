@@ -10,6 +10,7 @@
 //! The ranking runs in a task for each query; an answer to an older query is dropped, and the
 //! rows of the last answer stay until the next one comes.
 
+use super::appearance::Surface;
 use crate::apps::{Latest, Program, ProgramIndex};
 use crate::control_panel::state::find_tasks;
 use crate::fuzzy;
@@ -18,7 +19,7 @@ use crate::power::quoted;
 use crate::settings::{home, settings};
 use crate::theme::{item_radius, scheme, theme};
 use crate::ui::{
-    MenuLine, RowLook, marked_text, menu_row, rich_tooltip, shell_icon, with_context_menu,
+    MenuLine, RowLook, marked_text, menu_row_with, rich_tooltip, shell_icon, with_context_menu,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -718,18 +719,18 @@ pub(super) fn program_lines(app: &Application, done: fn()) -> Vec<MenuLine> {
 
 /// The rows of a search: a heading over each group, then its rows, the one picked lit; with
 /// nothing found while typing, "Run “…”", which Return runs. Choosing a row runs `done`.
-/// `program_menus`: a program row has its menu on a right click (the Start menu's).
-pub(super) fn results(search: Search, pick: Signal<usize>, done: fn(), program_menus: bool) -> Div {
+pub(super) fn results(search: Search, pick: Signal<usize>, done: fn(), surface: Surface) -> Div {
     // Keyed: a row whose key stays keeps its node, so that only new rows are built.
     let list = div().flex().flex_col().child(for_each(
         move || search.rows.get(),
         row_key,
-        move |row| result_row(row, pick, done, program_menus),
+        move |row| result_row(row, pick, done, surface),
     ));
     let run = show(
         move || search.active() && search.pick_count.get() == 0,
         move || {
-            menu_row(
+            menu_row_with(
+                surface.rows(),
                 asset("icons/run.png").to_string_lossy().into_owned(),
                 move || {
                     format!(
@@ -763,7 +764,7 @@ fn row_key(row: &Row) -> RowKey {
     (kind, what, row.pick, row.marks.clone(), row.detail.clone())
 }
 
-fn result_row(row: Row, pick: Signal<usize>, done: fn(), program_menus: bool) -> Div {
+fn result_row(row: Row, pick: Signal<usize>, done: fn(), surface: Surface) -> Div {
     let (icon, label) = match &row.found {
         Found::Heading(title) => (String::new(), (*title).to_owned()),
         Found::Program(app) => (app_icon(app), app.name.clone()),
@@ -786,7 +787,8 @@ fn result_row(row: Row, pick: Signal<usize>, done: fn(), program_menus: bool) ->
         }
     });
     let chosen = row.clone();
-    let line = menu_row(
+    let line = menu_row_with(
+        surface.rows(),
         icon,
         label,
         RowLook {
@@ -820,8 +822,8 @@ fn result_row(row: Row, pick: Signal<usize>, done: fn(), program_menus: bool) ->
         choose(&chosen);
         done();
     });
-    match (&row.found, program_menus) {
-        (Found::Program(app), true) => {
+    match (&row.found, surface) {
+        (Found::Program(app), Surface::Start) => {
             let app = app.clone();
             with_context_menu(line, move || program_lines(&app, done))
         }
@@ -941,6 +943,7 @@ pub(super) fn placeholder(
     query: Signal<String>,
     words: &'static str,
     size: impl Fn() -> f32 + 'static,
+    surface: Surface,
 ) -> Div {
     div()
         .absolute()
@@ -951,10 +954,8 @@ pub(super) fn placeholder(
         .whitespace_nowrap()
         .pointer_events_none()
         .dyn_style(move |s| {
-            let s = s
-                .font_family(crate::ui::font())
-                .text_size(size())
-                .text_color(scheme().placeholder);
+            let rows = surface.rows();
+            let s = s.text_size(size()).text_color((rows.scheme)().placeholder);
             if query.with(String::is_empty) {
                 s
             } else {

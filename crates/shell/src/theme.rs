@@ -5,29 +5,80 @@
 //! Every function here reads the settings, so a view that calls it in a reactive closure
 //! (`dyn_style`, `text(move || ..)`, `memo`) follows a change of theme at once.
 
+use crate::settings::appearance::{Look, Part, resolved};
 use crate::settings::{dark, settings};
+use crate::theme_values::{ARC_LAUNCHER, ARC_LAUNCHER_SCHEME, I3, I3_SCHEME};
 use anti_webui::prelude::*;
 
 pub use crate::theme_values::{AERO, AERO_DARK, AERO_LIGHT, KERNEL, KERNEL_SCHEME, Scheme, Theme};
 
 pub fn is_kernel() -> bool {
-    settings().with(|s| s.theme == "kernel")
+    resolved(Part::Controls) != Look::Aero
 }
 
 /// The sizes, colours, faces and timings of the theme in use.
 pub fn theme() -> Theme {
-    if is_kernel() { KERNEL } else { AERO }
+    part_theme(Part::Controls)
 }
 
-/// The colour tokens: Kernel's (always dark), else Aero's light or dark ones.
-pub fn scheme() -> Scheme {
-    if is_kernel() {
-        KERNEL_SCHEME
-    } else if dark() {
-        AERO_DARK
-    } else {
-        AERO_LIGHT
+fn part_theme(part: Part) -> Theme {
+    match resolved(part) {
+        Look::I3 if matches!(part, Part::Start | Part::Launcher) => ARC_LAUNCHER,
+        Look::I3 => I3,
+        Look::Aero => AERO,
+        Look::Kernel => KERNEL,
     }
+}
+
+pub fn scheme() -> Scheme {
+    part_scheme(Part::Controls)
+}
+
+fn part_scheme(part: Part) -> Scheme {
+    match resolved(part) {
+        Look::I3 if matches!(part, Part::Start | Part::Launcher) => ARC_LAUNCHER_SCHEME,
+        Look::I3 => I3_SCHEME,
+        Look::Kernel => KERNEL_SCHEME,
+        Look::Aero if dark() => AERO_DARK,
+        Look::Aero => AERO_LIGHT,
+    }
+}
+
+pub fn bar_theme() -> Theme {
+    part_theme(Part::Bar)
+}
+pub fn bar_scheme() -> Scheme {
+    part_scheme(Part::Bar)
+}
+pub fn bar_is_i3() -> bool {
+    resolved(Part::Bar) == Look::I3
+}
+pub fn bar_is_kernel() -> bool {
+    resolved(Part::Bar) == Look::Kernel
+}
+pub fn start_theme() -> Theme {
+    part_theme(Part::Start)
+}
+pub fn start_scheme() -> Scheme {
+    part_scheme(Part::Start)
+}
+pub fn start_is_i3() -> bool {
+    resolved(Part::Start) == Look::I3
+}
+pub fn start_is_kernel() -> bool {
+    resolved(Part::Start) == Look::Kernel
+}
+pub fn launcher_theme() -> Theme {
+    part_theme(Part::Launcher)
+}
+pub fn launcher_scheme() -> Scheme {
+    part_scheme(Part::Launcher)
+}
+pub fn launcher_is_i3() -> bool {
+    resolved(Part::Launcher) == Look::I3
+}
+pub fn launcher_is_kernel() -> bool {
+    resolved(Part::Launcher) == Look::Kernel
 }
 
 /// A corner's radius: `radius` in Aero, 0 in its square variant, 0 in Kernel (square everywhere). Every
@@ -42,9 +93,6 @@ pub fn corner(radius: f32) -> f32 {
 
 pub fn popup_radius() -> f32 {
     corner(4.0)
-}
-pub fn menu_radius() -> f32 {
-    corner(5.0)
 }
 pub fn item_radius() -> f32 {
     corner(3.0)
@@ -65,7 +113,7 @@ pub fn bar_at_top() -> bool {
 /// desktop (icons, gadgets) keeps out of it.
 pub fn bar_above() -> f32 {
     if bar_at_top() {
-        theme().taskbar_height
+        bar_theme().taskbar_height
     } else {
         0.0
     }
@@ -74,7 +122,7 @@ pub fn bar_below() -> f32 {
     if bar_at_top() {
         0.0
     } else {
-        theme().taskbar_height
+        bar_theme().taskbar_height
     }
 }
 
@@ -84,7 +132,7 @@ pub fn menu_tile_overhang() -> f32 {
     if bar_at_top() {
         0.0
     } else {
-        theme().menu_tile_overhang
+        start_theme().menu_tile_overhang
     }
 }
 

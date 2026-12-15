@@ -270,6 +270,18 @@ export class TilingLayout {
     return true;
   }
 
+  public updateResizeMinimums(
+    minimum: (members: string[], rect: Rect) => Size,
+  ): void {
+    for (const sizes of this.included.values()) {
+      for (const id of sizes.keys()) {
+        const members = this.members.get(id);
+        const rect = this.rectangles.get(id);
+        if (members && rect) sizes.set(id, minimum(members, rect));
+      }
+    }
+  }
+
   public resize(id: string, area: Rect, direction: Direction): boolean {
     for (const [workspace, sizes] of this.included) {
       if (!sizes.has(id)) continue;

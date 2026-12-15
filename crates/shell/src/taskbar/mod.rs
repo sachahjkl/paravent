@@ -15,6 +15,7 @@
 mod buttons;
 mod folders;
 pub(crate) use folders::{pin_folder, pin_line};
+mod i3;
 mod jump_list;
 mod launcher_entries;
 mod media;
@@ -28,7 +29,9 @@ pub(crate) use tray::{items as tray_items, set_tray_visible, tray_visible};
 
 use crate::apps::WindowGroup;
 use crate::settings::{change, motion, settings};
-use crate::theme::{Align, away_from_bar, bar_at_top, parse_hex, theme};
+use crate::theme::{
+    Align, away_from_bar, bar_at_top, bar_is_i3, bar_is_kernel, bar_theme, parse_hex, theme,
+};
 use crate::ui::{MenuLine, popup_menu, vertical_gradient};
 use anti_webui::core::images::Bitmap;
 use anti_webui::core::layer::LayerChange;
@@ -318,6 +321,18 @@ fn bar_anchor() -> Anchor {
     edge | Anchor::LEFT | Anchor::RIGHT
 }
 
+pub(crate) fn bar_item_radius() -> f32 {
+    bar_corner(3.0)
+}
+
+fn bar_corner(radius: f32) -> f32 {
+    if bar_is_i3() || bar_is_kernel() || settings().with(|s| s.square_corners) {
+        0.0
+    } else {
+        radius
+    }
+}
+
 /// Queue the change in the taskbar document before AntiWebUI requests the popup grab.
 /// ShojiWM checks the parent layer's keyboard mode when it handles that grab.
 pub(crate) fn set_network_popup_keyboard(open: bool) {
@@ -334,12 +349,13 @@ pub(crate) fn set_network_popup_keyboard(open: bool) {
 pub fn open(output: Output) {
     install();
     let bar = Bar::new(output.clone(), memo(crate::apps::window_groups));
+    let presentation = memo(|| (bar_is_i3(), bar_is_kernel(), bar_at_top()));
     BARS.with(|bars| bars.borrow_mut().push(bar.clone()));
     {
         let name = bar.name.clone();
         on_cleanup(move || BARS.with(|bars| bars.borrow_mut().retain(|b| b.name != name)));
     }
-    let height = untrack(|| theme().taskbar_height as i32);
+    let height = untrack(|| bar_theme().taskbar_height as i32);
     let layer = open_layer(
         LayerOptions::new()
             .layer(Layer::Top)
@@ -351,14 +367,14 @@ pub fn open(output: Output) {
             .namespace("paravent-taskbar"),
         {
             let bar = bar.clone();
-            move || view(bar)
+            move || view(bar, presentation)
         },
     );
     // The side, the height and the room kept for it, as the theme and the settings say.
     let shape = memo(|| {
         (
             bar_anchor(),
-            theme().taskbar_height as i32,
+            bar_theme().taskbar_height as i32,
             settings().with(|s| s.taskbar_auto_hide),
         )
     });
@@ -393,6 +409,14 @@ pub fn open(output: Output) {
         })
     };
     effect(move || layer.set_input_region(region.get()));
+    let previous = Cell::new(untrack(|| presentation.get()));
+    let closing = bar.clone();
+    effect(move || {
+        let next = presentation.get();
+        if previous.replace(next) != next {
+            closing.close_popups();
+        }
+    });
     thumbnails::follow(bar.clone());
     tray::follow_overflow(bar);
 }
@@ -515,7 +539,7 @@ fn keep_right_press(target: Div) -> Div {
     })
 }
 
-fn view(bar: Bar) -> Div {
+fn view(bar: Bar, presentation: Memo<(bool, bool, bool)>) -> Div {
     bar.hide_preview_when_left();
     let raised = {
         let bar = bar.clone();
@@ -523,8 +547,6 @@ fn view(bar: Bar) -> Div {
     };
     let hover = bar.clone();
     let menu_bar = bar.clone();
-    let closed = bar.clone();
-    let shown = bar.clone();
     let slid = div()
         .absolute()
         .left(0.0)
@@ -532,7 +554,7 @@ fn view(bar: Bar) -> Div {
         .top(0.0)
         .bottom(0.0)
         .dyn_style(move |s| {
-            let height = theme().taskbar_height;
+            let height = bar_theme().taskbar_height;
             let away = height - HIDDEN_STRIP;
             let y = match (raised.get(), bar_at_top()) {
                 (true, _) => 0.0,
@@ -554,27 +576,37 @@ fn view(bar: Bar) -> Div {
                 menu_bar.toggle_context_menu("taskbar", at);
             }
         })
-        .children(glass())
-        .child(contents(bar.clone()))
-        .child(popup_menu(
-            move || shown.context_menu.with(Option::is_some),
-            move || closed.context_menu.set(None),
-            untrack(|| {
-                MenuOptions::new()
-                    .at(bar.context_at)
-                    .placement(away_from_bar(Align::Start))
-                    .gap(theme().popup_gap as i32)
-            }),
-            {
-                let bar = bar.clone();
-                move || {
-                    bar.context_menu
-                        .get_untracked()
-                        .map(context_lines)
-                        .unwrap_or_default()
-                }
+        .dyn_style(|s| {
+            s.bg(if bar_is_i3() {
+                Color::BLACK
+            } else {
+                Color::TRANSPARENT
+            })
+        })
+        .child(show(
+            || !bar_is_i3(),
+            || {
+                div()
+                    .absolute()
+                    .inset(0.0)
+                    .pointer_events_none()
+                    .children(glass())
             },
-        ));
+        ))
+        .child({
+            let bar = bar.clone();
+            dyn_view(move || {
+                let (compact, _, _) = presentation.get();
+                // Child popups capture their placement when the bar builds their anchors.
+                untrack(|| {
+                    div()
+                        .absolute()
+                        .inset(0.0)
+                        .child(contents(bar.clone(), compact))
+                        .child(context_menu(bar.clone()))
+                })
+            })
+        });
     let slid = tray::take_drops(slid, bar.clone());
     div()
         .relative()
@@ -583,6 +615,24 @@ fn view(bar: Bar) -> Div {
         .select_none()
         .on_hover(move |inside| hover.hover(inside))
         .child(slid)
+}
+
+fn context_menu(bar: Bar) -> Show {
+    let open = bar.context_menu;
+    popup_menu(
+        move || open.with(Option::is_some),
+        move || open.set(None),
+        MenuOptions::new()
+            .at(bar.context_at)
+            .placement(away_from_bar(Align::Start))
+            .gap(theme().popup_gap as i32),
+        move || match open.get_untracked() {
+            Some("windows") => i3::window_lines(&bar),
+            Some("active-window") => i3::active_window_lines(&bar),
+            Some(key) => context_lines(key),
+            None => Vec::new(),
+        },
+    )
 }
 
 /// The glass of the bar: light at the top, darkest a little under half way, a slight lift in
@@ -596,7 +646,7 @@ fn glass() -> Vec<Div> {
             .left(0.0)
             .right(0.0)
             .dyn_style(move |s| {
-                let height = theme().taskbar_height;
+                let height = bar_theme().taskbar_height;
                 let middle = (height * BAR_MIDDLE).round();
                 if top {
                     s.top(0.0).h(middle)
@@ -605,7 +655,7 @@ fn glass() -> Vec<Div> {
                 }
             })
             .fill(move || {
-                let t = theme();
+                let t = bar_theme();
                 if top {
                     vertical_gradient(&[
                         (0.0, t.bar_top),
@@ -628,7 +678,10 @@ fn glass() -> Vec<Div> {
             .left(0.0)
             .right(0.0)
             .h(1.0)
-            .dyn_style(move |s| s.top(at(bar_at_top(), theme().taskbar_height)).bg(color()))
+            .dyn_style(move |s| {
+                s.top(at(bar_at_top(), bar_theme().taskbar_height))
+                    .bg(color())
+            })
     };
     vec![
         band(true),
@@ -651,21 +704,21 @@ fn glass() -> Vec<Div> {
             }),
         line(
             |top, h| if top { h - 1.0 } else { 0.0 },
-            || theme().bar_edge,
+            || bar_theme().bar_edge,
         ),
         line(
             |top, h| if top { h - 2.0 } else { 1.0 },
-            || theme().bar_highlight,
+            || bar_theme().bar_highlight,
         ),
         line(
             |top, h| if top { 0.0 } else { h - 1.0 },
-            || theme().bar_bottom_edge,
+            || bar_theme().bar_bottom_edge,
         ),
     ]
 }
 
 /// The Start button, the buttons, and the right hand end.
-fn contents(bar: Bar) -> Div {
+fn contents(bar: Bar, compact: bool) -> Div {
     let end = bar.tray_end;
     // At the bar's right edge, as the buttons take the rest: its width is how far the arrow,
     // its first part, is from the screen's right edge.
@@ -674,7 +727,7 @@ fn contents(bar: Bar) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .dyn_style(|s| s.gap(theme().tray_gap))
+        .dyn_style(|s| s.gap(bar_theme().tray_gap))
         .on_resized(move |width, _| end.set(width))
         .child(tray::area(bar.clone()))
         .child(keep_right_press(
@@ -682,7 +735,7 @@ fn contents(bar: Bar) -> Div {
                 .flex()
                 .flex_row()
                 .items_center()
-                .dyn_style(|s| s.gap(theme().tray_gap))
+                .dyn_style(|s| s.gap(bar_theme().tray_gap))
                 .child(crate::status::area(bar.output.clone()))
                 .child(crate::status::clock(bar.output.clone())),
         ))
@@ -696,16 +749,21 @@ fn contents(bar: Bar) -> Div {
         .flex()
         .flex_row()
         .items_center()
+        .child(compact.then(crate::status::workspaces))
         .child(
             div()
                 .flex_none()
                 .flex()
                 .items_center()
-                .dyn_style(|s| s.ml(theme().orb_left))
+                .dyn_style(|s| s.ml(bar_theme().orb_left))
                 .child(orb::start_button(bar.clone())),
         )
         .child(folders::button(bar.clone()))
-        .child(buttons::buttons(bar))
+        .child(if compact {
+            i3::active_title(bar)
+        } else {
+            buttons::buttons(bar)
+        })
         .child(status)
 }
 
@@ -731,51 +789,63 @@ fn show_desktop(bar: Bar) -> Div {
         .flex_none()
         .interaction(ui)
         .dyn_style(|s| {
-            let t = theme();
+            let t = bar_theme();
             s.w(t.show_desktop_width).h(t.taskbar_height)
         })
-        .child(
-            div()
-                .absolute()
-                .left(2.0)
-                .right(0.0)
-                // The 2 px left free at the desktop's side, where the bar's edge lines are.
-                .dyn_style(|s| {
-                    let (top, bottom) = if bar_at_top() { (0.0, 2.0) } else { (2.0, 0.0) };
-                    s.top(top).bottom(bottom)
-                })
-                .fill(move || {
-                    let c = if ui.hovered() {
-                        SHOW_DESKTOP_HOT
-                    } else {
-                        SHOW_DESKTOP_REST
-                    };
-                    vertical_gradient(&[(0.0, c[0]), (0.5, c[1]), (1.0, c[2])])
-                }),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(0.0)
-                .top(0.0)
-                .bottom(0.0)
-                .w(1.0)
-                .dyn_style(|s| s.bg(theme().button_outline)),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(1.0)
-                .top(0.0)
-                .bottom(0.0)
-                .w(1.0)
-                .dyn_style(|s| s.bg(theme().button_rest_border)),
-        )
+        .focusable()
+        .access(|a| a.role(Role::Button).label("Show the desktop"))
+        .child(show(bar_is_i3, i3::desktop_glyph))
+        .child(show(
+            || !bar_is_i3(),
+            move || {
+                div()
+                    .absolute()
+                    .inset(0.0)
+                    .child(
+                        div()
+                            .absolute()
+                            .left(2.0)
+                            .right(0.0)
+                            // The 2 px left free at the desktop's side, where the bar's edge lines are.
+                            .dyn_style(|s| {
+                                let (top, bottom) =
+                                    if bar_at_top() { (0.0, 2.0) } else { (2.0, 0.0) };
+                                s.top(top).bottom(bottom)
+                            })
+                            .fill(move || {
+                                let c = if ui.hovered() {
+                                    SHOW_DESKTOP_HOT
+                                } else {
+                                    SHOW_DESKTOP_REST
+                                };
+                                vertical_gradient(&[(0.0, c[0]), (0.5, c[1]), (1.0, c[2])])
+                            }),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(0.0)
+                            .top(0.0)
+                            .bottom(0.0)
+                            .w(1.0)
+                            .dyn_style(|s| s.bg(bar_theme().button_outline)),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(1.0)
+                            .top(0.0)
+                            .bottom(0.0)
+                            .w(1.0)
+                            .dyn_style(|s| s.bg(bar_theme().button_rest_border)),
+                    )
+            },
+        ))
         .on_hover(move |inside| {
             hover_stop();
             if inside {
                 if settings().get_untracked().peek {
-                    let wait = Duration::from_millis(untrack(|| theme().peek_delay) as u64);
+                    let wait = Duration::from_millis(untrack(|| bar_theme().peek_delay) as u64);
                     peek.set(Some(set_timeout(wait, || {
                         crate::compositor::send("peek", json!({ "on": true }));
                     })));

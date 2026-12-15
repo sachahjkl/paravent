@@ -18,7 +18,9 @@ use std::sync::mpsc::{Receiver, Sender, SyncSender, channel, sync_channel};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, SystemTime};
 
+pub mod appearance;
 pub mod motion;
+use appearance::{Choices, Look, Part, resolved};
 use motion::{Preset, Profile};
 
 /// A place on the desktop, from the right and top edges of the screen less the bar.
@@ -151,8 +153,8 @@ pub struct Settings {
     pub restore_session: bool,
     pub saved_session: Vec<Value>,
     pub move_between_screens: bool,
-    /// "aero" or "kernel".
-    pub theme: String,
+    pub theme: Look,
+    pub choices: Choices,
     /// The programs the desktop starts, by key (terminal, fileManager, taskManager, clipboard,
     /// screenshot, ...): command lines. A key missing or empty: the session's.
     pub programs: Map<String, Value>,
@@ -280,7 +282,8 @@ impl Default for Settings {
             restore_session: false,
             saved_session: Vec::new(),
             move_between_screens: true,
-            theme: "kernel".into(),
+            theme: Look::Kernel,
+            choices: Choices::default(),
             programs: Map::new(),
             input: Map::new(),
             motion_desktop: Profile::new(Preset::Classic),
@@ -399,6 +402,7 @@ const KEYS: &[&str] = &[
     "savedSession",
     "moveBetweenScreens",
     "theme",
+    "appearance",
     "programs",
     "input",
     "animationSpeed",
@@ -565,7 +569,8 @@ impl Settings {
             s.saved_session = items.iter().take(32).cloned().collect();
         }
         set!(move_between_screens, b("moveBetweenScreens"));
-        set!(theme, st("theme"));
+        s.theme = Look::parse(&v["theme"]).unwrap_or_default();
+        s.choices = Choices::from_json(&v["appearance"]);
         set!(programs, m("programs"));
         set!(input, m("input"));
         s.motion_desktop = Profile::from_json(&v["motionDesktop"], Preset::Classic);
@@ -693,7 +698,8 @@ impl Settings {
             "restoreSession": self.restore_session,
             "savedSession": self.saved_session,
             "moveBetweenScreens": self.move_between_screens,
-            "theme": self.theme,
+            "theme": self.theme.key(),
+            "appearance": self.choices.to_json(),
             "programs": self.programs,
             "input": self.input,
             "animationSpeed": self.motion_desktop.speed,
@@ -1134,19 +1140,19 @@ pub fn set_dark(on: bool) {
     dark_signal().set(on);
     let value = if on { "'prefer-dark'" } else { "'default'" };
     crate::spawn::spawn_detached("dconf", dconf_write(SCHEME_KEY, value));
-    switch_gtk_theme(on, settings().get_untracked().theme.clone());
+    switch_gtk_theme(on, untrack(|| resolved(Part::Applications)));
 }
 
 /// Moves the GTK theme to the light or dark one of `look` (`gtk-switch.sh`), for a change of
 /// light or dark, or of look. The look is passed on: settings.json may not have it yet.
-fn switch_gtk_theme(dark: bool, look: String) {
+fn switch_gtk_theme(dark: bool, look: Look) {
     // The script is looked for on the spawner too: that is a look at the disk.
     crate::spawn::on_spawner(move || {
         let script = crate::paths::shell_file("gtk-switch.sh")?;
         Command::new("sh")
             .arg(script)
             .args(["dconf", GTK_THEME_KEY, if dark { "dark" } else { "light" }])
-            .arg(look)
+            .arg(look.key())
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -1157,7 +1163,7 @@ fn switch_gtk_theme(dark: bool, look: String) {
 
 /// Keeps the GTK theme on the desktop's look: at start, and each time the look changes.
 pub fn follow_look() {
-    let look = memo(|| settings().with(|s| s.theme.clone()));
+    let look = memo(|| resolved(Part::Applications));
     effect(move || {
         let look = look.get();
         switch_gtk_theme(untrack(|| dark_signal().get()), look);
