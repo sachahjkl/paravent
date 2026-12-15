@@ -347,7 +347,10 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
     let arrow = line.kind == Kind::Submenu;
     let lit = move || choosable && enabled && (state.is_lit(i) || state.is_open(i));
     let mark = line.mark;
-    let lead: Option<Div> = if line.has_icon() {
+    let has_icon = line.has_icon();
+    // The row centres the padded box, so two pixels of top padding lower the text by one.
+    let text_padding: f32 = if choosable && has_icon { 2.0 } else { 0.0 };
+    let lead: Option<Div> = if has_icon {
         let icon = line.icon.clone();
         Some(icon_box_with_fallback(
             Rc::new(move || icon.clone()),
@@ -376,6 +379,7 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
     let bold = line.bold;
     let dangerous = line.dangerous;
     let label = div()
+        .pt(text_padding)
         .flex_1()
         .min_w(0.0)
         .pr(ARROW_ROOM)
@@ -448,6 +452,7 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
         let keys = line.keys.clone();
         row.child(
             div()
+                .pt(text_padding)
                 .flex_none()
                 .pr(ARROW_ROOM)
                 .whitespace_nowrap()
