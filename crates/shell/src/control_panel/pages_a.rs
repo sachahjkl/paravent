@@ -47,49 +47,55 @@ fn option(
 
 fn column_editor() -> Div {
     let count = memo(|| settings().with(|s| s.snap_columns as usize));
-    div().child(dyn_view(move || {
-        let n = count.get();
-        if n == 0 {
-            return div();
-        }
-        let weights = memo(|| settings().with(|s| s.column_weights));
-        let fraction =
-            move |i: usize| weights.with(|w| w[i] as f32 / w[..n].iter().sum::<u8>() as f32);
-        let mut preview = row(2.0);
-        let mut controls = page(5.0);
-        for i in 0..n {
-            preview = preview.child(div().h(42.0).dyn_style(move |s| {
-                s.w(420.0 * fraction(i))
-                    .bg(scheme().selection)
-                    .border(1.0_f32)
-                    .border_color(scheme().selection_border)
-            }));
-            controls = controls.child(
-                row(10.0)
-                    .child(note(format!("Zone {}", i + 1)).w(60.0))
-                    .child(slider(
-                        230.0,
-                        move || (weights.get()[i] - 1) as f32 / 9.0,
-                        move |f| {
-                            change(|s| {
-                                s.column_weights[i] = 1 + (9.0 * f.clamp(0.0, 1.0)).round() as u8
-                            })
-                        },
-                    ))
-                    .child(super::note_text(move || {
-                        format!("{:.1}%", 100.0 * fraction(i))
-                    })),
-            );
-        }
-        page(8.0).child(preview).child(controls).child(
-            row(10.0).child(cp_button("Equal widths", || {
-                change(|s| s.column_weights = [5; 5])
-            })),
-        )
-    }))
+    div()
+        .child(dyn_view(move || {
+            let n = count.get();
+            if n == 0 {
+                return div();
+            }
+            let weights = memo(|| settings().with(|s| s.column_weights));
+            let fraction =
+                move |i: usize| weights.with(|w| w[i] as f32 / w[..n].iter().sum::<u8>() as f32);
+            let mut preview = row(2.0).self_stretch().max_w(440.0);
+            let mut controls = page(6.0).self_stretch();
+            for i in 0..n {
+                preview = preview.child(div().h(24.0).dyn_style(move |s| {
+                    s.flex_basis(0.0)
+                        .flex_grow(fraction(i))
+                        .bg(scheme().selection_border)
+                }));
+                let label = format!("Zone {}", i + 1);
+                let binding = Binding::new(
+                    move || f32::from(weights.get()[i]),
+                    move |weight: f32| change(|s| s.column_weights[i] = weight as u8),
+                );
+                controls = controls.child(
+                    row(8.0)
+                        .child(form_label(label.clone()))
+                        .child(
+                            stepped_slider(binding, 1.0, 10.0, 1.0)
+                                .flex_1()
+                                .max_w(230.0)
+                                .access(move |a| a.label(label.clone())),
+                        )
+                        .child(
+                            super::note_text(move || format!("{:.1}%", 100.0 * fraction(i)))
+                                .w(46.0),
+                        ),
+                );
+            }
+            page(8.0)
+                .self_stretch()
+                .child(preview)
+                .child(controls)
+                .child(cp_button("Equal widths", || {
+                    change(|s| s.column_weights = [5; 5])
+                }))
+        }))
+        .self_stretch()
 }
 
-fn input_choice(key: &'static str, label: &str, options: &[&str]) -> Div {
+fn input_choice(key: &'static str, label: &'static str, options: &[&str]) -> Div {
     let len = options.len();
     let selected = Binding::new(
         move || {
@@ -112,14 +118,17 @@ fn input_choice(key: &'static str, label: &str, options: &[&str]) -> Div {
             })
         },
     );
-    row(10.0)
-        .child(note(label.to_owned()).w(212.0))
-        .child(cp_combo(labels(options), selected).w(210.0))
+    form_row(
+        label,
+        cp_combo(labels(options), selected)
+            .w(158.0)
+            .access(move |a| a.label(label)),
+    )
 }
 
 fn repeat_control(
     key: &'static str,
-    label: &str,
+    label: &'static str,
     unit: &'static str,
     default: u64,
     max: u64,
@@ -151,17 +160,21 @@ fn repeat_control(
             .unwrap_or_else(current);
         set(n);
     };
-    let (frame, input) = field(draft, 68.0);
-    flow(10.0)
-        .child(note(label.to_owned()).w(130.0))
-        .child(slider(
-            210.0,
-            move || value.get() as f32 / max as f32,
-            move |x| set((x * max as f32).round() as u64),
-        ))
+    let (frame, input) = field(draft, 48.0);
+    let binding = Binding::new(move || value.get() as f32, move |n: f32| set(n as u64));
+    row(6.0)
+        .self_stretch()
+        .max_w(500.0)
+        .child(form_label(label).mr(2.0))
+        .child(
+            stepped_slider(binding, 0.0, max as f32, 1.0)
+                .flex_1()
+                .access(move |a| a.label(label)),
+        )
         .child(
             frame.child(
                 input
+                    .access(move |a| a.label(format!("{label} ({unit})")))
                     .on_submit(move |_| commit())
                     .on_focus_change(move |focused| {
                         if !focused {
@@ -170,8 +183,11 @@ fn repeat_control(
                     }),
             ),
         )
-        .child(note(unit).w(55.0))
-        .child(cp_link("Reset", false, move || set(default)))
+        .child(note(unit).w(36.0).flex_none())
+        .child(
+            cp_link("Reset", false, move || set(default))
+                .access(move |a| a.label(format!("Reset {label}"))),
+        )
 }
 
 pub fn input_page() -> Div {
@@ -184,77 +200,85 @@ pub fn input_page() -> Div {
         "Faster",
     ];
     let switch = &["System default", "On", "Off"];
-    let section = |icon: &'static str, label: &'static str| {
-        row(8.0)
-            .child(crate::ui::desktop_icon(icon, 24.0))
-            .child(sub_heading(label))
-    };
-    let (test, typing) = field(signal(String::new()), 360.0);
-    page(10.0)
-        .child(heading("Keyboard, Mouse and Touchpad"))
-        .child(section("computer", "Keyboard"))
-        .child(repeat_control(
-            "repeatRate",
-            "Key repeat rate",
-            "keys/s",
-            50,
-            200,
-        ))
-        .child(repeat_control(
-            "repeatDelay",
-            "Repeat delay",
-            "ms",
-            200,
-            2000,
-        ))
+    let (test, typing) = field(signal(String::new()), 158.0);
+    page(18.0)
+        .child(page_title("input"))
         .child(
-            flow(10.0)
-                .child(note("Test repeat").w(130.0))
-                .child(test.child(typing)),
+            group("Keyboard")
+                .child(repeat_control(
+                    "repeatRate",
+                    "Key repeat rate",
+                    "keys/s",
+                    50,
+                    200,
+                ))
+                .child(repeat_control(
+                    "repeatDelay",
+                    "Repeat delay",
+                    "ms",
+                    200,
+                    2000,
+                ))
+                .child(form_row(
+                    "Test repeat",
+                    test.child(typing.access(|a| a.label("Test key repeat"))),
+                ))
+                .child(note(
+                    "Hold a key in the test field. Set the rate to 0 to turn repeat off.",
+                )),
         )
-        .child(note(
-            "Hold a key to test it. Set the rate to 0 to turn repeat off.",
-        ))
-        .child(section("display", "Mouse"))
-        .child(input_choice("speed", "Pointer speed", speed))
-        .child(input_choice(
-            "profile",
-            "Acceleration",
-            &["System default", "Adaptive", "Flat"],
-        ))
-        .child(input_choice("left", "Swap mouse buttons", switch))
-        .child(input_choice("scroll", "Natural scrolling", switch))
-        .child(section("control-panel", "Touchpad"))
-        .child(input_choice("padSpeed", "Pointer speed", speed))
-        .child(input_choice("tap", "Tap to click", switch))
-        .child(input_choice("padScroll", "Natural scrolling", switch))
-        .child(input_choice("typing", "Disable while typing", switch))
-        .child(section("run", "Keyboard shortcuts"))
-        .child(input_choice(
-            "terminal",
-            "Terminal",
-            &["Super+Return", "Ctrl+Alt+T", "Off"],
-        ))
-        .child(input_choice(
-            "files",
-            "File manager",
-            &["Super+E", "Ctrl+Alt+E", "Off"],
-        ))
-        .child(input_choice(
-            "browser",
-            "Browser",
-            &["Super+B", "Ctrl+Alt+B", "Off"],
-        ))
-        .child(input_choice(
-            "run",
-            "Run",
-            &["Super+R", "Ctrl+Alt+R", "Off"],
-        ))
-        .child(input_choice(
-            "tasks",
-            "Task Manager",
-            &["Ctrl+Shift+Escape", "Ctrl+Alt+Escape", "Off"],
-        ))
+        .child(
+            flow(18.0)
+                .items_start()
+                .child(
+                    group("Mouse")
+                        .w(302.0)
+                        .child(input_choice("speed", "Pointer speed", speed))
+                        .child(input_choice(
+                            "profile",
+                            "Acceleration",
+                            &["System default", "Adaptive", "Flat"],
+                        ))
+                        .child(input_choice("left", "Swap mouse buttons", switch))
+                        .child(input_choice("scroll", "Natural scrolling", switch)),
+                )
+                .child(
+                    group("Touchpad")
+                        .w(302.0)
+                        .child(input_choice("padSpeed", "Pointer speed", speed))
+                        .child(input_choice("tap", "Tap to click", switch))
+                        .child(input_choice("padScroll", "Natural scrolling", switch))
+                        .child(input_choice("typing", "Disable while typing", switch)),
+                ),
+        )
+        .child(
+            group("Keyboard shortcuts")
+                .child(input_choice(
+                    "terminal",
+                    "Terminal",
+                    &["Super+Return", "Ctrl+Alt+T", "Off"],
+                ))
+                .child(input_choice(
+                    "files",
+                    "File manager",
+                    &["Super+E", "Ctrl+Alt+E", "Off"],
+                ))
+                .child(input_choice(
+                    "browser",
+                    "Browser",
+                    &["Super+B", "Ctrl+Alt+B", "Off"],
+                ))
+                .child(input_choice(
+                    "run",
+                    "Run",
+                    &["Super+R", "Ctrl+Alt+R", "Off"],
+                ))
+                .child(input_choice(
+                    "tasks",
+                    "Task Manager",
+                    &["Ctrl+Shift+Escape", "Ctrl+Alt+Escape", "Off"],
+                )),
+        )
         .child(row(10.0).child(cp_button("Restore defaults", || {
             change(|s| s.input.clear())
         })))
@@ -262,7 +286,7 @@ pub fn input_page() -> Div {
 
 pub fn gadgets_page() -> Div {
     let mut list = page(14.0)
-        .child(heading("Desktop Gadgets"))
+        .child(page_title("gadgets"))
         .child(note(
             "Drag a gadget to move it. Turn it off to stop updates.",
         ))
@@ -295,10 +319,10 @@ pub fn gadgets_page() -> Div {
                     error.set(String::new());
                 }
             };
-            let (frame, input) = field(value, 285.0);
+            let (frame, input) = field(value, 210.0);
             list = list
                 .child(
-                    row(8.0)
+                    flow(8.0)
                         .ml(44.0)
                         .child(frame.child(input.on_submit(move |_| apply())))
                         .child(cp_button(action, apply)),
@@ -314,70 +338,51 @@ pub fn gadgets_page() -> Div {
 
 pub fn placement_page() -> Div {
     page(18.0)
-        .child(heading("Window Placement"))
+        .child(page_title("placement"))
         .child(
-            row(12.0)
-                .child(note("Layout mode:"))
-                .child(cp_combo(
-                    labels(&["Desktop", "Tiling"]),
-                    Binding::new(
-                        || usize::from(crate::compositor::layout_mode()),
-                        |index| set_tiling(index == 1),
-                    ),
+            group("Layout and workspaces")
+                .child(form_row(
+                    "Layout mode",
+                    cp_combo(
+                        labels(&["Desktop", "Tiling"]),
+                        Binding::new(
+                            || usize::from(crate::compositor::layout_mode()),
+                            |index| set_tiling(index == 1),
+                        ),
+                    )
+                    .w(158.0)
+                    .access(|a| a.label("Layout mode")),
+                ))
+                .child(show(
+                    || crate::compositor::active_workspace().is_some(),
+                    workspace_controls,
+                ))
+                .child(show(
+                    || !settings().with(|s| s.tiling) && !crate::compositor::layout_mode(),
+                    || {
+                        check_with_help(
+                            "Ten virtual desktops",
+                            setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
+                            "Super+W opens the overview. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the active window.",
+                        )
+                    },
                 )),
         )
-        .child(show(
-            || crate::compositor::active_workspace().is_some(),
-            workspace_controls,
-        ))
         .child(tiling_controls())
-        .child(option(
-            "folder",
-            "Restore a saved session at sign-in",
-            setting(|s| s.restore_session, |s,v| s.restore_session=v),
-            "Reopen installed programs in their saved positions and tab groups. Programs manage their own documents.",
-        ))
-        .child(crate::session::controls())
-        .child(option(
-            "pictures",
-            "Pinned live preview",
-            setting(|s| s.pinned_preview, |s, v| s.pinned_preview = v),
-            "Right-click a taskbar thumbnail to keep a live preview in a corner. Click the preview to activate its window.",
-        ))
-        .child(show(
-            || !settings().with(|s| s.tiling) && !crate::compositor::layout_mode(),
-            || {
-                option(
-                    "computer",
-                    "Ten virtual desktops",
-                    setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
-                    "Super+W shows the desktop overview. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
-                )
-            },
-        ))
-        .child(option(
-            "display",
-            "Flip 3D",
-            setting(|s| s.flip_3d, |s, v| s.flip_3d = v),
-            "Hold Super and press Tab to browse windows. Release Super to switch. Press Esc to cancel.",
-        ))
-        .child(option(
-            "display",
-            "Allow Always on top and window opacity",
-            setting(|s| s.window_effects, |s, v| s.window_effects = v),
-            "Right-click a taskbar thumbnail to change one window. Turn this off to reset all windows.",
-        ))
-        .child(option(
-            "display",
-            "Snap to quarters at screen corners",
-            setting(|s| s.snap_corners, |s, v| s.snap_corners = v),
-            "Drag a window to a corner. Release it when the preview fits.",
-        ))
         .child(
-            row(12.0)
-                .child(crate::ui::desktop_icon("control-panel", 32.0))
-                .child(note("Columns along the bottom edge:"))
-                .child(
+            group("Snap zones")
+                .child(check_with_help(
+                    "Snap to quarters at screen corners",
+                    setting(|s| s.snap_corners, |s, v| s.snap_corners = v),
+                    "Drag a window to a corner. Release it when the preview fits.",
+                ))
+                .child(check_with_help(
+                    "Suggest windows for the other half",
+                    setting(|s| s.snap_suggestions, |s, v| s.snap_suggestions = v),
+                    "Snap a window to the left or right. Choose a thumbnail or press Esc to leave the space free.",
+                ))
+                .child(form_row(
+                    "Bottom columns",
                     cp_combo(
                         labels(&["Off", "Two", "Three", "Four", "Five"]),
                         choice(
@@ -386,31 +391,51 @@ pub fn placement_page() -> Div {
                             |s, v| s.snap_columns = v,
                         ),
                     )
-                    .w(100.0),
-                ),
+                    .w(158.0)
+                    .access(|a| a.label("Bottom-edge columns")),
+                ))
+                .child(column_editor()),
         )
-        .child(column_editor())
-        .child(option(
-            "display",
-            "Suggest windows for the other half of the screen",
-            setting(|s| s.snap_suggestions, |s, v| s.snap_suggestions = v),
-            "Snap a window to the left or right. Choose a thumbnail or press Escape to leave the space free.",
-        ))
-        .child(option(
-            "computer",
-            "Move windows between screens",
-            setting(
-                |s| s.move_between_screens,
-                |s, v| s.move_between_screens = v,
-            ),
-            "Press Super+Shift+Left or Super+Shift+Right to move the active window.",
-        ))
-        .child(option(
-            "run",
-            "Shake a title bar to minimize other windows",
-            setting(|s| s.shake_window, |s, v| s.shake_window = v),
-            "Shake it again or press Super+Home to bring them back.",
-        ))
+        .child(
+            group("Window actions")
+                .child(check_with_help(
+                    "Move windows between screens",
+                    setting(
+                        |s| s.move_between_screens,
+                        |s, v| s.move_between_screens = v,
+                    ),
+                    "Press Super+Shift+Left or Right to move the active window.",
+                ))
+                .child(check_with_help(
+                    "Shake a title bar to minimize other windows",
+                    setting(|s| s.shake_window, |s, v| s.shake_window = v),
+                    "Shake it again or press Super+Home to bring the windows back.",
+                ))
+                .child(check_with_help(
+                    "Flip 3D",
+                    setting(|s| s.flip_3d, |s, v| s.flip_3d = v),
+                    "Hold Super and press Tab to browse windows. Release Super to switch. Press Esc to cancel.",
+                ))
+                .child(check_with_help(
+                    "Pinned live preview",
+                    setting(|s| s.pinned_preview, |s, v| s.pinned_preview = v),
+                    "Right-click a taskbar thumbnail to pin its preview. Click the preview to activate the window.",
+                ))
+                .child(check_with_help(
+                    "Allow Always on top and window opacity",
+                    setting(|s| s.window_effects, |s, v| s.window_effects = v),
+                    "Right-click a taskbar thumbnail to change one window. Turn this off to reset all windows.",
+                )),
+        )
+        .child(
+            group("Saved session")
+                .child(check_with_help(
+                    "Restore the saved session at sign-in",
+                    setting(|s| s.restore_session, |s, v| s.restore_session = v),
+                    "Reopen installed programs in their saved positions and tab groups. Programs manage their own documents.",
+                ))
+                .child(crate::session::controls().ml(24.0)),
+        )
 }
 
 fn workspace_controls() -> Div {
@@ -420,7 +445,6 @@ fn workspace_controls() -> Div {
     );
     page(8.0)
         .self_stretch()
-        .child(sub_heading("Workspaces"))
         .child(flow(10.0).child(for_each(
             crate::compositor::occupied_workspaces,
             |index| *index,
@@ -441,24 +465,27 @@ fn tiling_controls() -> Div {
             s.tiling_outer_gap = gap;
         });
     };
-    page(8.0)
-        .self_stretch()
-        .child(sub_heading("Tiling"))
-        .child(row(12.0).child(note("Focus:")).child(cp_combo(
-            labels(&["Pointer", "Click"]),
-            choice(
-                vec![true, false],
-                |s| s.tiling_focus_follows_mouse,
-                |s, value| s.tiling_focus_follows_mouse = value,
-            ),
-        )))
+    group("Tiling")
+        .child(form_row(
+            "Window focus",
+            cp_combo(
+                labels(&["Pointer", "Click"]),
+                choice(
+                    vec![true, false],
+                    |s| s.tiling_focus_follows_mouse,
+                    |s, value| s.tiling_focus_follows_mouse = value,
+                ),
+            )
+            .w(158.0)
+            .access(|a| a.label("Window focus")),
+        ))
         .child(tiling_gap_slider(
             "Between tiles",
             |s| s.tiling_inner_gap,
             |s, gap| s.tiling_inner_gap = gap,
         ))
         .child(tiling_gap_slider(
-            "Around the work area",
+            "Outer gap",
             |s| s.tiling_outer_gap,
             |s, gap| s.tiling_outer_gap = gap,
         ))
@@ -480,9 +507,14 @@ fn tiling_gap_slider(
         move || settings().with(get) as f32,
         move |value: f32| change(|s| set(s, value.round() as u32)),
     );
-    flow(8.0)
-        .child(note(label).w(125.0))
-        .child(stepped_slider(binding, 0.0, TILING_GAP_MAX as f32, 1.0).w(144.0))
+    row(8.0)
+        .self_stretch()
+        .child(form_label(label))
+        .child(
+            stepped_slider(binding, 0.0, TILING_GAP_MAX as f32, 1.0)
+                .w(158.0)
+                .access(move |a| a.label(label)),
+        )
         .child(super::note_text(move || format!("{} px", settings().with(get))).w(44.0))
 }
 
@@ -544,15 +576,15 @@ fn i3_palette() -> Div {
         change(move |s| s.tiling_colors = colors);
     };
 
-    let mut editor = page(10.0)
-        .self_stretch()
-        .child(sub_heading("i3 Frame Colors"));
+    let mut editor = group("i3 frame colors").gap(10.0_f32);
     for (state, fields) in STATES.into_iter().zip(drafts) {
-        let mut colors = flow(10.0);
+        let mut colors = flow(8.0);
         for (part, value) in PARTS.into_iter().zip(fields) {
             let (frame, input) = field(value, 106.0);
             colors = colors.child(
                 page(4.0)
+                    .w(142.0)
+                    .flex_none()
                     .child(
                         row(4.0)
                             .child(div().size(10.0).border(1.0_f32).dyn_style(move |s| {
@@ -576,7 +608,7 @@ fn i3_palette() -> Div {
         editor = editor.child(
             page(4.0)
                 .self_stretch()
-                .child(sub_heading(state))
+                .child(label_text(state))
                 .child(colors),
         );
     }
@@ -598,13 +630,10 @@ fn i3_palette() -> Div {
 }
 
 pub fn files_page() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(18.0_f32)
-        .child(heading("Files and Folders"))
-        .child(option(
-            "downloads",
+    page(18.0)
+        .child(page_title("files"))
+        .child(group("Transfers")
+        .child(check_with_help(
             "Track desktop file transfers",
             setting(
                 |s| s.transfers,
@@ -617,25 +646,23 @@ pub fn files_page() -> Div {
             ),
             "Keep a list of copies, moves, archives and downloads for this session.",
         ))
-        .child(show(|| settings().with(|s| s.transfers), transfer_controls))
-        .child(option(
-            "pictures",
+        .child(show(|| settings().with(|s| s.transfers), transfer_controls)))
+        .child(group("File actions")
+        .child(check_with_help(
             "Preview desktop files with Space",
             setting(|s| s.quick_look, |s, v| s.quick_look = v),
             "Select a picture or text file. Press Space again or Escape to close the preview.",
         ))
-        .child(option(
-            "recycle-bin-full",
-            "Open the desktop Recycle Bin in its own window",
+        .child(check_with_help(
+            "Open the Recycle Bin in its own window",
             setting(|s| s.recycle_view, |s, v| s.recycle_view = v),
             "See the original location and deletion date. Turn this off to use your file manager.",
         ))
-        .child(option(
-            "documents",
+        .child(check_with_help(
             "Search files and folders from the Start menu",
             setting(|s| s.file_search, |s, v| s.file_search = v),
             "Search visible names in your home folder. The index stays in memory.",
-        ))
+        )))
 }
 
 fn transfer_controls() -> Div {
@@ -649,15 +676,23 @@ fn transfer_controls() -> Div {
         }
     };
     page(8.0)
-        .child(sub_heading("File transfers"))
+        .self_stretch()
         .child(
             row(8.0)
-                .child(note("HTTPS URL:"))
-                .child(frame.child(input.on_submit(move |_| start())))
+                .self_stretch()
+                .max_w(440.0)
+                .child(
+                    frame.flex_1().min_w(0.0).child(
+                        input
+                            .placeholder("HTTPS URL")
+                            .access(|a| a.label("HTTPS URL"))
+                            .on_submit(move |_| start()),
+                    ),
+                )
                 .child(cp_button("Download", start)),
         )
         .child(
-            row(8.0)
+            flow(8.0)
                 .child(cp_button("Open Downloads", || {
                     crate::apps::open_path(&crate::apps::user_dir("DOWNLOAD", "Downloads"))
                 }))
@@ -705,14 +740,43 @@ fn page(gap: f32) -> Div {
     div().flex().flex_col().items_start().gap(gap)
 }
 
+fn page_title(key: &str) -> Div {
+    heading(super::state::page_info(key).title)
+}
+
 /// Controls side by side, centred on their middle line.
 fn row(gap: f32) -> Div {
     div().flex().flex_row().items_center().gap(gap)
 }
 
 /// Controls side by side that wrap to the next line when the page is narrow.
-fn flow(gap: f32) -> Div {
+pub(super) fn flow(gap: f32) -> Div {
     row(gap).flex_wrap().self_stretch()
+}
+
+pub(super) fn group(label: &'static str) -> Div {
+    page(6.0)
+        .self_stretch()
+        .access(move |a| a.role(Role::Group).label(label))
+        .child(sub_heading(label).pt(0.0_f32).self_stretch())
+}
+
+fn form_label(label: impl Into<String>) -> Div {
+    div().w(136.0).flex_none().child(label_text(label.into()))
+}
+
+fn form_row(label: &'static str, control: Div) -> Div {
+    row(8.0)
+        .self_stretch()
+        .child(form_label(label))
+        .child(control)
+}
+
+fn check_with_help(label: &'static str, binding: Binding<bool>, help: &'static str) -> Div {
+    page(3.0)
+        .self_stretch()
+        .child(cp_check(label, binding))
+        .child(note(help).ml(24.0).self_stretch())
 }
 
 /// A note as wide as the page, which wraps.
@@ -758,73 +822,6 @@ pub(super) fn field(value: Signal<String>, width: f32) -> (Div, TextInput) {
     (frame, input)
 }
 
-/// How far the pointer can be beside a slider's track and still move it.
-const SLIDER_REACH: f32 = 6.0;
-/// The height of a slider, and of its knob.
-const SLIDER_HEIGHT: f32 = 24.0;
-const KNOB: (f32, f32) = (10.0, 20.0);
-
-/// A track `width` wide with a knob on it at `fraction` (0 to 1); pressing or dragging along it
-/// calls `set` with the fraction under the pointer.
-fn slider(width: f32, fraction: impl Fn() -> f32 + 'static, set: impl Fn(f32) + 'static) -> Div {
-    let ui = Interaction::new();
-    let held = signal(false);
-    let lit = move || ui.hovered() || held.get();
-    let track = div()
-        .absolute()
-        .left(SLIDER_REACH)
-        .top((SLIDER_HEIGHT - 4.0) / 2.0)
-        .w(width)
-        .h(4.0)
-        .border(1.0_f32)
-        .dyn_style(|s| {
-            let c = scheme();
-            s.rounded(corner(2.0))
-                .bg(c.field)
-                .border_color(c.field_border)
-        });
-    let knob = div()
-        .absolute()
-        .top((SLIDER_HEIGHT - KNOB.1) / 2.0)
-        .w(KNOB.0)
-        .h(KNOB.1)
-        .border(1.0_f32)
-        .fill(move || {
-            let c = scheme();
-            let [top, bottom] = if ui.hovered() {
-                [c.button_hot_top, c.button_hot_bottom]
-            } else {
-                [c.button_top, c.button_bottom]
-            };
-            vertical_gradient(&[(0.0, top), (1.0, bottom)])
-        })
-        .dyn_style(move |s| {
-            let c = scheme();
-            let at = fraction().clamp(0.0, 1.0) * width;
-            s.left(SLIDER_REACH + at - KNOB.0 / 2.0)
-                .rounded(corner(2.0))
-                .border_color(if lit() { c.field_focus } else { c.field_border })
-        });
-    div()
-        .relative()
-        .flex_none()
-        .w(width + 2.0 * SLIDER_REACH)
-        .h(SLIDER_HEIGHT)
-        .select_none()
-        .interaction(ui)
-        .grab_threshold(0.0)
-        .on_grab(move |e| match e.phase {
-            GrabPhase::Start | GrabPhase::Move => {
-                held.set(true);
-                let x = e.local.x / window_scale().as_f32() - SLIDER_REACH;
-                set((x / width).clamp(0.0, 1.0));
-            }
-            GrabPhase::End | GrabPhase::Cancel => held.set(false),
-        })
-        .child(track)
-        .child(knob)
-}
-
 // ----- light, dark and glass -------------------------------------------------------------------
 
 /// The small window each light or dark choice shows: its outline, its caption's gradient, its
@@ -839,7 +836,7 @@ const ERROR_TEXT: Color = rgb(0xc42b1c);
 const SWATCH_GLASS: [Color; 2] = [rgb(0x7fa3c4), rgb(0x1d3550)];
 /// How strongly a swatch shows its colour over the glass.
 const SWATCH_TINT: f32 = 0.75;
-const SWATCH_SIZE: f32 = 40.0;
+const SWATCH_SIZE: f32 = 34.0;
 
 /// The colours of the glass, by value ("" for the plain glass) and name.
 const GLASS_COLOURS: &[(&str, &str)] = &[
@@ -870,8 +867,8 @@ const BLUR_LEVELS: &[(i64, &str)] = &[
 ];
 
 /// The range of the colour's intensity.
-const STRENGTH_LOW: f64 = 0.1;
-const STRENGTH_HIGH: f64 = 0.9;
+const STRENGTH_LOW: f32 = 10.0;
+const STRENGTH_HIGH: f32 = 90.0;
 
 const DCONF_SCHEME_KEY: &str = "/org/gnome/desktop/interface/color-scheme";
 
@@ -910,33 +907,37 @@ fn system_scheme_available() -> bool {
     })
 }
 
-/// Presets, component styles and settings for specific looks.
-pub fn appearance_page() -> Div {
-    page(12.0)
-        .child(heading("Appearance"))
-        .child(super::appearance::looks())
-        .child(sub_heading("System color scheme"))
+fn color_scheme_controls() -> Div {
+    group("System color scheme")
         .child(
-            flow(18.0)
+            flow(8.0)
                 .child(scheme_choice("light", "Light"))
                 .child(scheme_choice("dark", "Dark"))
-                .child(scheme_choice("sun", "Automatic (sunrise and sunset)")),
+                .child(scheme_choice("sun", "Follow the sun")),
         )
         .child(show(
             || settings().with(|s| s.color_scheme_mode == "sun"),
-            || wide_note(sun_note()),
+            || super::note_text(sun_note).self_stretch(),
         ))
         .child(show(
             || !system_scheme_available(),
             || {
                 wide_note(
-                    "dconf could not be reached, so programs will not see this choice; only \
-                     this desktop will, until it restarts. On NixOS: programs.dconf.enable = \
-                     true (the Paravent module of nixconfig sets it).",
+                    "Programs will not see this choice because dconf is unavailable. \
+                     The desktop uses it until restart. On NixOS, set programs.dconf.enable = true.",
                 )
                 .dyn_style(|s| s.text_color(ERROR_TEXT))
             },
         ))
+}
+
+/// Presets, component styles and settings for specific looks.
+pub fn appearance_page() -> Div {
+    page(18.0)
+        .child(page_title("appearance"))
+        .child(super::appearance::presets())
+        .child(super::appearance::individual_styles())
+        .child(color_scheme_controls())
         .child(show(
             || {
                 uses_aero(&[
@@ -947,11 +948,12 @@ pub fn appearance_page() -> Div {
                     Part::Controls,
                 ])
             },
-            aero_corners,
-        ))
-        .child(show(
-            || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
-            aero_glass,
+            || {
+                group("Aero").child(aero_corners()).child(show(
+                    || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
+                    aero_glass,
+                ))
+            },
         ))
         .child(i3_palette())
 }
@@ -962,23 +964,19 @@ fn uses_aero(parts: &[Part]) -> bool {
 
 fn aero_corners() -> Div {
     let corners = setting(|s| s.square_corners, |s, v| s.square_corners = v);
-    page(8.0)
-        .self_stretch()
-        .child(sub_heading("Aero Corners"))
-        .child(
-            flow(16.0)
-                .child(cp_radio("Rounded", corners, false))
-                .child(cp_radio("Square", corners, true)),
-        )
+    flow(8.0).child(form_label("Corners")).child(
+        row(14.0)
+            .child(cp_radio("Rounded", corners, false))
+            .child(cp_radio("Square", corners, true)),
+    )
 }
 
 fn aero_glass() -> Div {
     page(8.0)
         .self_stretch()
-        .child(sub_heading("Aero Glass"))
-        .child(wide_note("More blur increases graphics load."))
+        .child(form_label("Glass blur"))
         .child(
-            flow(16.0).children(BLUR_LEVELS.iter().map(|&(level, label)| {
+            flow(12.0).children(BLUR_LEVELS.iter().map(|&(level, label)| {
                 cp_radio(
                     label,
                     setting(|s| s.glass_blur, |s, v| s.glass_blur = v),
@@ -986,6 +984,7 @@ fn aero_glass() -> Div {
                 )
             })),
         )
+        .child(wide_note("More blur increases graphics load."))
         .child(show(
             || uses_aero(&[Part::Bar, Part::Start]),
             aero_glass_tint,
@@ -995,7 +994,7 @@ fn aero_glass() -> Div {
 fn aero_glass_tint() -> Div {
     page(8.0)
         .self_stretch()
-        .child(wide_note("Taskbar and Start menu tint"))
+        .child(label_text("Taskbar and Start menu tint"))
         .child(
             flow(8.0).children(
                 GLASS_COLOURS
@@ -1005,28 +1004,25 @@ fn aero_glass_tint() -> Div {
         )
         .child(label_text(|| {
             let now = settings().with(|s| s.glass_color.clone());
-            let name = GLASS_COLOURS
+            GLASS_COLOURS
                 .iter()
                 .find(|(value, _)| *value == now)
-                .map_or(now.clone(), |(_, name)| (*name).to_owned());
-            format!("Colour: {name}")
+                .map(|&(_, name)| name.to_owned())
+                .unwrap_or(now)
         }))
         .child(show(
             || settings().with(|s| !s.glass_color.is_empty()),
             || {
-                row(12.0).child(note("Colour intensity:")).child(slider(
-                    220.0,
-                    || {
-                        let strength = settings().with(|s| s.glass_color_strength);
-                        ((strength - STRENGTH_LOW) / (STRENGTH_HIGH - STRENGTH_LOW)) as f32
-                    },
-                    |fraction| {
-                        let strength =
-                            STRENGTH_LOW + fraction as f64 * (STRENGTH_HIGH - STRENGTH_LOW);
-                        let strength = (strength * 100.0).round() / 100.0;
-                        change(|s| s.glass_color_strength = strength);
-                    },
-                ))
+                let strength = Binding::new(
+                    || settings().with(|s| (s.glass_color_strength * 100.0) as f32),
+                    |percent: f32| change(|s| s.glass_color_strength = f64::from(percent) / 100.0),
+                );
+                form_row(
+                    "Color intensity",
+                    stepped_slider(strength, STRENGTH_LOW, STRENGTH_HIGH, 1.0)
+                        .w(158.0)
+                        .access(|a| a.label("Color intensity")),
+                )
             },
         ))
 }
@@ -1038,151 +1034,112 @@ fn sun_note() -> String {
         return "Looking for the place of your time zone\u{2026}".to_owned();
     }
     match crate::sun::today() {
-        None => "The place of your time zone could not be found, so the scheme stays as it \
-                 is. Set the time zone on the Date and Time page."
-            .to_owned(),
+        None => {
+            "The scheme stays as it is. Set the time zone on the Date and Time page.".to_owned()
+        }
         Some(SunDay::PolarDay) => "The sun does not set today: light all day.".to_owned(),
         Some(SunDay::PolarNight) => "The sun does not rise today: dark all day.".to_owned(),
         Some(SunDay::Times { rise, set }) => format!(
-            "Today the sun rises at {} and sets at {}: dark from sunset to sunrise, light \
-             in between. The place is your time zone's.",
+            "Today in your time zone: light from {}, dark from {}.",
             time(rise),
             time(set)
         ),
     }
 }
 
-/// A light, dark or automatic choice: a small window in that scheme (half and half for the
-/// sun) over its radio button. A click anywhere on it chooses it.
 fn scheme_choice(mode: &'static str, label: &'static str) -> Div {
-    let ui = Interaction::new();
-    let chosen = move || settings().with(|s| s.color_scheme_mode == mode);
     let sun = mode == "sun";
-    let which = usize::from(mode != "light");
-    let width = if sun { 240.0 } else { 200.0 };
-    let lines = (0..4).map(move |i| {
-        div()
-            .flex_none()
-            .w(120.0 - i as f32 * 18.0)
-            .h(6.0)
-            .bg(PREVIEW_LINES[which])
-            .dyn_style(|s| s.rounded(corner(3.0)))
-    });
-    // The sun's choice: the right half of the page dark.
-    let night = div()
-        .absolute()
-        .top(0.0)
-        .bottom(0.0)
-        .right(0.0)
-        .w((width - 32.0) / 2.0)
-        .bg(PREVIEW_PAGE[1])
-        .dyn_style(move |s| if sun { s } else { s.hidden() });
-    let window = div()
-        .absolute()
-        .left(16.0)
-        .top(12.0)
-        .w(width - 32.0)
-        .h(96.0)
-        .border(1.0_f32)
-        .border_color(PREVIEW_OUTLINE)
-        .bg(PREVIEW_PAGE[usize::from(mode == "dark")])
+    let dark = mode == "dark";
+    let preview = div()
+        .relative()
+        .w(94.0)
+        .h(58.0)
         .overflow_clip()
-        .dyn_style(|s| s.rounded(corner(4.0)))
-        .child(night)
+        .pointer_events_none()
+        .rounded(3.0_f32)
+        .bg(PREVIEW_PAGE[usize::from(dark)])
         .child(
             div()
                 .absolute()
-                .left(0.0)
                 .top(0.0)
+                .bottom(0.0)
                 .right(0.0)
-                .h(18.0)
-                .fill(|| vertical_gradient(&[(0.0, PREVIEW_CAPTION[0]), (1.0, PREVIEW_CAPTION[1])]))
-                .dyn_style(|s| s.rounded(corner(4.0))),
+                .w(47.0)
+                .bg(PREVIEW_PAGE[1])
+                .dyn_style(move |s| if sun { s } else { s.hidden() }),
         )
         .child(
             div()
                 .absolute()
-                .left(10.0)
-                .top(28.0)
+                .top(0.0)
+                .left(0.0)
+                .right(0.0)
+                .h(10.0)
+                .fill(|| {
+                    vertical_gradient(&[(0.0, PREVIEW_CAPTION[0]), (1.0, PREVIEW_CAPTION[1])])
+                }),
+        )
+        .child(
+            div()
+                .absolute()
+                .left(7.0)
+                .top(18.0)
                 .flex()
                 .flex_col()
                 .gap(6.0_f32)
-                .children(lines),
-        );
-    let radio = div()
-        .absolute()
-        .left(0.0)
-        .right(0.0)
-        .bottom(10.0)
-        .flex()
-        .justify_center()
-        .child(
-            cp_radio(
-                label,
-                Binding::new(
-                    || settings().with(|s| s.color_scheme_mode.clone()),
-                    |mode: String| choose_mode(&mode),
-                ),
-                mode.to_owned(),
-            )
-            // The box below chooses it too: once is enough.
-            .on_click(|e| e.stop_propagation()),
-        );
-    div()
-        .relative()
-        .flex_none()
-        .w(width)
-        .h(150.0)
+                .children([64.0, 54.0, 42.0].into_iter().map(move |width| {
+                    div()
+                        .w(width)
+                        .h(4.0)
+                        .rounded(2.0_f32)
+                        .bg(PREVIEW_LINES[usize::from(sun || dark)])
+                })),
+        )
         .border(1.0_f32)
-        .interaction(ui)
-        .on_click(move |_| choose_mode(mode))
-        .dyn_style(move |s| {
-            let c = scheme();
-            let s = s.rounded(corner(4.0));
-            if chosen() {
-                s.bg(c.selection).border_color(c.selection_border)
-            } else if ui.hovered() {
-                s.bg(c.hover).border_color(c.selection_border)
-            } else {
-                s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
-            }
-        })
-        .child(window)
-        .child(radio)
+        .border_color(PREVIEW_OUTLINE);
+    super::appearance::preview_choice(
+        Binding::new(
+            || settings().with(|s| s.color_scheme_mode.clone()),
+            |mode: String| choose_mode(&mode),
+        ),
+        mode.to_owned(),
+        label,
+        preview,
+    )
 }
 
 /// A colour of the glass: the colour over the taskbar's glass. A click chooses it.
 fn swatch(value: &'static str, name: &'static str) -> Div {
-    let ui = Interaction::new();
-    let chosen = move || settings().with(|s| s.glass_color == value);
-    let tint = div()
-        .absolute()
-        .inset(2.0)
-        .opacity(SWATCH_TINT)
-        .bg(parse_hex(value).unwrap_or(Color::TRANSPARENT))
-        .dyn_style(|s| s.rounded(corner(2.0)));
-    div()
-        .relative()
-        .flex_none()
-        .size(SWATCH_SIZE)
-        .interaction(ui)
-        .access(move |a| a.role(Role::Radio).label(name).checked(chosen()))
-        .on_click(move |_| change(|s| s.glass_color = value.to_owned()))
-        .fill(|| vertical_gradient(&[(0.0, SWATCH_GLASS[0]), (1.0, SWATCH_GLASS[1])]))
-        .dyn_style(move |s| {
-            let c = scheme();
-            let s = s.rounded(corner(4.0));
-            if chosen() {
-                s.border(2.0_f32).border_color(c.field_focus)
-            } else {
-                s.border(1.0_f32).border_color(if ui.hovered() {
-                    c.selection_border
+    let color = setting(|s| s.glass_color.clone(), |s, v| s.glass_color = v);
+    radio_with(color, value.to_owned(), move |state| {
+        div()
+            .relative()
+            .flex_none()
+            .size(SWATCH_SIZE)
+            .access(move |a| a.label(name))
+            .fill(|| vertical_gradient(&[(0.0, SWATCH_GLASS[0]), (1.0, SWATCH_GLASS[1])]))
+            .dyn_style(move |s| {
+                let c = scheme();
+                let s = s.rounded(corner(4.0));
+                if state.selected() || state.focus_visible() {
+                    s.border(2.0_f32).border_color(c.field_focus)
                 } else {
-                    c.field_border
-                })
-            }
-        })
-        .child(tint)
+                    s.border(1.0_f32).border_color(if state.hovered() {
+                        c.selection_border
+                    } else {
+                        c.field_border
+                    })
+                }
+            })
+            .child(
+                div()
+                    .absolute()
+                    .inset(2.0)
+                    .opacity(SWATCH_TINT)
+                    .bg(parse_hex(value).unwrap_or(Color::TRANSPARENT))
+                    .dyn_style(|s| s.rounded(corner(2.0))),
+            )
+    })
 }
 
 // ----- desktop background ----------------------------------------------------------------------
@@ -1200,17 +1157,12 @@ const SLIDESHOW_LABELS: &[&str] = &[
 ];
 /// The width of the slide show's folder field.
 const FOLDER_FIELD_WIDTH: f32 = 320.0;
-/// The height of each line of the slide show's settings.
-const LINE_HEIGHT: f32 = 24.0;
 
 /// "Choose your desktop background", how it fills the screen, and the slide show.
 pub fn background_page() -> Div {
-    page(12.0)
-        .child(heading("Choose your desktop background"))
-        .child(wide_note(
-            "Click a picture to make it your desktop background.",
-        ))
-        .child(
+    page(18.0)
+        .child(page_title("background"))
+        .child(group("Picture").child(
             picture_chooser(
                 || settings().with(|s| s.wallpaper.clone()),
                 built_in_wallpaper,
@@ -1221,7 +1173,7 @@ pub fn background_page() -> Div {
             .self_stretch(),
         )
         .child(
-            row(12.0).child(note("Picture position:")).child(
+            form_row("Picture position",
                 cp_combo(
                     labels(POSITION_LABELS),
                     choice(
@@ -1233,18 +1185,15 @@ pub fn background_page() -> Div {
                         |s, v| s.wallpaper_position = v,
                     ),
                 )
-                .w(160.0),
+                .w(158.0).access(|a| a.label("Picture position")),
             ),
-        )
+        ))
         .child(show(
             || settings().with(|s| s.wallpaper_position != "panorama"),
             screen_backgrounds,
         ))
-        .child(sub_heading("Night light"))
-        .child(
-            row(10.0)
-                .child(crate::ui::desktop_icon("display", 28.0))
-                .child(
+        .child(group("Night light")
+                .child(form_row("Schedule",
                     cp_combo(
                         labels(&["Off", "On", "Sunset to sunrise"]),
                         choice(
@@ -1253,9 +1202,9 @@ pub fn background_page() -> Div {
                             |s, v| s.night_light = v,
                         ),
                     )
-                    .w(180.0),
-                )
-                .child(
+                    .w(158.0).access(|a| a.label("Night light schedule")),
+                ))
+                .child(form_row("Warmth",
                     cp_combo(
                         labels(&["Mild", "Warm", "Very warm"]),
                         choice(
@@ -1264,16 +1213,15 @@ pub fn background_page() -> Div {
                             |s, v| s.night_strength = v,
                         ),
                     )
-                    .w(135.0),
-                ),
-        )
+                    .w(158.0).access(|a| a.label("Night light warmth")),
+                ))
         .child(show(
             || settings().with(|s| s.night_light == "sun") && crate::sun::location().is_none(),
             || note("No location is available for this time zone. Select On to use night light."),
-        ))
-        .child(sub_heading("Slide show"))
+        )))
+        .child(group("Slide show")
         .child(cp_check(
-            "Change the picture on its own, from a folder",
+            "Change the picture automatically",
             Binding::new(
                 || settings().with(|s| !s.slideshow_folder.is_empty()),
                 |on| {
@@ -1289,20 +1237,18 @@ pub fn background_page() -> Div {
         .child(show(
             || settings().with(|s| !s.slideshow_folder.is_empty()),
             slideshow_settings,
-        ))
+        )))
 }
 
 fn screen_backgrounds() -> Div {
     use anti_webui::shell::prelude::outputs;
-    page(8.0)
-        .child(sub_heading("Individual displays"))
-        .child(dyn_view(|| {
-            let mut list = page(10.0);
-            for output in outputs() {
-                list = list.child(screen_background(output.name));
-            }
-            list
-        }))
+    group("Individual displays").child(dyn_view(|| {
+        let mut list = page(10.0).self_stretch();
+        for output in outputs() {
+            list = list.child(screen_background(output.name));
+        }
+        list
+    }))
 }
 
 fn screen_background(name: String) -> Div {
@@ -1331,29 +1277,27 @@ fn screen_background(name: String) -> Div {
     let (a, picture) = field(path, FOLDER_FIELD_WIDTH);
     let (b, directory) = field(folder, FOLDER_FIELD_WIDTH);
     page(6.0)
-        .child(
-            row(10.0)
-                .child(crate::ui::desktop_icon("display", 24.0))
-                .child(cp_check(
-                    move || format!("Customize {}", screen.get()),
-                    Binding::new(
-                        move || config.with(Option::is_some),
-                        move |on| {
-                            if on {
-                                save()
-                            } else {
-                                change(|s| {
-                                    s.screen_backgrounds.remove(&screen.get_untracked());
-                                })
-                            }
-                        },
-                    ),
-                )),
-        )
+        .self_stretch()
+        .child(cp_check(
+            move || format!("Customize {}", screen.get()),
+            Binding::new(
+                move || config.with(Option::is_some),
+                move |on| {
+                    if on {
+                        save()
+                    } else {
+                        change(|s| {
+                            s.screen_backgrounds.remove(&screen.get_untracked());
+                        })
+                    }
+                },
+            ),
+        ))
         .child(
             div()
                 .flex()
                 .flex_col()
+                .self_stretch()
                 .gap(6.0_f32)
                 .dyn_style(move |s| {
                     if config.with(Option::is_some) {
@@ -1362,30 +1306,35 @@ fn screen_background(name: String) -> Div {
                         s.hidden()
                     }
                 })
-                .child(
-                    row(10.0)
-                        .child(note("Picture:").w(70.0))
-                        .child(a.child(picture.on_submit(move |_| save()))),
-                )
-                .child(
-                    row(10.0)
-                        .child(note("Folder:").w(70.0))
-                        .child(b.child(directory.on_submit(move |_| save()))),
-                )
-                .child(
-                    row(10.0)
-                        .child(
-                            cp_combo(
-                                labels(SLIDESHOW_LABELS),
-                                Binding::new(move || minutes.get(), move |i| minutes.set(i)),
-                            )
-                            .w(145.0),
-                        )
-                        .child(cp_button("Apply", save)),
-                )
+                .child(form_row(
+                    "Picture",
+                    a.flex_1().min_w(0.0).max_w(FOLDER_FIELD_WIDTH).child(
+                        picture
+                            .access(|a| a.label("Display picture"))
+                            .on_submit(move |_| save()),
+                    ),
+                ))
+                .child(form_row(
+                    "Folder",
+                    b.flex_1().min_w(0.0).max_w(FOLDER_FIELD_WIDTH).child(
+                        directory
+                            .access(|a| a.label("Display slide show folder"))
+                            .on_submit(move |_| save()),
+                    ),
+                ))
+                .child(form_row(
+                    "Change every",
+                    cp_combo(
+                        labels(SLIDESHOW_LABELS),
+                        Binding::new(move || minutes.get(), move |i| minutes.set(i)),
+                    )
+                    .w(158.0)
+                    .access(|a| a.label("Display slide show interval")),
+                ))
                 .child(note(
                     "A folder starts a slide show. Clear it to keep one picture.",
-                )),
+                ))
+                .child(cp_button("Apply", save).self_start()),
         )
 }
 
@@ -1408,51 +1357,38 @@ fn slideshow_settings() -> Div {
     };
     let (frame, input) = field(folder, FOLDER_FIELD_WIDTH);
     let input = input
+        .access(|a| a.label("Slide show folder"))
         .on_submit(move |_| commit())
         .on_focus_change(move |on| {
             if !on {
                 commit();
             }
         });
-    let line = |content: Div| {
-        div()
-            .flex_none()
-            .h(LINE_HEIGHT)
-            .flex()
-            .items_center()
-            .child(content)
-    };
-    div()
-        .flex()
-        .flex_row()
-        .gap(12.0_f32)
-        .pl(24.0_f32)
+    page(6.0)
+        .self_stretch()
+        .child(form_row(
+            "Folder",
+            frame
+                .flex_1()
+                .min_w(0.0)
+                .max_w(FOLDER_FIELD_WIDTH)
+                .child(input),
+        ))
+        .child(form_row(
+            "Change every",
+            cp_combo(
+                labels(SLIDESHOW_LABELS),
+                choice(
+                    SLIDESHOW_MINUTES.to_vec(),
+                    |s| s.slideshow_minutes,
+                    |s, v| s.slideshow_minutes = v,
+                ),
+            )
+            .w(158.0)
+            .access(|a| a.label("Slide show interval")),
+        ))
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(8.0_f32)
-                .child(line(note("Folder:")))
-                .child(line(note("Change every:"))),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap(8.0_f32)
-                .child(line(frame.child(input)))
-                .child(line(
-                    cp_combo(
-                        labels(SLIDESHOW_LABELS),
-                        choice(
-                            SLIDESHOW_MINUTES.to_vec(),
-                            |s| s.slideshow_minutes,
-                            |s, v| s.slideshow_minutes = v,
-                        ),
-                    )
-                    .w(160.0),
-                ))
+            flow(12.0)
                 .child(cp_check(
                     "Shuffle",
                     setting(|s| s.slideshow_shuffle, |s, v| s.slideshow_shuffle = v),
@@ -1542,61 +1478,63 @@ const LOCK_AFTER: &[(i64, &str)] = &[
 
 /// The lock screen's picture, the screen saver, and when the computer locks.
 pub fn lock_page() -> Div {
-    page(12.0)
-        .child(heading("Lock screen"))
-        .child(sub_heading("Picture"))
-        .child(cp_check(
-            "Use the desktop background",
-            Binding::new(
-                || settings().with(|s| s.lock_background.is_empty()),
-                |on| {
-                    change(|s| {
-                        s.lock_background = if on {
-                            String::new()
-                        } else if s.wallpaper.is_empty() {
-                            "builtin".to_owned()
-                        } else {
-                            s.wallpaper.clone()
-                        };
-                    })
-                },
-            ),
-        ))
-        .child(show(
-            || settings().with(|s| !s.lock_background.is_empty()),
-            || {
-                picture_chooser(
-                    || {
-                        settings().with(|s| {
-                            if s.lock_background == "builtin" {
-                                String::new()
-                            } else {
-                                s.lock_background.clone()
-                            }
-                        })
-                    },
-                    built_in_wallpaper,
-                    "Built-in picture",
-                    false,
-                    // "" means "the desktop's": keep a real choice instead.
-                    |path| {
-                        change(|s| {
-                            s.lock_background = if path.is_empty() {
-                                "builtin".to_owned()
-                            } else {
-                                path
-                            }
-                        })
-                    },
-                )
-                .self_stretch()
-            },
-        ))
-        .child(sub_heading("Screen saver"))
-        .child(saver_monitor())
+    page(18.0)
+        .child(page_title("lockscreen"))
         .child(
-            row(12.0)
-                .child(
+            group("Picture")
+                .child(cp_check(
+                    "Use the desktop background",
+                    Binding::new(
+                        || settings().with(|s| s.lock_background.is_empty()),
+                        |on| {
+                            change(|s| {
+                                s.lock_background = if on {
+                                    String::new()
+                                } else if s.wallpaper.is_empty() {
+                                    "builtin".to_owned()
+                                } else {
+                                    s.wallpaper.clone()
+                                };
+                            })
+                        },
+                    ),
+                ))
+                .child(show(
+                    || settings().with(|s| !s.lock_background.is_empty()),
+                    || {
+                        picture_chooser(
+                            || {
+                                settings().with(|s| {
+                                    if s.lock_background == "builtin" {
+                                        String::new()
+                                    } else {
+                                        s.lock_background.clone()
+                                    }
+                                })
+                            },
+                            built_in_wallpaper,
+                            "Built-in picture",
+                            false,
+                            // "" means "the desktop's": keep a real choice instead.
+                            |path| {
+                                change(|s| {
+                                    s.lock_background = if path.is_empty() {
+                                        "builtin".to_owned()
+                                    } else {
+                                        path
+                                    }
+                                })
+                            },
+                        )
+                        .self_stretch()
+                    },
+                )),
+        )
+        .child(
+            group("Screen saver")
+                .child(saver_monitor())
+                .child(form_row(
+                    "Screen saver",
                     cp_combo(
                         crate::savers::KINDS
                             .iter()
@@ -1611,10 +1549,11 @@ pub fn lock_page() -> Div {
                             |s, v| s.screensaver = v,
                         ),
                     )
-                    .w(160.0),
-                )
-                .child(note("Wait:"))
-                .child(
+                    .w(158.0)
+                    .access(|a| a.label("Screen saver")),
+                ))
+                .child(form_row(
+                    "Start after",
                     cp_combo(
                         labels(SAVER_MINUTE_LABELS),
                         choice(
@@ -1623,91 +1562,97 @@ pub fn lock_page() -> Div {
                             |s, v| s.screensaver_minutes = v,
                         ),
                     )
-                    .w(120.0),
-                )
+                    .w(158.0)
+                    .access(|a| a.label("Screen saver idle delay")),
+                ))
+                .child(show(
+                    || settings().with(|s| s.screensaver == "photos"),
+                    || {
+                        let folder = signal(settings().with_untracked(|s| s.photo_folder.clone()));
+                        let (frame, input) = field(folder, FOLDER_FIELD_WIDTH);
+                        let commit = move || {
+                            change(|s| s.photo_folder = folder.get_untracked().trim().to_owned())
+                        };
+                        form_row(
+                            "Photo folder",
+                            frame.flex_1().min_w(0.0).max_w(FOLDER_FIELD_WIDTH).child(
+                                input
+                                    .access(|a| a.label("Screen saver photo folder"))
+                                    .on_submit(move |_| commit())
+                                    .on_focus_change(move |on| {
+                                        if !on {
+                                            commit();
+                                        }
+                                    }),
+                            ),
+                        )
+                    },
+                ))
+                .child(show(
+                    || settings().with(|s| s.screensaver == "bubbles"),
+                    || {
+                        form_row(
+                            "Number of bubbles",
+                            cp_combo(
+                                labels(BUBBLE_COUNT_LABELS),
+                                choice(
+                                    BUBBLE_COUNTS.to_vec(),
+                                    |s| s.screensaver_bubbles,
+                                    |s, v| s.screensaver_bubbles = v,
+                                ),
+                            )
+                            .w(158.0)
+                            .access(|a| a.label("Number of bubbles")),
+                        )
+                    },
+                ))
+                .child(show(
+                    || settings().with(|s| s.screensaver == "starfield"),
+                    || {
+                        form_row(
+                            "Speed",
+                            cp_combo(
+                                labels(STAR_SPEED_LABELS),
+                                choice(
+                                    STAR_SPEEDS.to_vec(),
+                                    |s| s.screensaver_star_speed,
+                                    |s, v| s.screensaver_star_speed = v,
+                                ),
+                            )
+                            .w(158.0)
+                            .access(|a| a.label("Starfield speed")),
+                        )
+                    },
+                ))
                 .child(show(
                     || settings().with(|s| s.screensaver != "none"),
                     || cp_button("Preview", crate::dialogs::preview_screen_saver),
+                ))
+                .child(wide_note(
+                    "Move the mouse or press a key to stop the screen saver.",
                 )),
         )
-        .child(show(
-            || settings().with(|s| s.screensaver == "photos"),
-            || {
-                let folder = signal(settings().with_untracked(|s| s.photo_folder.clone()));
-                let (frame, input) = field(folder, FOLDER_FIELD_WIDTH);
-                let commit =
-                    move || change(|s| s.photo_folder = folder.get_untracked().trim().to_owned());
-                row(10.0).child(note("Photo folder:")).child(
-                    frame.child(
-                        input
-                            .on_submit(move |_| commit())
-                            .on_focus_change(move |on| {
-                                if !on {
-                                    commit();
-                                }
-                            }),
-                    ),
-                )
-            },
-        ))
-        .child(show(
-            || settings().with(|s| s.screensaver == "bubbles"),
-            || {
-                row(12.0).child(note("Number of bubbles:")).child(
-                    cp_combo(
-                        labels(BUBBLE_COUNT_LABELS),
-                        choice(
-                            BUBBLE_COUNTS.to_vec(),
-                            |s| s.screensaver_bubbles,
-                            |s, v| s.screensaver_bubbles = v,
-                        ),
-                    )
-                    .w(80.0),
-                )
-            },
-        ))
-        .child(show(
-            || settings().with(|s| s.screensaver == "starfield"),
-            || {
-                row(12.0).child(note("Speed:")).child(
-                    cp_combo(
-                        labels(STAR_SPEED_LABELS),
-                        choice(
-                            STAR_SPEEDS.to_vec(),
-                            |s| s.screensaver_star_speed,
-                            |s, v| s.screensaver_star_speed = v,
-                        ),
-                    )
-                    .w(120.0),
-                )
-            },
-        ))
-        .child(wide_note(
-            "It runs while the computer is left alone, before the lock; the mouse or a key \
-             ends it.",
-        ))
-        .child(sub_heading("Lock the computer"))
-        .child(note(
-            "After the mouse and the keyboard have been left alone for:",
-        ))
         .child(
-            flow(16.0).children(LOCK_AFTER.iter().map(|&(minutes, label)| {
-                cp_radio(
-                    label,
-                    setting(|s| s.lock_after_minutes, |s, v| s.lock_after_minutes = v),
-                    minutes,
+            group("Lock the computer")
+                .child(label_text("Lock after no activity"))
+                .child(
+                    flow(16.0).children(LOCK_AFTER.iter().map(|&(minutes, label)| {
+                        cp_radio(
+                            label,
+                            setting(|s| s.lock_after_minutes, |s, v| s.lock_after_minutes = v),
+                            minutes,
+                        )
+                    })),
                 )
-            })),
-        )
-        .child(cp_check(
-            "Lock when the computer goes to sleep",
-            setting(|s| s.lock_on_suspend, |s, v| s.lock_on_suspend = v),
-        ))
-        .child(
-            row(10.0)
-                .pt(8.0_f32)
-                .child(cp_button("Lock now", crate::lock::lock))
-                .child(note("Also Super+L, and loginctl lock-session.")),
+                .child(cp_check(
+                    "Lock when the computer goes to sleep",
+                    setting(|s| s.lock_on_suspend, |s, v| s.lock_on_suspend = v),
+                ))
+                .child(
+                    flow(10.0)
+                        .child(cp_button("Lock now", crate::lock::lock))
+                        .child(note("Also Super+L or loginctl lock-session.")),
+                ),
         )
 }
 
@@ -1757,13 +1702,11 @@ pub fn account_page() -> Div {
             },
         ));
     page(12.0)
-        .child(heading("Choose your account picture"))
-        .child(wide_note(
-            "Shown in the Start menu and on the lock screen. With none chosen here, the \
-             system's is used, as log-in screens read it: AccountsService's icon, ~/.face, \
-             then ~/.face.icon.",
-        ))
+        .child(page_title("account"))
         .child(row(16.0).child(picture).child(about))
+        .child(wide_note(
+            "The Start menu and lock screen use this picture. The default comes from AccountsService, ~/.face, or ~/.face.icon, in that order.",
+        ))
         .child(
             picture_chooser(
                 || settings().with(|s| s.user_picture.clone()),
@@ -1792,177 +1735,76 @@ pub fn taskbar_page() -> Div {
     let check = |label: &'static str, get: fn(&Settings) -> bool, set: fn(&mut Settings, bool)| {
         cp_check(label, setting(get, set))
     };
-    let power_choices = |get: fn() -> String, set: fn(&mut Settings, String)| {
-        flow(16.0).children(
-            crate::power::POWER_ACTIONS
-                .iter()
-                .filter(|action| action.id != "separator")
-                .map(move |action| {
-                    cp_radio(
-                        action.label.to_string(),
-                        Binding::new(get, move |id| change(|s| set(s, id))),
-                        action.id.to_string(),
-                    )
-                }),
-        )
-    };
-    page(10.0)
-        .child(heading("Taskbar and Start menu"))
-        .child(sub_heading("Taskbar"))
-        .child(check(
-            "Raise a window when I hold a file over its button",
-            |s| s.raise_on_drag,
-            |s, v| s.raise_on_drag = v,
-        ))
-        .child(check(
-            "Show pinned folders on the taskbar",
-            |s| s.folder_menu,
-            |s, v| s.folder_menu = v,
-        ))
-        .child(show(
-            || settings().with(|s| s.folder_menu),
-            || {
-                let path = signal(String::new());
-                let error = signal(String::new());
-                let (frame, input) = field(path, 290.0);
-                let owner = Owner::current();
-                let pin = move || {
-                    let folder = path.get_untracked().trim().to_owned();
-                    crate::background::off_thread_in(
-                        owner,
-                        move || {
-                            let p = std::path::Path::new(&folder);
-                            (p.is_absolute() && p.is_dir()).then_some(folder)
-                        },
-                        move |folder| {
-                            if let Some(folder) = folder {
-                                crate::taskbar::pin_folder(&folder, true);
-                                path.set(String::new());
-                                error.set(String::new());
-                            } else {
-                                error.set("Enter the full path of a folder.".into());
-                            }
-                        },
-                    );
-                };
-                page(5.0)
-                    .child(
-                        row(8.0)
-                            .child(crate::ui::desktop_icon("folder", 24.0))
-                            .child(frame.child(input.on_submit(move |_| pin())))
-                            .child(cp_button("Pin folder", pin)),
-                    )
-                    .child(show(
-                        move || !error.with(String::is_empty),
-                        move || super::note_text(move || error.get()),
-                    ))
-                    .child(dyn_view(|| {
-                        let mut list = page(4.0);
-                        for folder in settings().with(|s| s.pinned_folders.clone()) {
-                            list = list.child(row(8.0).child(note(folder.clone()).w(300.0)).child(
-                                cp_button("Unpin", move || {
-                                    crate::taskbar::pin_folder(&folder, false)
-                                }),
-                            ));
-                        }
-                        list
-                    }))
-            },
-        ))
-        .child(check(
-            "Combine the windows of a program into one button",
-            |s| s.combine_windows,
-            |s, v| s.combine_windows = v,
-        ))
-        .child(check(
-            "Compact: show the icons alone, without labels",
-            |s| s.taskbar_compact,
-            |s, v| s.taskbar_compact = v,
-        ))
-        .child(check(
-            "Auto-hide the taskbar",
-            |s| s.taskbar_auto_hide,
-            |s, v| s.taskbar_auto_hide = v,
-        ))
+    page(18.0)
+        .child(page_title("taskbar"))
         .child(
-            row(10.0).child(note("Taskbar location on screen:")).child(
-                cp_combo(
-                    labels(&["Bottom", "Top"]),
-                    choice(
-                        vec!["bottom".to_owned(), "top".to_owned()],
-                        |s| s.taskbar_side.clone(),
-                        |s, v| s.taskbar_side = v,
-                    ),
-                )
-                .w(100.0),
-            ),
+            group("Taskbar")
+                .child(form_row(
+                    "Screen edge",
+                    cp_combo(
+                        labels(&["Bottom", "Top"]),
+                        choice(
+                            vec!["bottom".to_owned(), "top".to_owned()],
+                            |s| s.taskbar_side.clone(),
+                            |s, v| s.taskbar_side = v,
+                        ),
+                    )
+                    .w(158.0)
+                    .access(|a| a.label("Taskbar screen edge")),
+                ))
+                .child(check(
+                    "Auto-hide the taskbar",
+                    |s| s.taskbar_auto_hide,
+                    |s, v| s.taskbar_auto_hide = v,
+                ))
+                .child(check(
+                    "Combine windows from the same program",
+                    |s| s.combine_windows,
+                    |s, v| s.combine_windows = v,
+                ))
+                .child(check(
+                    "Use icons without labels",
+                    |s| s.taskbar_compact,
+                    |s, v| s.taskbar_compact = v,
+                ))
+                .child(check(
+                    "Raise windows when dragging files over their buttons",
+                    |s| s.raise_on_drag,
+                    |s, v| s.raise_on_drag = v,
+                ))
+                .child(check(
+                    "Preview the desktop when pointing to Show desktop",
+                    |s| s.peek,
+                    |s, v| s.peek = v,
+                )),
         )
-        .child(check(
-            "Preview the desktop when you point at Show desktop",
-            |s| s.peek,
-            |s, v| s.peek = v,
-        ))
-        .child(sub_heading("Window tabs"))
-        .child(check(
-            "Group any windows as tabs",
-            |s| s.tabs_everywhere,
-            |s, v| s.tabs_everywhere = v,
-        ))
-        .child(wide_note(
-            "Drag a window onto the title bar of another to put both in one frame, as tabs. \
-             Windows that draw their own title bar (as Firefox and GNOME programs do) never \
-             become tabs: their title bar would sit under the tabs.",
-        ))
-        .child(check(
-            "Open new terminal windows as tabs",
-            |s| s.terminal_tabs,
-            |s, v| s.terminal_tabs = v,
-        ))
-        .child(wide_note(
-            "A new Ghostty or foot window opens as a tab of the one used last. With the \
-             choice above off, their windows can still be dragged onto each other as tabs.",
-        ))
-        .child(sub_heading("Desktop icons"))
-        .child(note("Show these on the desktop, beside the Recycle Bin:"))
-        .children(SYSTEM_ICONS.iter().map(|&(kind, label)| {
-            cp_check(
-                label,
-                Binding::new(
-                    move || settings().with(|s| s.desktop_system_icons.iter().any(|k| k == kind)),
-                    move |on| {
-                        change(|s| {
-                            s.desktop_system_icons =
-                                Settings::with_member(&s.desktop_system_icons, kind, on)
-                        })
-                    },
-                ),
-            )
-        }))
-        .child(sub_heading("Start menu"))
-        .child(check(
-            "Use large icons",
-            |s| s.start_menu_large_icons,
-            |s, v| s.start_menu_large_icons = v,
-        ))
-        .child(check(
-            "Show the programs used most",
-            |s| s.show_frequent,
-            |s, v| s.show_frequent = v,
-        ))
         .child(
-            row(10.0)
-                .child(note("Recent programs in the launcher:"))
-                .child(
+            group("Pinned folders")
+                .child(check(
+                    "Show pinned folders on the taskbar",
+                    |s| s.folder_menu,
+                    |s, v| s.folder_menu = v,
+                ))
+                .child(show(|| settings().with(|s| s.folder_menu), pinned_folders)),
+        )
+        .child(
+            group("Start menu and Launcher")
+                .child(check(
+                    "Use large Start menu icons",
+                    |s| s.start_menu_large_icons,
+                    |s, v| s.start_menu_large_icons = v,
+                ))
+                .child(check(
+                    "Show frequently used programs in Start",
+                    |s| s.show_frequent,
+                    |s, v| s.show_frequent = v,
+                ))
+                .child(form_row(
+                    "Recent programs",
                     cp_combo(
                         LAUNCHER_COUNTS
                             .iter()
-                            .map(|&n| {
-                                if n == 0 {
-                                    "None".to_owned()
-                                } else {
-                                    n.to_string()
-                                }
-                            })
+                            .map(|&n| if n == 0 { "None".to_owned() } else { n.to_string() })
                             .collect(),
                         choice(
                             LAUNCHER_COUNTS.to_vec(),
@@ -1970,86 +1812,228 @@ pub fn taskbar_page() -> Div {
                             |s, v| s.launcher_recent_count = v,
                         ),
                     )
-                    .w(80.0),
-                ),
+                    .w(158.0)
+                    .access(|a| a.label("Recent programs in Launcher")),
+                )),
         )
-        .child(note("The power button:"))
-        .child(power_choices(
-            || crate::power::power_button_action().to_string(),
-            |s, v| s.power_button_action = v,
+        .child(
+            group("Power defaults")
+                .child(power_choice(
+                    "Power button",
+                    crate::power::power_button_action,
+                    |s, v| s.power_button_action = v,
+                ))
+                .child(power_choice(
+                    "Shut Down dialog",
+                    crate::power::shutdown_dialog_action,
+                    |s, v| s.shutdown_dialog_action = v,
+                ))
+                .child(wide_note("Press Super+Shift+E to open the Shut Down dialog.")),
+        )
+        .child(
+            group("Window tabs")
+                .child(check_with_help(
+                    "Group any windows as tabs",
+                    setting(|s| s.tabs_everywhere, |s, v| s.tabs_everywhere = v),
+                    "Drag a window onto another window's title bar. Windows with their own title bars cannot join.",
+                ))
+                .child(check_with_help(
+                    "Open new terminal windows as tabs",
+                    setting(|s| s.terminal_tabs, |s, v| s.terminal_tabs = v),
+                    "A new Ghostty or foot window joins the last-used terminal. With this off, you can still drag terminal windows together.",
+                )),
+        )
+        .child(
+            group("Desktop icons").child(flow(12.0).children(SYSTEM_ICONS.iter().map(|&(kind, label)| {
+                cp_check(
+                    label,
+                    Binding::new(
+                        move || settings().with(|s| s.desktop_system_icons.iter().any(|k| k == kind)),
+                        move |on| {
+                            change(|s| {
+                                s.desktop_system_icons =
+                                    Settings::with_member(&s.desktop_system_icons, kind, on)
+                            })
+                        },
+                    ),
+                )
+            }))),
+        )
+}
+
+fn pinned_folders() -> Div {
+    let path = signal(String::new());
+    let error = signal(String::new());
+    let (frame, input) = field(path, 240.0);
+    let owner = Owner::current();
+    let pin = move || {
+        let folder = path.get_untracked().trim().to_owned();
+        crate::background::off_thread_in(
+            owner,
+            move || {
+                let p = std::path::Path::new(&folder);
+                (p.is_absolute() && p.is_dir()).then_some(folder)
+            },
+            move |folder| {
+                if let Some(folder) = folder {
+                    crate::taskbar::pin_folder(&folder, true);
+                    path.set(String::new());
+                    error.set(String::new());
+                } else {
+                    error.set("Enter the full path of a folder.".into());
+                }
+            },
+        );
+    };
+    page(6.0)
+        .self_stretch()
+        .max_w(440.0)
+        .child(
+            row(8.0)
+                .self_stretch()
+                .child(
+                    frame.flex_1().min_w(0.0).child(
+                        input
+                            .placeholder("Full folder path")
+                            .access(|a| a.label("Full folder path"))
+                            .on_submit(move |_| pin()),
+                    ),
+                )
+                .child(cp_button("Pin folder", pin)),
+        )
+        .child(show(
+            move || !error.with(String::is_empty),
+            move || super::note_text(move || error.get()),
         ))
-        .child(note("What the Shut Down dialog (Super+Shift+E) selects:"))
-        .child(power_choices(
-            || crate::power::shutdown_dialog_action().to_string(),
-            |s, v| s.shutdown_dialog_action = v,
+        .child(for_each(
+            || settings().with(|s| s.pinned_folders.clone()),
+            |folder| folder.clone(),
+            |folder| {
+                let name = folder.clone();
+                row(8.0)
+                    .self_stretch()
+                    .child(note(name.clone()).flex_1().min_w(0.0).overflow_clip())
+                    .child(
+                        cp_button("Unpin", move || crate::taskbar::pin_folder(&folder, false))
+                            .access(move |a| a.label(format!("Unpin {name}"))),
+                    )
+            },
         ))
+}
+
+fn power_choice(
+    label: &'static str,
+    get: fn() -> &'static str,
+    set: fn(&mut Settings, String),
+) -> Div {
+    let actions: Vec<_> = crate::power::POWER_ACTIONS
+        .iter()
+        .filter(|action| action.id != "separator")
+        .collect();
+    let actions = Rc::new(actions);
+    let names = actions
+        .iter()
+        .map(|action| action.label.to_owned())
+        .collect();
+    let known = actions.clone();
+    form_row(
+        label,
+        cp_combo(
+            names,
+            Binding::new(
+                move || {
+                    known
+                        .iter()
+                        .position(|action| action.id == get())
+                        .unwrap_or(0)
+                },
+                move |index: usize| {
+                    if let Some(action) = actions.get(index) {
+                        change(|s| set(s, action.id.to_owned()));
+                    }
+                },
+            ),
+        )
+        .w(158.0)
+        .access(move |a| a.label(label)),
+    )
 }
 
 // ----- notification area icons -----------------------------------------------------------------
 
-/// The size of an icon in the list, and the width of its name.
+/// The size of an icon in the list.
 const TRAY_ICON_SIZE: f32 = 20.0;
-const TRAY_NAME_WIDTH: f32 = 260.0;
 /// How faint the list is while every icon shows anyway.
 const OVERRIDDEN_OPACITY: f32 = 0.5;
 
 /// "Select which icons appear on the taskbar": a line for each icon of the notification area.
 pub fn notifications_page() -> Div {
-    page(10.0)
-        .child(heading("Select which icons appear on the taskbar"))
-        .child(option("microphone", "Show microphone and camera activity",
-            setting(|s|s.privacy_panel, |s,v|s.privacy_panel=v),
-            "See which programs capture through PipeWire and disconnect a capture stream."))
-        .child(option("display", "Show on-screen indicators",
-            setting(|s|s.indicators, |s,v|s.indicators=v),
-            "Show changes to volume, microphone, audio output, brightness and Caps Lock."))
-        .child(row(12.0).child(crate::ui::desktop_icon("display",32.0))
-            .child(div().flex().flex_col().flex_1().gap(4.0_f32)
+    let activity = group("Activity and alerts")
+        .child(check_with_help(
+            "Show microphone and camera activity",
+            setting(|s| s.privacy_panel, |s, v| s.privacy_panel = v),
+            "See which programs capture through PipeWire and disconnect a capture stream.",
+        ))
+        .child(check_with_help(
+            "Show on-screen indicators",
+            setting(|s| s.indicators, |s, v| s.indicators = v),
+            "Show changes to volume, microphone, audio output, brightness and Caps Lock.",
+        ))
+        .child(
+            page(3.0)
+                .self_stretch()
                 .child(crate::status::presentation_control())
-                .child(note("Silence notifications and prevent sleep and the screen saver until you turn this off."))))
-        .child(option(
-            "network",
+                .child(
+                    note("Silence notifications and prevent sleep and the screen saver.").ml(24.0),
+                ),
+        );
+    let panels = group("Taskbar panels")
+        .child(check_with_help(
             "Show transfer rates in the network panel",
             setting(|s| s.network_rates, |s, v| s.network_rates = v),
             "Show download and upload speeds for physical network interfaces.",
         ))
-        .child(option(
-            "computer",
+        .child(check_with_help(
             "Show power options on the taskbar",
             setting(|s| s.power_panel, |s, v| s.power_panel = v),
             "Check battery charge, choose an available power profile or put the computer to sleep.",
         ))
-        .child(option(
-            "computer",
+        .child(check_with_help(
             "Show battery percentage on the taskbar",
-            setting(|s| s.show_battery_percentage, |s, v| s.show_battery_percentage = v),
-            "Hide the number to save space. The gauge stays visible.",
+            setting(
+                |s| s.show_battery_percentage,
+                |s, v| s.show_battery_percentage = v,
+            ),
+            "The battery gauge stays visible when the percentage is off.",
         ))
-        .child(option(
-            "computer",
+        .child(check_with_help(
             "Show USB drives when connected",
             setting(|s| s.usb_panel, |s, v| s.usb_panel = v),
             "Mount, unmount and safely remove USB storage.",
         ))
-        .child(option(
-            "music",
+        .child(check_with_help(
             "Show media controls in the volume panel",
             setting(|s| s.media_controls, |s, v| s.media_controls = v),
             "Choose a player and move through the current track.",
-        ))
+        ));
+    let icons = group("Program icons")
         .child(wide_note(
-            "To see hidden icons, select the arrow next to the clock.",
+            "Select the arrow next to the clock to see hidden icons.",
         ))
         .child(cp_check(
             "Always show all icons on the taskbar",
             setting(|s| s.tray_show_all, |s, v| s.tray_show_all = v),
         ))
-        .child(div().flex_none().h(4.0))
         .child(for_each(tray_items, TrayItem::key, tray_line))
         .child(show(
             || tray_items().is_empty(),
             || wide_note("No program has an icon in the notification area now."),
-        ))
+        ));
+    page(18.0)
+        .child(page_title("notifications"))
+        .child(activity)
+        .child(panels)
+        .child(icons)
 }
 
 /// An icon of the notification area: its picture, its name, and whether it shows on the
@@ -2075,6 +2059,7 @@ fn tray_line(item: TrayItem) -> Div {
     };
     let shown = id.clone();
     row(12.0)
+        .self_stretch()
         .dyn_style(|s| {
             let all = settings().with(|s| s.tray_show_all);
             s.opacity(if all { OVERRIDDEN_OPACITY } else { 1.0 })
@@ -2082,17 +2067,20 @@ fn tray_line(item: TrayItem) -> Div {
         .child(icon)
         .child(
             div()
-                .flex_none()
-                .w(TRAY_NAME_WIDTH)
+                .flex_1()
+                .min_w(0.0)
                 .overflow_clip()
                 .whitespace_nowrap()
                 .child(label_text(name)),
         )
-        .child(cp_check(
-            "Show on the taskbar",
-            Binding::new(
-                move || tray_visible(&shown),
-                move |on| set_tray_visible(&id, on),
-            ),
-        ))
+        .child(
+            cp_check(
+                "Show on the taskbar",
+                Binding::new(
+                    move || tray_visible(&shown),
+                    move |on| set_tray_visible(&id, on),
+                ),
+            )
+            .flex_none(),
+        )
 }

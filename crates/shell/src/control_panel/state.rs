@@ -4,8 +4,7 @@
 use anti_webui::prelude::*;
 use std::cell::{Cell, RefCell};
 
-/// A page of the Control Panel: its key, its title and the category it belongs to, as the
-/// address bar shows them.
+/// A page has a stable IPC key and a visible name in its category.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Page {
     pub key: &'static str,
@@ -13,170 +12,124 @@ pub struct Page {
     pub category: &'static str,
 }
 
-/// Every page, home first.
-pub const PAGES: &[Page] = &[
+/// One catalogue supplies Home, the sidebar and the search index.
+pub struct Category {
+    pub name: &'static str,
+    pub symbol: &'static str,
+    ink: (u32, u32),
+    pub pages: &'static [(&'static str, &'static str)],
+}
+
+impl Category {
+    pub fn color(&self) -> Color {
+        rgb(if crate::ui::dark_look() {
+            self.ink.1
+        } else {
+            self.ink.0
+        })
+    }
+}
+
+pub const CATEGORIES: &[Category] = &[
+    Category {
+        name: "Personalization",
+        ink: (0x8542ac, 0xd1a4ff),
+        symbol: "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 2-2c0-1.6-2-2-2-3.5a2 2 0 0 1 2-2h3a3 3 0 0 0 3-3C21 6 16 3 12 3Z M7 12h.2 M9 8h.2 M13 7h.2 M17 9h.2",
+        pages: &[
+            ("appearance", "Appearance"),
+            ("background", "Desktop background"),
+            ("fonts", "Fonts"),
+        ],
+    },
+    Category {
+        name: "Desktop",
+        ink: (0x1567ad, 0x84bfff),
+        symbol: "M3 4H21V20H3Z M3 15H21 M10 4V15 M6 17.5H8",
+        pages: &[
+            ("placement", "Windows & tiling"),
+            ("taskbar", "Taskbar & Start menu"),
+            ("gadgets", "Desktop gadgets"),
+        ],
+    },
+    Category {
+        name: "Display & input",
+        ink: (0x13727d, 0x75d4df),
+        symbol: "M10 17H3V4H21V10 M9 17V21 M6 21H11 M14 13L21 16L18 17.5L17 21Z",
+        pages: &[
+            ("display", "Displays"),
+            ("input", "Keyboard, mouse & touchpad"),
+            ("ease", "Accessibility"),
+        ],
+    },
+    Category {
+        name: "Network & devices",
+        ink: (0x147550, 0x72d9ab),
+        symbol: "M2 8Q12 -1 22 8 M5 12Q12 5 19 12 M8 16Q12 12 16 16 M11.5 20H12.5",
+        pages: &[
+            ("network", "Network & Wi-Fi"),
+            ("bluetooth", "Bluetooth"),
+            ("devices", "Devices & printers"),
+        ],
+    },
+    Category {
+        name: "Sound & alerts",
+        ink: (0xa53962, 0xf399bc),
+        symbol: "M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18",
+        pages: &[
+            ("sound", "Sound"),
+            ("notifications", "Notification area"),
+            ("clock", "Date & time"),
+        ],
+    },
+    Category {
+        name: "Account & security",
+        ink: (0x996012, 0xf3bf73),
+        symbol: "M12 2L21 6V11Q21 17 12 22Q3 17 3 11V6Z M8 12L11 15L16 9",
+        pages: &[
+            ("account", "Account picture"),
+            ("lockscreen", "Lock screen"),
+            ("certificates", "Certificates"),
+        ],
+    },
+    Category {
+        name: "Apps & files",
+        ink: (0x994618, 0xffaa79),
+        symbol: "M3 5H10L12 8H21V20H3Z M3 11H21",
+        pages: &[
+            ("defaults", "Default apps"),
+            ("startup", "Startup apps"),
+            ("files", "Files & folders"),
+        ],
+    },
+    Category {
+        name: "System",
+        ink: (0x405e83, 0xa3bad8),
+        symbol: "M5 5H19V19H5Z M9 9H15V15H9Z M9 2V5 M15 2V5 M9 19V22 M15 19V22 M2 9H5 M2 15H5 M19 9H22 M19 15H22",
+        pages: &[
+            ("tasks", "Task Manager"),
+            ("maintenance", "Maintenance & recovery"),
+            ("about", "About this PC"),
+        ],
+    },
+];
+
+pub fn page_info(key: &str) -> Page {
+    for category in CATEGORIES {
+        for &(id, title) in category.pages {
+            if id == key {
+                return Page {
+                    key: id,
+                    title,
+                    category: category.name,
+                };
+            }
+        }
+    }
     Page {
         key: "home",
-        title: "Control Panel Home",
+        title: "Home",
         category: "",
-    },
-    Page {
-        key: "appearance",
-        title: "Appearance",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "gadgets",
-        title: "Desktop Gadgets",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "background",
-        title: "Desktop Background",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "lockscreen",
-        title: "Lock Screen",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "account",
-        title: "Account Picture",
-        category: "User Accounts",
-    },
-    Page {
-        key: "taskbar",
-        title: "Taskbar and Start Menu",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "notifications",
-        title: "Notification Area Icons",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "clock",
-        title: "Date and Time",
-        category: "Clock and Region",
-    },
-    Page {
-        key: "ease",
-        title: "Ease of Access",
-        category: "Ease of Access",
-    },
-    Page {
-        key: "startup",
-        title: "Startup Programs",
-        category: "System",
-    },
-    Page {
-        key: "defaults",
-        title: "Default Programs",
-        category: "Programs",
-    },
-    Page {
-        key: "sound",
-        title: "Sound",
-        category: "Hardware and Sound",
-    },
-    Page {
-        key: "bluetooth",
-        title: "Bluetooth",
-        category: "Hardware and Sound",
-    },
-    Page {
-        key: "placement",
-        title: "Window Placement",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "files",
-        title: "Files and Folders",
-        category: "Files and Folders",
-    },
-    Page {
-        key: "input",
-        title: "Keyboard, Mouse and Touchpad",
-        category: "Hardware and Sound",
-    },
-    Page {
-        key: "devices",
-        title: "Devices and Printers",
-        category: "Hardware and Sound",
-    },
-    Page {
-        key: "network",
-        title: "Network and Sharing Center",
-        category: "Network and Internet",
-    },
-    Page {
-        key: "display",
-        title: "Screen Resolution",
-        category: "Appearance and Personalization",
-    },
-    Page {
-        key: "tasks",
-        title: "Task Manager",
-        category: "System",
-    },
-    Page {
-        key: "fonts",
-        title: "Fonts",
-        category: "System",
-    },
-    Page {
-        key: "certificates",
-        title: "Certificates",
-        category: "System",
-    },
-    Page {
-        key: "maintenance",
-        title: "Maintenance and Recovery",
-        category: "System",
-    },
-    Page {
-        key: "about",
-        title: "System",
-        category: "System",
-    },
-];
-
-/// The pages the pane of links lists, in its order.
-pub const SIDE_PAGES: &[&str] = &[
-    "appearance",
-    "placement",
-    "gadgets",
-    "background",
-    "display",
-    "lockscreen",
-    "account",
-    "taskbar",
-    "notifications",
-    "clock",
-    "ease",
-    "network",
-    "bluetooth",
-    "files",
-    "devices",
-    "input",
-    "sound",
-    "defaults",
-    "startup",
-    "tasks",
-    "maintenance",
-    "fonts",
-    "certificates",
-    "about",
-];
-
-/// The page of `key`; the home page for a key that is not one.
-pub fn page_info(key: &str) -> Page {
-    PAGES
-        .iter()
-        .copied()
-        .find(|p| p.key == key)
-        .unwrap_or(PAGES[0])
+    }
 }
 
 /// A task one of the pages holds, and the words it is found by.
@@ -293,6 +246,11 @@ pub const TASKS: &[Task] = &[
         text: "Show removable drives and media controls",
         page: "notifications",
         words: "usb disk eject safely remove unmount storage music player volume playback",
+    },
+    Task {
+        text: "Change tiling gaps and focus",
+        page: "placement",
+        words: "tiling tiled layout outer inner gaps work area margins spacing pointer mouse click focus follows",
     },
     Task {
         text: "Arrange windows on your screens",
@@ -567,11 +525,133 @@ pub fn search(query: &str) -> Vec<FoundTask> {
 }
 
 thread_local! {
-    static PAGE: Cell<Option<Signal<String>>> = const { Cell::new(None) };
-    static QUERY: Cell<Option<Signal<String>>> = const { Cell::new(None) };
+    static NAVIGATION: RefCell<Navigation> = RefCell::new(Navigation::new("home"));
+    static NAVIGATION_SIGNALS: NavigationSignals = create_root(|| NavigationSignals {
+        page: signal("home"),
+        query: signal(String::new()),
+        directions: signal((false, false)),
+    }).0;
     static WINDOW: RefCell<Option<WindowHandle>> = const { RefCell::new(None) };
     /// The window's last size in this session, in logical pixels: it opens at it again.
     static KEPT_SIZE: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
+}
+
+struct Visit {
+    page: &'static str,
+    query: String,
+    scroll: f32,
+}
+
+impl Visit {
+    fn new(page: &'static str) -> Self {
+        Self {
+            page,
+            query: String::new(),
+            scroll: 0.0,
+        }
+    }
+
+    fn searching(&self) -> bool {
+        !self.query.trim().is_empty()
+    }
+}
+
+struct Navigation {
+    current: Visit,
+    previous: Vec<Visit>,
+    next: Vec<Visit>,
+    viewport: Option<NodeRef>,
+}
+
+impl Navigation {
+    fn new(page: &'static str) -> Self {
+        Self {
+            current: Visit::new(page),
+            previous: Vec::new(),
+            next: Vec::new(),
+            viewport: None,
+        }
+    }
+
+    fn leave(&mut self, destination: Visit) -> Visit {
+        let mut visit = std::mem::replace(&mut self.current, destination);
+        // A scroll event can still be queued when navigation removes the viewport.
+        if let Some(viewport) = self.viewport.take() {
+            visit.scroll = viewport.scroll_offset().y;
+        }
+        visit
+    }
+
+    fn visit(&mut self, destination: Visit) {
+        self.next.clear();
+        let departed = self.leave(destination);
+        self.previous.push(departed);
+    }
+
+    fn go(&mut self, page: &'static str) {
+        if self.current.page == page && !self.current.searching() {
+            self.current.query.clear();
+            return;
+        }
+        self.visit(Visit::new(page));
+    }
+
+    fn back(&mut self) {
+        if let Some(destination) = self.previous.pop() {
+            let departed = self.leave(destination);
+            self.next.push(departed);
+        }
+    }
+
+    fn forward(&mut self) {
+        if let Some(destination) = self.next.pop() {
+            let departed = self.leave(destination);
+            self.previous.push(departed);
+        }
+    }
+
+    fn set_query(&mut self, typed: &str) {
+        if self.current.query == typed {
+            return;
+        }
+        let searching = !typed.trim().is_empty();
+        match (self.current.searching(), searching) {
+            (false, true) => self.visit(Visit::new(self.current.page)),
+            (true, true) => self.next.clear(),
+            (true, false) => {
+                self.next.clear();
+                self.viewport = None;
+                self.current = self.previous.pop().expect("a search has a starting page");
+            }
+            (false, false) => {}
+        }
+        self.current.query = typed.to_owned();
+    }
+}
+
+#[derive(Clone, Copy)]
+struct NavigationSignals {
+    page: Signal<&'static str>,
+    query: Signal<String>,
+    directions: Signal<(bool, bool)>,
+}
+
+fn update_navigation(change: impl FnOnce(&mut Navigation)) {
+    let (page, query, directions) = NAVIGATION.with(|navigation| {
+        let mut navigation = navigation.borrow_mut();
+        change(&mut navigation);
+        (
+            navigation.current.page,
+            navigation.current.query.clone(),
+            (!navigation.previous.is_empty(), !navigation.next.is_empty()),
+        )
+    });
+    let signals = NAVIGATION_SIGNALS.with(|signals| *signals);
+    batch(|| {
+        signals.page.set_if_changed(page);
+        signals.query.set_if_changed(query);
+        signals.directions.set_if_changed(directions);
+    });
 }
 
 /// The window's last size in this session, if it was open before.
@@ -583,47 +663,60 @@ pub fn keep_size(size: (i32, i32)) {
     KEPT_SIZE.with(|k| k.set(Some(size)));
 }
 
-/// A signal of the shell's life, made under a root of its own the first time it is asked for.
-fn lasting(
-    cell: &'static std::thread::LocalKey<Cell<Option<Signal<String>>>>,
-    first: &str,
-) -> Signal<String> {
-    cell.with(|c| {
-        c.get().unwrap_or_else(|| {
-            let first = first.to_owned();
-            let (s, _) = create_root(move || signal(first));
-            c.set(Some(s));
-            s
-        })
-    })
-}
-
-fn page_signal() -> Signal<String> {
-    lasting(&PAGE, "home")
-}
-
 /// The page shown, by key. Reading it tracks it.
-pub fn page() -> String {
-    page_signal().get()
+pub fn page() -> &'static str {
+    NAVIGATION_SIGNALS.with(|signals| signals.page.get())
 }
 
-/// Shows the page `key`; an empty or unknown key shows the home page.
-pub fn set_page(key: &str) {
-    let key = page_info(key).key;
-    page_signal().set(key.to_owned());
-}
-
-/// What is typed in the search box. While it holds a word, the search results replace the page.
+/// The signal bound to the search box. Use [`set_query`] to record input in the history.
 pub fn query() -> Signal<String> {
-    lasting(&QUERY, "")
+    NAVIGATION_SIGNALS.with(|signals| signals.query)
 }
 
-/// Goes to a page: the search box empties, and the page shows from its top.
+pub fn set_query(typed: &str) {
+    update_navigation(|navigation| navigation.set_query(typed));
+}
+
+/// Opens a new page visit or keeps the current visit if it already shows that page.
 pub fn go(key: &str) {
-    batch(|| {
-        query().set(String::new());
-        set_page(key);
-    });
+    update_navigation(|navigation| navigation.go(page_info(key).key));
+}
+
+pub fn back() {
+    update_navigation(Navigation::back);
+}
+
+pub fn forward() {
+    update_navigation(Navigation::forward);
+}
+
+pub fn can_back() -> bool {
+    NAVIGATION_SIGNALS.with(|signals| signals.directions.get().0)
+}
+
+pub fn can_forward() -> bool {
+    NAVIGATION_SIGNALS.with(|signals| signals.directions.get().1)
+}
+
+/// Starts a new history at the requested page.
+pub fn open_at(key: &str) {
+    update_navigation(|navigation| *navigation = Navigation::new(page_info(key).key));
+}
+
+pub fn reset_navigation() {
+    open_at("home");
+}
+
+/// The main viewport, with its gutter and the current visit's scroll offset.
+pub fn page_scroll(content: Div) -> Div {
+    let start = NAVIGATION.with(|navigation| navigation.borrow().current.scroll);
+    let owner = current_window();
+    crate::ui::aero_scroll_gutter_restore(content, start, move |viewport| {
+        // A window that is still closing must not replace its successor's viewport.
+        if window().is_none_or(|window| window == owner) {
+            NAVIGATION.with(|navigation| navigation.borrow_mut().viewport = Some(viewport));
+        }
+    })
 }
 
 /// The window, while it is open.
@@ -633,4 +726,116 @@ pub fn window() -> Option<WindowHandle> {
 
 pub fn set_window(handle: Option<WindowHandle>) {
     WINDOW.with(|w| *w.borrow_mut() = handle);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anti_webui::core::Ui;
+    use anti_webui::core::event::WindowEvent;
+    use anti_webui::core::geometry::SizeI;
+
+    fn viewport() -> NodeRef {
+        NAVIGATION.with(|navigation| navigation.borrow().viewport.expect("laid out viewport"))
+    }
+
+    #[test]
+    fn back_and_forward_restore_page_search_and_scroll() {
+        open_at("appearance");
+        assert!(!can_back());
+        let mut ui = Ui::new(|| {
+            let shown = memo(|| {
+                if query().with(|text| text.trim().is_empty()) {
+                    page()
+                } else {
+                    "search"
+                }
+            });
+            dyn_view(move || {
+                let key = shown.get();
+                let height = if key == "search" { 900.0 } else { 700.0 };
+                page_scroll(div().h(height)).w_full().h_full()
+            })
+        });
+        ui.handle_event(WindowEvent::Resized {
+            size: SizeI::new(400, 200),
+            scale: Scale::ONE,
+        });
+        ui.update();
+        viewport().scroll_to(0.0, 315.0);
+        set_query("f");
+        set_query("fo");
+        set_query("font");
+        ui.update();
+        assert_eq!(viewport().scroll_offset().y, 0.0);
+        viewport().scroll_to(0.0, 180.0);
+        go("fonts");
+        ui.update();
+        assert_eq!(page(), "fonts");
+        assert_eq!(viewport().scroll_offset().y, 0.0);
+        viewport().scroll_to(0.0, 85.0);
+
+        back();
+        ui.update();
+        assert_eq!(page(), "appearance");
+        assert_eq!(query().get(), "font");
+        assert_eq!(viewport().scroll_offset().y, 180.0);
+        back();
+        ui.update();
+        assert!(!can_back());
+        assert_eq!(query().get(), "");
+        assert_eq!(viewport().scroll_offset().y, 315.0);
+
+        forward();
+        forward();
+        ui.update();
+        assert!(!can_forward());
+        assert_eq!(page(), "fonts");
+        assert_eq!(viewport().scroll_offset().y, 85.0);
+        back();
+        ui.update();
+        assert_eq!(viewport().scroll_offset().y, 180.0);
+    }
+
+    #[test]
+    fn a_new_page_or_query_discards_the_forward_branch() {
+        open_at("home");
+        go("appearance");
+        go("fonts");
+        back();
+        assert!(can_forward());
+        go("clock");
+        assert!(!can_forward());
+
+        set_query("wall");
+        go("background");
+        back();
+        assert!(can_forward());
+        set_query("wallpaper");
+        assert!(!can_forward());
+        back();
+        assert_eq!(page(), "clock");
+        assert_eq!(query().get(), "");
+    }
+
+    #[test]
+    fn clearing_search_cancels_the_visit_and_closing_clears_the_history() {
+        open_at("appearance");
+        set_query("  ");
+        assert!(!can_back());
+        set_query("fonts");
+        assert!(can_back());
+        set_query("");
+        assert!(!can_back());
+        assert!(!can_forward());
+        assert_eq!(page(), "appearance");
+
+        go("fonts");
+        set_query("preview");
+        reset_navigation();
+        assert_eq!(page(), "home");
+        assert_eq!(query().get(), "");
+        assert!(!can_back());
+        assert!(!can_forward());
+    }
 }

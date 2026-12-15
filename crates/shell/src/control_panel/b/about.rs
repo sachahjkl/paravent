@@ -2,8 +2,8 @@
 //! processor, the memory, the system type, the computer's name, how long it has been on), and
 //! what this desktop is made of.
 
-use super::common::{output_of, page_column, tinted_text};
-use crate::control_panel::{heading, sub_heading};
+use super::common::{control_row, output_of, page_column, section, tinted_text, value_row};
+use crate::control_panel::heading;
 use crate::theme::scheme;
 use anti_webui::prelude::*;
 
@@ -17,9 +17,9 @@ const FACTS_SCRIPT: &str = ". /etc/os-release 2>/dev/null; echo \"$PRETTY_NAME\"
      echo \"$USER\"; getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1";
 
 /// The width of the labels' column, so the values line up through every section.
-const LABEL_WIDTH: f32 = 190.0;
+const LABEL_WIDTH: f32 = 108.0;
 /// The system's logo beside its edition, as Windows 7 shows its own.
-const LOGO_SIZE: f32 = 96.0;
+const LOGO_SIZE: f32 = 48.0;
 
 /// The facts as the script printed them, by line.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -92,8 +92,11 @@ impl Facts {
     fn user(&self) -> String {
         let login = self.line(8);
         let full = self.line(9);
-        let name = if full.is_empty() { login.clone() } else { full };
-        format!("{name} ({login})")
+        if full.is_empty() || full == login {
+            login
+        } else {
+            format!("{full} ({login})")
+        }
     }
 }
 
@@ -112,62 +115,46 @@ pub fn page() -> Div {
         info_row(label, move || facts.with(value))
     };
     let settings_file = crate::settings::path().display().to_string();
-    page_column(10.0)
-        .child(heading("View basic information about your computer"))
-        .child(sub_heading("Edition"))
+    page_column(24.0)
+        .child(heading("About this PC"))
         .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
+            control_row(12.0)
                 .w_full()
-                .min_h(LOGO_SIZE)
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .gap(6.0_f32)
-                        .child(fact("Operating system", Facts::os))
-                        .child(fact("Kernel", Facts::kernel)),
-                )
                 .child(
                     img(crate::paths::asset("nixos-snowflake.svg"))
-                        .w(LOGO_SIZE)
-                        .h(LOGO_SIZE)
-                        .mr(24.0)
+                        .flex_none()
+                        .size(LOGO_SIZE)
                         .object_fit(ObjectFit::Contain),
+                )
+                .child(
+                    div().flex_1().min_w(0.0).child(
+                        tinted_text(move || facts.with(Facts::os), || scheme().text)
+                            .font_weight(FontWeight::BOLD),
+                    ),
                 ),
         )
-        .child(sub_heading("System"))
-        .child(fact("Processor", Facts::processor))
-        .child(fact("Installed memory (RAM)", Facts::memory))
-        .child(fact("System type", Facts::system_type))
-        .child(fact("Up for", Facts::uptime))
-        .child(sub_heading("Computer name"))
-        .child(fact("Computer name", Facts::computer_name))
-        .child(sub_heading("This desktop"))
-        .child(info_row("Desktop", || "Paravent".to_owned()))
-        .child(info_row("Compositor", || "ShojiWM".to_owned()))
-        .child(info_row("Shell", || {
-            "paravent-shell (AntiWebUI)".to_owned()
-        }))
-        .child(fact("User", Facts::user))
-        .child(info_row("Settings file", move || settings_file.clone()))
+        .child(
+            section("Computer")
+                .child(fact("Name", Facts::computer_name))
+                .child(fact("Processor", Facts::processor))
+                .child(fact("Memory (RAM)", Facts::memory))
+                .child(fact("System type", Facts::system_type))
+                .child(fact("Kernel", Facts::kernel))
+                .child(fact("Uptime", Facts::uptime)),
+        )
+        .child(
+            section("Desktop session")
+                .child(info_row("Desktop", || "Paravent".to_owned()))
+                .child(info_row("Compositor", || "ShojiWM".to_owned()))
+                .child(info_row("Shell", || {
+                    "paravent-shell (AntiWebUI)".to_owned()
+                }))
+                .child(fact("User", Facts::user))
+                .child(info_row("Settings file", move || settings_file.clone())),
+        )
 }
 
 /// One line of facts: the label, muted, in a column of one width, then the value.
 fn info_row(label: &'static str, value: impl Fn() -> String + 'static) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_start()
-        .gap(12.0_f32)
-        .child(
-            div()
-                .flex_none()
-                .w(LABEL_WIDTH)
-                .child(tinted_text(format!("{label}:"), || scheme().text_muted)),
-        )
-        .child(tinted_text(value, || scheme().text))
+    value_row(label, LABEL_WIDTH, tinted_text(value, || scheme().text))
 }

@@ -7,21 +7,21 @@
 //!   an installed program of the right category, or a command typed here.
 
 use super::common::{
-    FIELD_HEIGHT, control_row, cp_field, data_dirs, desktop_entry_keys, desktop_file, field_border,
-    muted_small, output_of, page_column, tinted_text,
+    control_row, cp_field, data_dirs, desktop_entry_keys, desktop_file, field_border, muted_small,
+    output_of, page_column, section, tinted_text,
 };
 use crate::control_panel::{heading, note};
 use crate::programs::{program, session_program};
 use crate::settings::{change, settings};
 use crate::theme::scheme;
-use crate::ui::{cp_combo, shell_icon};
+use crate::ui::cp_combo;
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use serde_json::Value;
 use std::collections::HashMap;
 
 /// The width of the labels' column, of the combo boxes, and of the command's field.
-const LABEL_WIDTH: f32 = 120.0;
+const LABEL_WIDTH: f32 = 116.0;
 const COMBO_WIDTH: f32 = 280.0;
 const COMMAND_WIDTH: f32 = 420.0;
 
@@ -363,79 +363,68 @@ pub fn page() -> Div {
             }
         });
     });
-    page_column(12.0)
-        .child(heading(
-            "Choose the programs that open your files and links",
-        ))
-        .child(note(
-            "The choice applies to every program that opens files through the desktop's \
-             standard (xdg-open), and is kept in ~/.config/mimeapps.list.",
-        ))
-        .children(
-            KINDS
-                .iter()
-                .map(|kind| kind_row(handlers, kind))
-                .collect::<Vec<_>>(),
+    page_column(24.0)
+        .child(heading("Default apps"))
+        .child(
+            section("Files and links")
+                .child(note(
+                    "These defaults apply to programs that use xdg-open. The desktop saves them in ~/.config/mimeapps.list.",
+                ))
+                .children(KINDS.iter().map(|kind| kind_row(handlers, kind))),
         )
-        .child(heading("Choose the programs the desktop starts"))
-        .child(note(
-            "The terminal, the task manager and the others the keys and the taskbar start. \
-             \"As the session sets it\" keeps the one your system's configuration names.",
-        ))
-        .children(
-            PROGRAM_KINDS
-                .iter()
-                .map(|kind| program_row(kind, choices))
-                .collect::<Vec<_>>(),
+        .child(
+            section("Desktop shortcuts")
+                .child(note(
+                    "These shortcuts use the session's default programs unless you choose another program or command.",
+                ))
+                .children(PROGRAM_KINDS.iter().map(|kind| program_row(kind, choices))),
         )
 }
 
-/// A kind of file: its name, the icon of its program, the programs to choose from, and "Not
-/// set" when it has none.
+/// A kind of file: its name, the programs to choose from, and "Not set" when it has none.
 fn kind_row(handlers: Signal<HashMap<String, Handlers>>, kind: &'static Kind) -> Div {
     let info = memo(move || handlers.with(|h| h.get(kind.types[0]).cloned().unwrap_or_default()));
-    let icon = move || {
-        info.with(|i| {
-            if i.current.is_empty() {
-                return String::new();
-            }
-            crate::apps::entry_by_id(&i.current)
-                .and_then(|a| a.icon)
-                .unwrap_or_else(|| "application-x-executable".into())
-        })
-    };
-    control_row(12.0)
-        .child(
-            div()
-                .flex_none()
-                .w(LABEL_WIDTH)
-                .child(tinted_text(kind.label, || scheme().text)),
-        )
-        .child(shell_icon(icon, 24.0))
-        .child(dyn_view(move || {
-            let choices = info.with(Handlers::choices);
-            let labels = if choices.is_empty() {
-                vec!["No program says it can".to_owned()]
-            } else {
-                choices.iter().map(|id| name_of(id)).collect()
-            };
-            let current = Binding::new(
-                move || {
-                    info.with(|i| i.choices().iter().position(|id| *id == i.current))
-                        .unwrap_or(0)
-                },
-                move |index: usize| {
-                    if let Some(id) = choices.get(index) {
-                        set_default(handlers, kind, id.clone());
-                    }
-                },
-            );
-            untrack(|| cp_combo(labels, current).w(COMBO_WIDTH))
-        }))
-        .child(show(
-            move || info.with(|i| i.current.is_empty()),
-            || muted_small("Not set"),
-        ))
+    let combo = dyn_view(move || {
+        let choices = info.with(Handlers::choices);
+        let labels = if choices.is_empty() {
+            vec!["No compatible program".to_owned()]
+        } else {
+            choices.iter().map(|id| name_of(id)).collect()
+        };
+        let current = Binding::new(
+            move || {
+                info.with(|i| i.choices().iter().position(|id| *id == i.current))
+                    .unwrap_or(0)
+            },
+            move |index: usize| {
+                if let Some(id) = choices.get(index) {
+                    set_default(handlers, kind, id.clone());
+                }
+            },
+        );
+        untrack(|| cp_combo(labels, current).w_full().max_w(COMBO_WIDTH))
+    });
+    choice_row(kind.label, None).child(choice_controls().child(combo).child(show(
+        move || info.with(|i| i.current.is_empty() && !i.candidates.is_empty()),
+        || muted_small("No default set"),
+    )))
+}
+
+fn choice_row(label: &'static str, detail: Option<&'static str>) -> Div {
+    control_row(12.0).items_start().w_full().child(
+        div()
+            .flex()
+            .flex_col()
+            .flex_none()
+            .w(LABEL_WIDTH)
+            .pt(3.0_f32)
+            .child(tinted_text(label, || scheme().text))
+            .children(detail.map(muted_small)),
+    )
+}
+
+fn choice_controls() -> Div {
+    div().flex().flex_col().flex_1().min_w(0.0).gap(4.0_f32)
 }
 
 /// A program the desktop starts: its name, the choice (the session's, an installed program, or
@@ -495,22 +484,22 @@ fn program_row(
                 }
             },
         );
-        untrack(|| cp_combo(labels, current).w(COMBO_WIDTH))
+        untrack(|| cp_combo(labels, current).w_full().max_w(COMBO_WIDTH))
     });
     let command_line = show(
         move || !custom(),
         move || {
-            div().flex_none().w(COMMAND_WIDTH).overflow_clip().child(
-                muted_small(move || {
+            div()
+                .w_full()
+                .max_w(COMMAND_WIDTH)
+                .child(muted_small(move || {
                     let command = program(kind.key);
                     if command.is_empty() {
                         "None".to_owned()
                     } else {
                         command
                     }
-                })
-                .whitespace_nowrap(),
-            )
+                }))
         },
     );
     let command_field = show(custom, move || {
@@ -523,27 +512,13 @@ fn program_row(
                 editing.set(false);
             });
         cp_field(input, COMMAND_WIDTH, field_border)
+            .w_full()
+            .max_w(COMMAND_WIDTH)
     });
-    div()
-        .flex()
-        .flex_col()
-        .gap(4.0_f32)
-        .child(
-            control_row(12.0)
-                .child(
-                    div()
-                        .flex_none()
-                        .w(LABEL_WIDTH)
-                        .child(tinted_text(kind.label, || scheme().text)),
-                )
-                .child(combo)
-                .child(muted_small(kind.note)),
-        )
-        .child(
-            control_row(12.0)
-                .min_h(FIELD_HEIGHT)
-                .child(div().flex_none().w(LABEL_WIDTH))
-                .child(command_line)
-                .child(command_field),
-        )
+    choice_row(kind.label, Some(kind.note)).child(
+        choice_controls()
+            .child(combo)
+            .child(command_line)
+            .child(command_field),
+    )
 }

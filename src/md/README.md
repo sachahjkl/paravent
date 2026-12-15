@@ -147,9 +147,10 @@ directory that the system already keeps across boots.
 - [features/desktop-menu.md](features/desktop-menu.md): the right-click menu of the desktop,
   of an icon and of a note: one layer per screen kept mapped, inside the work area, placed and
   flipped by the shell, closed by a press outside or Escape.
-- [features/control-panel.md](features/control-panel.md): the Control Panel's window, its
-  first size from the screen and its kept size, and the home page's columns decided by the
-  layout in one pass, with the scroll bar's gutter kept (the flicker while resizing).
+- [features/control-panel.md](features/control-panel.md): categories, navigation and responsive layout.
+- [features/control-history.md](features/control-history.md): page, search and scroll history.
+- [features/desktop-settings.md](features/desktop-settings.md): desktop and window settings.
+- [features/system-settings.md](features/system-settings.md): system and device settings.
 - [features/desktop-gadgets.md](features/desktop-gadgets.md): the CPU Meter and the Clock on the
   desktop: they stop while the saver or the lock screen covers them, and the Meter's dials move
   at 30 steps a second, not at the display's rate.

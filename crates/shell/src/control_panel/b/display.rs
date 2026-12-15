@@ -7,8 +7,8 @@
 //! own after 15 seconds, so a mode the screen cannot show undoes itself. Leaving the page while
 //! it asks goes back too, as closing Windows' question does.
 
-use super::common::{FIELD_HEIGHT, control_row, form_label, page_column, tinted_text};
-use crate::control_panel::{heading, note};
+use super::common::{control_row, flow_row, form_label, page_column, section, tinted_text};
+use crate::control_panel::{heading, note, sub_heading};
 use crate::settings::{change, settings};
 use crate::theme::{corner, scheme};
 use crate::ui::{cp_button, cp_check, cp_combo, dark_look, font, vertical_gradient};
@@ -27,11 +27,9 @@ const TILE_TOP: Color = rgb(0x5f9bd1);
 const TILE_BOTTOM: Color = rgb(0x2d6aa8);
 const TILE_BORDER: Color = rgb(0x5d7489);
 const TILE_NUMBER: Color = Color::WHITE;
-/// The question that asks to keep a change: its background and border, in dark and in light.
+/// The background of the timed confirmation.
 const CONFIRM_DARK: Color = rgb(0x2a3a1c);
 const CONFIRM_LIGHT: Color = rgb(0xfff8d6);
-const CONFIRM_BORDER_DARK: Color = rgb(0x6b7f3c);
-const CONFIRM_BORDER_LIGHT: Color = rgb(0xe0c66b);
 /// The width of the combo boxes and of the labels' column.
 const COMBO_WIDTH: f32 = 300.0;
 const LABEL_WIDTH: f32 = 90.0;
@@ -425,62 +423,99 @@ pub fn page() -> Div {
             previous.revert();
         }
     });
-    page_column(12.0)
-        .child(heading("Change the appearance of your displays"))
-        .child(show(move || d.confirming(), move || confirm_box(d)))
-        .child(layout_picture(d))
-        .child(show(
-            move || !d.confirming() && d.screen.with(Option::is_some),
-            move || projection(d),
-        ))
-        .child(show(
-            move || d.message.with(|s| !s.is_empty()),
-            move || crate::control_panel::note_text(move || d.message.get()),
-        ))
-        .child(show(
-            move || d.screens.with(Vec::is_empty),
-            || {
-                note(
-                    "The compositor did not list the screens. This page works only in a \
-                     paravent session.",
-                )
-            },
-        ))
+    page_column(24.0)
+        .child(heading("Displays"))
+        .child(
+            section("Display layout")
+                .child(show(move || d.confirming(), move || confirm_box(d)))
+                .child(show(
+                    move || d.screens.with(|list| !list.is_empty()),
+                    move || layout_picture(d),
+                ))
+                .child(show(
+                    move || d.screens.with(Vec::is_empty),
+                    || note("No displays reported. Display settings require a Paravent session."),
+                ))
+                .child(show(
+                    move || d.message.with(|s| !s.is_empty()),
+                    move || crate::control_panel::note_text(move || d.message.get()),
+                )),
+        )
         .child(show(
             move || d.screen.with(Option::is_some),
-            move || choices(d),
-        ))
-        .child(cp_check(
-            "Make this my main display",
-            Binding::new(
-                move || {
-                    d.screen.with(|s| {
-                        s.as_ref()
-                            .is_some_and(|s| crate::desktop::primary_output_name() == s.name)
-                    })
-                },
-                move |on: bool| {
-                    if let Some(screen) = untrack(|| d.screen.get()) {
-                        change(|s| s.primary_screen = if on { screen.name } else { String::new() });
-                    }
-                },
-            ),
-        ))
-        .child(show(
-            move || !d.confirming(),
             move || {
-                control_row(10.0)
-                    .pt(4.0_f32)
-                    .child(cp_button("Apply", move || d.apply()))
-                    .child(show(
-                        || settings().with(|s| !s.display_choices.is_empty()),
-                        move || cp_button("Use the session's layout", move || d.reset()),
+                section("Selected display")
+                    .child(choices(d))
+                    .child(cp_check(
+                        "Make this my main display",
+                        Binding::new(
+                            move || {
+                                d.screen.with(|s| {
+                                    s.as_ref().is_some_and(|s| {
+                                        crate::desktop::primary_output_name() == s.name
+                                    })
+                                })
+                            },
+                            move |on: bool| {
+                                if let Some(screen) = untrack(|| d.screen.get()) {
+                                    change(|s| {
+                                        s.primary_screen =
+                                            if on { screen.name } else { String::new() };
+                                    });
+                                }
+                            },
+                        ),
+                    ))
+                    .child(show(move || !d.confirming(), move || {
+                        flow_row()
+                            .child(cp_button("Apply", move || d.apply()))
+                            .child(restore_layout(d))
+                    }))
+                    .child(note(
+                        "Display changes override the session layout (PARAVENT_OUTPUTS). The displays are placed side by side, from left to right.",
                     ))
             },
         ))
-        .child(note(
-            "Your choices replace the session's layout (PARAVENT_OUTPUTS) for the screens \
-             you change; the screens are then placed side by side, left to right.",
+        .child(show(
+            move || !d.confirming() && d.screens.with(Vec::is_empty),
+            move || restore_layout(d),
+        ))
+        .child(show(
+            move || !d.confirming() && d.screen.with(Option::is_some),
+            move || {
+                page_column(24.0)
+                    .child(projection(d))
+                    .child(profiles(d))
+            },
+        ))
+}
+
+fn restore_layout(d: Display) -> impl IntoView {
+    show(
+        || settings().with(|s| !s.display_choices.is_empty()),
+        move || cp_button("Use the session's layout", move || d.reset()),
+    )
+}
+
+fn projection(d: Display) -> Div {
+    let multiple = move || d.screens.with(|l| l.len() > 1);
+    section("Projection")
+        .child(
+            flow_row()
+                .child(cp_button("Extend", move || d.project("extend")))
+                .child(show(multiple, move || {
+                    cp_button("Duplicate selected display", move || d.project("mirror"))
+                }))
+                .child(show(multiple, move || {
+                    cp_button("Selected display only", move || d.project("only"))
+                })),
+        )
+        .child(cp_check(
+            "Open display settings with Super+P",
+            Binding::new(
+                || settings().with(|s| s.projection_shortcut),
+                |on| change(|s| s.projection_shortcut = on),
+            ),
         ))
 }
 
@@ -490,7 +525,7 @@ fn profile_key(screens: &[Screen]) -> String {
     json!(names).to_string()
 }
 
-fn projection(d: Display) -> Div {
+fn profiles(d: Display) -> Div {
     let key = memo(move || d.screens.with(|list| profile_key(list)));
     let saved = memo(move || settings().with(|s| s.display_profiles.contains_key(&key.get())));
     let save = move || {
@@ -500,43 +535,9 @@ fn projection(d: Display) -> Div {
                 .insert(untrack(|| key.get()), Value::Object(profile));
         });
     };
-    page_column(8.0)
+    section("Display profiles")
         .child(
-            control_row(10.0)
-                .child(crate::ui::desktop_icon("display", 28.0))
-                .child(cp_check(
-                    "Open display settings with Super+P",
-                    Binding::new(
-                        || settings().with(|s| s.projection_shortcut),
-                        |on| change(|s| s.projection_shortcut = on),
-                    ),
-                )),
-        )
-        .child(cp_check(
-            "Apply matching profiles when displays connect",
-            Binding::new(
-                || settings().with(|s| s.auto_profiles),
-                |on| change(|s| s.auto_profiles = on),
-            ),
-        ))
-        .child(
-            control_row(8.0)
-                .child(cp_button("Extend", move || d.project("extend")))
-                .child(show(
-                    move || d.screens.with(|l| l.len() > 1),
-                    move || {
-                        control_row(8.0)
-                            .child(cp_button("Duplicate selected display", move || {
-                                d.project("mirror")
-                            }))
-                            .child(cp_button("Selected display only", move || {
-                                d.project("only")
-                            }))
-                    },
-                )),
-        )
-        .child(
-            control_row(8.0)
+            flow_row()
                 .child(cp_button(
                     move || {
                         if saved.get() {
@@ -550,24 +551,33 @@ fn projection(d: Display) -> Div {
                 .child(show(
                     move || saved.get(),
                     move || {
-                        control_row(8.0)
-                            .child(cp_button("Apply profile", move || {
-                                if let Some(Value::Object(layout)) =
-                                    settings().with_untracked(|s| {
-                                        s.display_profiles.get(&untrack(|| key.get())).cloned()
-                                    })
-                                {
-                                    d.change_to(layout);
-                                }
-                            }))
-                            .child(cp_button("Forget profile", move || {
-                                change(|s| {
-                                    s.display_profiles.remove(&untrack(|| key.get()));
-                                })
-                            }))
+                        cp_button("Apply profile", move || {
+                            if let Some(Value::Object(layout)) = settings().with_untracked(|s| {
+                                s.display_profiles.get(&untrack(|| key.get())).cloned()
+                            }) {
+                                d.change_to(layout);
+                            }
+                        })
+                    },
+                ))
+                .child(show(
+                    move || saved.get(),
+                    move || {
+                        cp_button("Forget profile", move || {
+                            change(|s| {
+                                s.display_profiles.remove(&untrack(|| key.get()));
+                            });
+                        })
                     },
                 )),
         )
+        .child(cp_check(
+            "Apply matching profiles when displays connect",
+            Binding::new(
+                || settings().with(|s| s.auto_profiles),
+                |on| change(|s| s.auto_profiles = on),
+            ),
+        ))
 }
 
 /// The screens as they are placed, scaled to fit, each a numbered tile: a click picks one.
@@ -577,35 +587,33 @@ fn layout_picture(d: Display) -> Div {
         .relative()
         .w_full()
         .h(LAYOUT_HEIGHT)
-        .border(1.0_f32)
         .overflow_clip()
         .on_resized(move |w, _| frame_width.set(w))
         .dyn_style(|s| {
-            let c = scheme();
-            s.rounded(corner(3.0))
-                .bg(if dark_look() {
-                    LAYOUT_DARK
-                } else {
-                    LAYOUT_LIGHT
-                })
-                .border_color(c.field_border)
+            s.rounded(corner(3.0)).bg(if dark_look() {
+                LAYOUT_DARK
+            } else {
+                LAYOUT_LIGHT
+            })
         })
         .child(dyn_view(move || {
             let list = d.screens.get();
             let width = frame_width.get() as f64;
-            let right = list
+            let min_x = list.iter().map(|s| s.x).fold(f64::INFINITY, f64::min);
+            let min_y = list.iter().map(|s| s.y).fold(f64::INFINITY, f64::min);
+            let span_x = list
                 .iter()
-                .map(|s| s.x + s.logical_width())
+                .map(|s| s.x - min_x + s.logical_width())
                 .fold(1.0, f64::max);
-            let bottom = list
+            let span_y = list
                 .iter()
-                .map(|s| s.y + s.logical_height())
+                .map(|s| s.y - min_y + s.logical_height())
                 .fold(1.0, f64::max);
-            let k = ((width - 40.0) / right)
-                .min((LAYOUT_HEIGHT as f64 - 30.0) / bottom)
+            let k = ((width - 40.0) / span_x)
+                .min((LAYOUT_HEIGHT as f64 - 30.0) / span_y)
                 .max(0.0);
-            let left = (width - right * k) / 2.0;
-            let top = (LAYOUT_HEIGHT as f64 - bottom * k) / 2.0;
+            let left = (width - span_x * k) / 2.0;
+            let top = (LAYOUT_HEIGHT as f64 - span_y * k) / 2.0;
             div().children(
                 list.into_iter()
                     .enumerate()
@@ -615,8 +623,8 @@ fn layout_picture(d: Display) -> Div {
                             d,
                             index,
                             screen.name.clone(),
-                            (left + screen.x * k + 2.0) as f32,
-                            (top + screen.y * k + 2.0) as f32,
+                            (left + (screen.x - min_x) * k + 2.0) as f32,
+                            (top + (screen.y - min_y) * k + 2.0) as f32,
                             (screen.logical_width() * k - 4.0) as f32,
                             tile_height,
                         )
@@ -671,8 +679,9 @@ fn screen_tile(d: Display, index: usize, name: String, x: f32, y: f32, w: f32, h
 fn choices(d: Display) -> Div {
     let row = |label: &'static str, combo: View| {
         control_row(12.0)
+            .w_full()
             .child(form_label(label, LABEL_WIDTH))
-            .child(combo)
+            .child(div().flex_1().min_w(0.0).max_w(COMBO_WIDTH).child(combo))
     };
     let screen_combo = dyn_view(move || {
         let labels: Vec<String> = d.screens.with(|list| {
@@ -698,7 +707,7 @@ fn choices(d: Display) -> Div {
                 }
             },
         );
-        untrack(|| cp_combo(labels, current).w(COMBO_WIDTH))
+        untrack(|| cp_combo(labels, current).w_full())
     });
     let size_combo = dyn_view(move || {
         let labels = d
@@ -711,57 +720,43 @@ fn choices(d: Display) -> Div {
                 d.rate_index.set(0);
             },
         );
-        untrack(|| cp_combo(labels, current).w(COMBO_WIDTH))
+        untrack(|| cp_combo(labels, current).w_full())
     });
     let rate_combo = dyn_view(move || {
         let labels = d
             .rates
             .with(|l| l.iter().map(|r| format!("{r} Hz")).collect());
-        untrack(|| cp_combo(labels, d.rate_index).w(COMBO_WIDTH))
+        untrack(|| cp_combo(labels, d.rate_index).w_full())
     });
     let scale_labels = SCALES.iter().map(|s| scale_label(*s)).collect();
-    let scale_combo = cp_combo(scale_labels, d.scale_index).w(COMBO_WIDTH);
-    div()
-        .flex()
-        .flex_col()
-        .gap(10.0_f32)
-        .child(row("Display:", screen_combo))
-        .child(row("Resolution:", size_combo))
-        .child(row("Refresh rate:", rate_combo))
-        .child(row("Scale:", scale_combo.into_view()))
+    let scale_combo = cp_combo(scale_labels, d.scale_index).w_full();
+    page_column(6.0)
+        .child(row("Display", screen_combo))
+        .child(row("Resolution", size_combo))
+        .child(row("Refresh rate", rate_combo))
+        .child(row("Scale", scale_combo.into_view()))
 }
 
 /// "Keep these display settings?", the seconds left, and the two answers.
 fn confirm_box(d: Display) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(12.0_f32)
-        .w_full()
-        .min_h(FIELD_HEIGHT + 20.0)
+    page_column(8.0)
         .px(12.0_f32)
         .py(10.0_f32)
-        .border(1.0_f32)
         .dyn_style(|s| {
-            let dark = dark_look();
-            s.rounded(corner(3.0))
-                .bg(if dark { CONFIRM_DARK } else { CONFIRM_LIGHT })
-                .border_color(if dark {
-                    CONFIRM_BORDER_DARK
-                } else {
-                    CONFIRM_BORDER_LIGHT
-                })
+            s.rounded(corner(3.0)).bg(if dark_look() {
+                CONFIRM_DARK
+            } else {
+                CONFIRM_LIGHT
+            })
         })
+        .child(sub_heading("Keep these display settings?"))
         .child(tinted_text(
-            move || {
-                format!(
-                    "Keep these display settings? Reverting in {} s.",
-                    d.seconds_left.get()
-                )
-            },
+            move || format!("Reverting in {} s.", d.seconds_left.get()),
             || scheme().text,
         ))
-        .child(cp_button("Keep changes", move || d.keep()))
-        .child(cp_button("Revert", move || d.revert()))
+        .child(
+            flow_row()
+                .child(cp_button("Keep changes", move || d.keep()))
+                .child(cp_button("Revert", move || d.revert())),
+        )
 }

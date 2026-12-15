@@ -1,7 +1,4 @@
-//! The second half of the Control Panel's pages: Screen Resolution, Devices and Printers, Sound,
-//! Network and Sharing Center, Default Programs, Startup Programs, Date and Time, Ease of Access and System. Each page is a
-//! column the window puts in its scrolling pane; each change applies at once, as in the QML
-//! shell's `ControlPanel.qml`.
+//! System settings pages for the Control Panel's scroll pane.
 
 #[path = "b/about.rs"]
 mod about;

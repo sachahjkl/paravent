@@ -3,9 +3,10 @@
 //! (`timedatectl`).
 
 use super::common::{
-    control_row, cp_field, field_border, form_label, output_of, page_column, tinted_text,
+    control_row, cp_field, field_border, form_label, output_of, page_column, section, tinted_text,
+    value_row,
 };
-use crate::control_panel::{heading, note, sub_heading};
+use crate::control_panel::{heading, note};
 use crate::settings::{ExtraClock, change, settings};
 use crate::theme::scheme;
 use crate::ui::{cp_check, cp_link, cp_radio};
@@ -55,37 +56,32 @@ pub fn page() -> Div {
         || settings().with(|s| s.show_date),
         |on: bool| change(|s| s.show_date = on),
     );
-    page_column(10.0)
-        .child(heading("Date and time"))
-        .child(sub_heading("Clock format"))
-        .child(cp_radio(
-            format!("As the region sets it ({})", locale_name()),
-            format,
-            "locale".to_owned(),
-        ))
-        .child(cp_radio("24-hour (17:45)", format, "24h".to_owned()))
-        .child(cp_radio("12-hour (5:45 PM)", format, "12h".to_owned()))
-        .child(cp_check("Show the date under the time", show_date))
-        .child(note(
-            "The language and the date format follow the system locale (LANG, \
-             i18n.defaultLocale on NixOS).",
-        ))
-        .child(sub_heading("Additional clocks"))
-        .child(note(
-            "Show the time in other time zones under the calendar and when you rest the \
-             pointer on the clock.",
-        ))
-        .children(
-            (0..EXTRA_CLOCKS)
-                .map(|i| extra_clock(i, zones))
-                .collect::<Vec<_>>(),
+    page_column(24.0)
+        .child(heading("Date & time"))
+        .child(
+            section("Clock format")
+                .child(cp_radio(
+                    format!("As the region sets it ({})", locale_name()),
+                    format,
+                    "locale".to_owned(),
+                ))
+                .child(cp_radio("24-hour (17:45)", format, "24h".to_owned()))
+                .child(cp_radio("12-hour (5:45 PM)", format, "12h".to_owned()))
+                .child(cp_check("Show the date under the time", show_date))
+                .child(note(
+                    "The language and date format follow the system locale (LANG, i18n.defaultLocale on NixOS).",
+                )),
         )
-        .child(sub_heading("Time zone and synchronization"))
-        .child(time_facts())
-        .child(note(
-            "Set by the system's configuration (time.timeZone on NixOS), so it is shown here \
-             and changed there.",
-        ))
+        .child(
+            section("Additional clocks")
+                .child(note("Show other time zones below the calendar and in the clock tooltip."))
+                .children((0..EXTRA_CLOCKS).map(|i| extra_clock(i, zones))),
+        )
+        .child(
+            section("Time zone and synchronization")
+                .child(time_facts())
+                .child(note("Change the system time zone in the system configuration (time.timeZone on NixOS).")),
+        )
 }
 
 /// Keeps `zone` and `label` as additional clock `index`.
@@ -120,9 +116,10 @@ fn extra_clock(index: usize, zones: Signal<Vec<String>>) -> Div {
     div()
         .flex()
         .flex_col()
+        .w_full()
         .gap(6.0_f32)
         .dyn_style(move |s| if index <= count.get() { s } else { s.hidden() })
-        .child(cp_check("Show this clock", shown))
+        .child(cp_check(format!("Show clock {}", index + 1), shown))
         .child(show(
             move || clock.with(Option::is_some),
             move || clock_fields(index, clock, zones),
@@ -156,7 +153,8 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
             }),
         FIELD_WIDTH,
         field_border,
-    );
+    )
+    .w_full();
 
     // The zone: only a zone the system knows is kept.
     let zone = signal(String::new());
@@ -198,7 +196,8 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
                 UNKNOWN_ZONE
             }
         },
-    );
+    )
+    .w_full();
     let matches = move || {
         if !typing.get() && !pointing.get() {
             return Vec::new();
@@ -230,27 +229,35 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
                 pointing.set(false);
             })
         }));
-    div()
-        .flex()
-        .flex_col()
-        .gap(6.0_f32)
+    page_column(6.0)
         .pl(24.0_f32)
         .child(
             control_row(12.0)
-                .child(form_label("Display name:", LABEL_WIDTH))
-                .child(label_field),
+                .w_full()
+                .child(form_label("Display name", LABEL_WIDTH))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(0.0)
+                        .max_w(FIELD_WIDTH)
+                        .child(label_field),
+                ),
         )
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_start()
+                .w_full()
                 .gap(12.0_f32)
-                .child(form_label("Time zone:", LABEL_WIDTH))
+                .child(form_label("Time zone", LABEL_WIDTH))
                 .child(
                     div()
                         .flex()
                         .flex_col()
+                        .flex_1()
+                        .min_w(0.0)
+                        .max_w(FIELD_WIDTH)
                         .gap(2.0_f32)
                         .child(zone_field)
                         .child(offered),
@@ -276,30 +283,23 @@ fn time_facts() -> Div {
         _ => "unknown".to_owned(),
     };
     let ink = || scheme().text;
-    div()
-        .flex()
-        .flex_col()
-        .gap(10.0_f32)
-        .child(tinted_text(
-            move || {
-                format!(
-                    "Time zone:  {}",
-                    value("Timezone").unwrap_or_else(|| "unknown".into())
-                )
-            },
-            ink,
+    page_column(6.0)
+        .child(value_row(
+            "Time zone",
+            154.0,
+            tinted_text(
+                move || value("Timezone").unwrap_or_else(|| "Unknown".into()),
+                ink,
+            ),
         ))
-        .child(tinted_text(
-            move || {
-                format!(
-                    "Synchronized with an Internet time server:  {}",
-                    yes_no("NTPSynchronized", "Yes", "No")
-                )
-            },
-            ink,
+        .child(value_row(
+            "Internet time synchronized",
+            154.0,
+            tinted_text(move || yes_no("NTPSynchronized", "Yes", "No"), ink),
         ))
-        .child(tinted_text(
-            move || format!("Network time:  {}", yes_no("NTP", "On", "Off")),
-            ink,
+        .child(value_row(
+            "Network time",
+            154.0,
+            tinted_text(move || yes_no("NTP", "On", "Off"), ink),
         ))
 }

@@ -1,7 +1,5 @@
-//! The Control Panel: a normal window, so the compositor gives it its frame, laid out as the
-//! Windows 7 one (QML `ControlPanel`). An address bar with the path and the search box, a pane
-//! of links on the left, and the page on the right. The home page lists the categories; each
-//! link opens a page of settings, which apply at once.
+//! The compositor frames the Control Panel. Home and search use its full width.
+//! On a settings page the sidebar exposes one category at a time.
 //!
 //! Everything here is kept in the settings, except the light or dark choice, which is the
 //! system's own and is read by every program.
@@ -16,10 +14,9 @@ pub mod picture_chooser;
 pub mod state;
 mod tools;
 
-use crate::paths::asset;
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{aero_scroll_gutter, cp_link, font, section_title_with, vertical_gradient};
+use crate::ui::{aero_scroll_gutter, font, section_title_with, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::outputs;
 
@@ -36,17 +33,17 @@ const MIN_HEIGHT: i32 = 420;
 /// the taskbar.
 const MOST_OF_WIDTH: f32 = 0.9;
 const MOST_OF_HEIGHT: f32 = 0.85;
-/// The height of the address bar.
-const BAR_HEIGHT: f32 = 40.0;
+/// The toolbar shares the page background so it does not look like a second caption.
+const BAR_HEIGHT: f32 = 48.0;
 /// The width of the pane of links.
-const SIDE_WIDTH: f32 = 210.0;
+const SIDE_WIDTH: f32 = 230.0;
 /// The width of the search box.
-const SEARCH_WIDTH: f32 = 210.0;
+const SEARCH_WIDTH: f32 = 280.0;
 /// The height of the path and the search box.
-const FIELD_HEIGHT: f32 = 24.0;
+const FIELD_HEIGHT: f32 = 30.0;
 /// The room around a page.
 const PAGE_PAD_X: f32 = 28.0;
-const PAGE_PAD_TOP: f32 = 22.0;
+const PAGE_PAD_TOP: f32 = 16.0;
 const PAGE_PAD_BOTTOM: f32 = 26.0;
 
 /// Answers the `controlpanel` commands. Call once, from the shell's root.
@@ -76,10 +73,11 @@ pub fn open() {
 /// Opens the Control Panel on `page` ("appearance", "background", ...; "" for the home page).
 /// When it is open already, it goes to that page.
 pub fn open_page(page: &str) {
-    state::go(page);
     if state::window().is_some() {
+        state::go(page);
         return;
     }
+    state::open_at(page);
     let (width, height) = untrack(open_size);
     let options = WindowOptions::new()
         .title(TITLE)
@@ -122,6 +120,7 @@ pub fn close() {
         window.close();
     }
     state::set_window(None);
+    state::reset_navigation();
 }
 
 // ----- the page styles, for every page ----------------------------------------------------------
@@ -189,16 +188,21 @@ pub fn path_steps(steps: &[&str], lead: bool) -> Div {
 // ----- the window ----------------------------------------------------------------------------
 
 fn window_view() -> Div {
-    on_cleanup(|| {
+    let owner = current_window();
+    on_cleanup(move || {
+        // A new IPC request can reopen the panel before the old window finishes closing.
+        if state::window().is_some_and(|window| window != owner) {
+            return;
+        }
         state::set_window(None);
-        state::query().set(String::new());
+        state::reset_navigation();
     });
     // The search results while something is typed, else the page.
     let shown = memo(|| {
         if state::query().with(|q| q.trim().is_empty()) {
             state::page()
         } else {
-            "search".to_owned()
+            "search"
         }
     });
     let content = div()
@@ -212,21 +216,37 @@ fn window_view() -> Div {
             let key = shown.get();
             // The gutter keeps the page's width when the bar comes or goes: the home page's
             // columns follow that width.
-            aero_scroll_gutter(
+            state::page_scroll(
                 div()
                     .flex()
                     .flex_col()
                     .px(PAGE_PAD_X)
                     .pt(PAGE_PAD_TOP)
                     .pb(PAGE_PAD_BOTTOM)
-                    .child(untrack(|| page_view(&key))),
+                    .child(untrack(|| page_view(key))),
             )
             .flex_1()
             .min_h(0.0)
         }));
+    let search = node_ref();
+    let panel = node_ref();
+    request_frame(move |_| panel.focus());
     div()
         .w_full()
         .h_full()
+        .focusable()
+        .node_ref(panel)
+        .on_key_down(move |e| {
+            match &e.key {
+                Key::Named(NamedKey::ArrowLeft) if e.modifiers.alt => state::back(),
+                Key::Named(NamedKey::ArrowRight) if e.modifiers.alt => state::forward(),
+                Key::Character(key) if e.modifiers.ctrl && key.eq_ignore_ascii_case("f") => {
+                    request_frame(move |_| search.focus());
+                }
+                _ => return,
+            }
+            e.prevent_default();
+        })
         .flex()
         .flex_col()
         .on_resized(|w, h| state::keep_size((w.round() as i32, h.round() as i32)))
@@ -237,7 +257,7 @@ fn window_view() -> Div {
                 .text_size(theme().font_size)
                 .text_color(c.text)
         })
-        .child(address_bar())
+        .child(address_bar(search))
         .child(
             div()
                 .flex_1()
@@ -245,7 +265,7 @@ fn window_view() -> Div {
                 .flex()
                 .flex_row()
                 .child(show(
-                    move || !matches!(shown.get().as_str(), "home" | "search"),
+                    move || !matches!(shown.get(), "home" | "search"),
                     side_pane,
                 ))
                 .child(content),
@@ -290,87 +310,97 @@ fn side_fill() -> ShaderPaint {
 }
 
 fn on_home() -> bool {
-    state::page() == "home"
+    state::page() == "home" && state::query().with(|q| q.trim().is_empty())
 }
 
-// ----- the address bar -------------------------------------------------------------------------
-
-fn address_bar() -> Div {
-    div()
-        .flex()
+fn symbol(path: &'static str, size: f32) -> Svg {
+    svg()
+        .view_box(0.0, 0.0, 24.0, 24.0)
         .flex_none()
-        .flex_row()
-        .items_center()
-        .dyn_style(|s| s.bg(scheme().page).text_color(scheme().text))
-        .h(BAR_HEIGHT)
-        .gap(8.0_f32)
-        .px(8.0_f32)
-        .child(address_path())
-        .child(search_box())
+        .w(size)
+        .h(size)
+        .child(
+            svg::path(path)
+                .fill_none()
+                .stroke(SvgPaint::CurrentColor)
+                .stroke_width(1.8_f32)
+                .line_cap(LineCap::Round)
+                .line_join(LineJoin::Round),
+        )
 }
 
-fn home_link() -> Div {
+fn nav_button(label: &'static str, path: &'static str, enabled: fn() -> bool, action: fn()) -> Div {
     let ui = Interaction::new();
     div()
         .flex_none()
         .flex()
         .flex_row()
-        .gap(6.0_f32)
-        .h(FIELD_HEIGHT)
         .items_center()
+        .justify_center()
+        .size(32.0)
         .select_none()
-        .cursor(CursorIcon::Pointer)
         .focusable()
         .interaction(ui)
-        .access(|a| a.role(Role::Link).label("Home"))
-        .on_click(|_| state::go("home"))
-        .dyn_style(move |s| {
-            if ui.hovered() || ui.focus_visible() {
-                s.underline()
-            } else {
-                s
+        .access(move |a| a.role(Role::Button).label(label))
+        .on_click(move |_| {
+            if enabled() {
+                action();
             }
         })
-        .child(
-            img(asset("icons/control-panel.png"))
-                .flex_none()
-                .size(16.0)
-                .object_fit(ObjectFit::Contain),
-        )
-        .child("Home")
+        .dyn_style(move |s| {
+            let c = scheme();
+            let s = s.rounded(field_radius()).text_color(c.text);
+            if !enabled() {
+                s.opacity(0.35_f32)
+            } else if ui.hovered() || ui.focus_visible() {
+                s.bg(c.selection).cursor(CursorIcon::Pointer)
+            } else {
+                s.cursor(CursorIcon::Pointer)
+            }
+        })
+        .child(symbol(path, 19.0))
 }
 
-/// The home link and category. The page itself gives its name.
-fn address_path() -> Div {
+fn address_bar(search: NodeRef) -> Div {
     div()
-        .flex_1()
-        .min_w(0.0)
         .flex()
+        .flex_none()
         .flex_row()
         .items_center()
-        .gap(6.0_f32)
-        .pl(6.0_f32)
-        .whitespace_nowrap()
-        .overflow_clip()
-        .child(home_link())
-        .child(show(
-            || !on_home(),
-            || {
-                dyn_view(|| {
-                    let page = state::page_info(&state::page());
-                    path_steps(&[page.category], true)
-                })
-            },
+        .h(BAR_HEIGHT)
+        .px(12.0_f32)
+        .gap(4.0_f32)
+        .child(nav_button(
+            "Back",
+            "M20 12H4 M11 5L4 12L11 19",
+            state::can_back,
+            state::back,
         ))
+        .child(nav_button(
+            "Forward",
+            "M4 12H20 M13 5L20 12L13 19",
+            state::can_forward,
+            state::forward,
+        ))
+        .child(nav_button(
+            "Home",
+            "M2 11L12 3L22 11 M5 9V21H10V14H14V21H19V9",
+            || !on_home(),
+            || state::go("home"),
+        ))
+        .child(div().flex_1())
+        .child(search_box(search))
 }
 
 /// Typing replaces the page with the tasks it finds (`state::search`).
 /// Enter goes to the first; Escape empties it.
-fn search_box() -> Div {
+fn search_box(search: NodeRef) -> Div {
     let query = state::query();
     let focused = signal(false);
     let input = text_input()
         .value(query)
+        .node_ref(search)
+        .on_input(state::set_query)
         .placeholder("Search settings")
         .flex_1()
         .min_w(0.0)
@@ -382,7 +412,8 @@ fn search_box() -> Div {
         })
         .on_key_down(move |e| {
             if e.key == Key::Named(NamedKey::Escape) {
-                query.set(String::new());
+                state::set_query("");
+                e.prevent_default();
             }
         })
         .dyn_style(|s| {
@@ -414,38 +445,132 @@ fn search_box() -> Div {
                     c.field_border
                 })
         })
+        .child(symbol(
+            "M17 10a7 7 0 1 1-14 0a7 7 0 1 1 14 0 M15 15L21 21",
+            17.0,
+        ))
         .child(input)
-        .child(
-            img(asset("search.svg"))
-                .flex_none()
-                .size(14.0)
-                .object_fit(ObjectFit::Contain),
-        )
+        .child(show(
+            move || query.with(|q| !q.is_empty()),
+            move || {
+                div()
+                    .flex_none()
+                    .cursor(CursorIcon::Pointer)
+                    .access(|a| a.role(Role::Button).label("Clear search"))
+                    .on_click(move |_| {
+                        state::set_query("");
+                        search.focus();
+                    })
+                    .child(glyph::cross(14.0))
+            },
+        ))
 }
 
 // ----- the pane of links -----------------------------------------------------------------------
 
+/// Expand only one category, without navigating to a page on the user's behalf.
 fn side_pane() -> Div {
-    let link = |key: &'static str, label: &'static str| {
-        cp_link(label, false, move || state::go(key)).dyn_style(move |mut s| {
-            s.white_space = Some(WhiteSpace::PreWrap);
-            if state::page() == key {
-                s.font_weight(FontWeight::BOLD)
-            } else {
-                s
-            }
-        })
-    };
-    let links = div().flex().flex_col().gap(9.0_f32).p(12.0_f32).children(
-        state::SIDE_PAGES
-            .iter()
-            .map(|&key| link(key, state::page_info(key).title)),
-    );
-    aero_scroll_gutter(links)
+    let expanded = signal(untrack(|| state::page_info(state::page()).category));
+    effect(move || {
+        expanded.set_if_changed(state::page_info(state::page()).category);
+    });
+    let groups =
+        div()
+            .flex()
+            .flex_col()
+            .p(8.0_f32)
+            .gap(3.0_f32)
+            .children(state::CATEGORIES.iter().map(move |category| {
+                let name = category.name;
+                let ui = Interaction::new();
+                let title = div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(9.0_f32)
+                    .px(9.0_f32)
+                    .py(10.0_f32)
+                    .cursor(CursorIcon::Pointer)
+                    .focusable()
+                    .interaction(ui)
+                    .select_none()
+                    .access(move |a| a.role(Role::Button).label(name))
+                    .on_click(move |_| {
+                        expanded.set(if expanded.get_untracked() == name {
+                            ""
+                        } else {
+                            name
+                        })
+                    })
+                    .dyn_style(move |s| {
+                        let s = s.rounded(field_radius());
+                        if ui.hovered() || ui.focus_visible() {
+                            s.bg(scheme().selection)
+                        } else {
+                            s
+                        }
+                    })
+                    .child(
+                        div()
+                            .flex_none()
+                            .dyn_style(move |s| s.text_color(category.color()))
+                            .child(symbol(category.symbol, 19.0)),
+                    )
+                    .child(div().flex_1().min_w(0.0).child(name))
+                    .child(dyn_view(move || {
+                        glyph::arrow(
+                            if expanded.get() == name {
+                                Direction::Down
+                            } else {
+                                Direction::Right
+                            },
+                            9.0,
+                        )
+                    }));
+                div().flex_none().flex().flex_col().child(title).child(show(
+                    move || expanded.get() == name,
+                    move || {
+                        div().flex().flex_col().gap(2.0_f32).pb(6.0_f32).children(
+                            category
+                                .pages
+                                .iter()
+                                .map(|&(key, label)| page_link(key, label)),
+                        )
+                    },
+                ))
+            }));
+    aero_scroll_gutter(groups)
         .flex_none()
         .w(SIDE_WIDTH)
         .min_h(0.0)
         .fill(side_fill)
+}
+
+fn page_link(key: &'static str, label: &'static str) -> Div {
+    let ui = Interaction::new();
+    div()
+        .flex_none()
+        .pl(37.0_f32)
+        .pr(6.0_f32)
+        .py(7.0_f32)
+        .focusable()
+        .interaction(ui)
+        .select_none()
+        .cursor(CursorIcon::Pointer)
+        .access(move |a| a.role(Role::Link).label(label))
+        .on_click(move |_| state::go(key))
+        .dyn_style(move |s| {
+            let c = scheme();
+            let s = s.rounded(field_radius());
+            if state::page() == key {
+                s.bg(c.selection).font_weight(FontWeight::BOLD)
+            } else if ui.hovered() || ui.focus_visible() {
+                s.bg(c.hover).underline()
+            } else {
+                s
+            }
+        })
+        .child(label)
 }
 
 #[cfg(test)]

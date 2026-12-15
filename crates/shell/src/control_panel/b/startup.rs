@@ -8,11 +8,11 @@
 
 use super::common::{
     control_row, cp_field, data_dirs, desktop_entry_keys, env_or, field_border, icon_or,
-    muted_small, page_column, tinted_text,
+    muted_small, page_column, section, tinted_text,
 };
 use crate::control_panel::{heading, note};
-use crate::theme::{item_radius, scheme, theme};
-use crate::ui::{cp_button, cp_check, cp_link, font, shell_icon};
+use crate::theme::{item_radius, scheme};
+use crate::ui::{cp_button, cp_check, cp_link, shell_icon};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::collections::HashMap;
@@ -247,34 +247,28 @@ pub fn page() -> Div {
     startup.refresh();
     let adding = signal(false);
     let user_dir = user_dir().display().to_string();
-    page_column(10.0)
-        .child(heading("Choose the programs that start when you log on"))
-        .child(note(format!(
-            "These are the XDG autostart entries of the system and your own, in {user_dir}. \
-             A change applies the next time you log on."
-        )))
-        .child(div().h(4.0))
-        .child(for_each(
-            move || startup.entries.get(),
-            |e| e.clone(),
-            move |e| entry_row(startup, e),
-        ))
-        .child(show(
-            move || startup.entries.with(Vec::is_empty),
-            || note("No program starts when you log on."),
-        ))
-        .child(control_row(10.0).pt(8.0_f32).child(cp_button(
-            move || {
-                let label = if adding.get() {
-                    "Done"
-                } else {
-                    "Add a program\u{2026}"
-                };
-                label.to_owned()
-            },
-            move || adding.update(|a| *a = !*a),
-        )))
-        .child(show(move || adding.get(), move || add_list(startup)))
+    page_column(24.0)
+        .child(heading("Startup apps"))
+        .child(
+            section("Programs at log-on")
+                .child(note(format!(
+                    "Changes take effect at your next log-on. The desktop saves your entries and overrides in {user_dir}."
+                )))
+                .child(cp_button(
+                    move || if adding.get() { "Done" } else { "Add a program…" },
+                    move || adding.update(|a| *a = !*a),
+                ))
+                .child(show(move || adding.get(), move || add_list(startup)))
+                .child(for_each(
+                    move || startup.entries.get(),
+                    |e| e.clone(),
+                    move |e| entry_row(startup, e),
+                ))
+                .child(show(
+                    move || startup.entries.with(Vec::is_empty),
+                    || note("No startup programs found."),
+                )),
+        )
 }
 
 /// An entry: its check box, icon, name and command, whose it is, and a link to remove yours.
@@ -291,37 +285,38 @@ fn entry_row(startup: Startup, entry: Entry) -> Div {
             },
         )
     };
-    let name = if entry.here {
-        entry.name.clone()
+    let origin = if entry.system_path.is_empty() {
+        "Yours"
     } else {
-        format!("{} (not in this desktop)", entry.name)
+        "System"
+    };
+    let status = if entry.here {
+        origin.to_owned()
+    } else {
+        format!("{origin} · Does not run in this desktop")
     };
     let words = div()
         .flex()
         .flex_col()
-        .flex_none()
-        .w(330.0)
-        .overflow_clip()
-        .child(text(name).whitespace_nowrap().dyn_style(|s| {
-            s.font_family(font())
-                .text_size(theme().font_size)
-                .text_color(scheme().text)
+        .flex_1()
+        .min_w(0.0)
+        .child(tinted_text(entry.name.clone(), || scheme().text))
+        .child(muted_small(status))
+        .child(muted_small(entry.exec.clone()));
+    let mut row = control_row(8.0)
+        .w_full()
+        .py(4.0_f32)
+        .child(cp_check("", checked).access({
+            let name = entry.name.clone();
+            move |a| a.label(name.clone())
         }))
-        .child(muted_small(entry.exec.clone()).whitespace_nowrap());
-    let whose = div()
-        .flex_none()
-        .w(70.0)
-        .child(muted_small(if entry.system_path.is_empty() {
-            "Yours"
-        } else {
-            "System"
-        }));
-    let mut row = control_row(12.0)
-        .opacity(if entry.here { 1.0 } else { 0.55_f32 })
-        .child(cp_check("", checked))
-        .child(shell_icon(entry.icon.clone(), 24.0))
-        .child(words)
-        .child(whose);
+        .child(
+            div()
+                .flex_none()
+                .size(24.0)
+                .child(shell_icon(entry.icon.clone(), 24.0)),
+        )
+        .child(words);
     // An entry you added goes; a system entry you changed goes back to the system's.
     if !entry.user_path.is_empty() {
         let label = if entry.system_path.is_empty() {
@@ -383,10 +378,9 @@ fn candidate_row(startup: Startup, app: Application) -> Div {
         .flex_row()
         .items_center()
         .gap(8.0_f32)
-        .w(360.0)
-        .h(28.0)
+        .w_full()
+        .min_h(28.0)
         .pl(6.0_f32)
-        .border(1.0_f32)
         .select_none()
         .interaction(ui)
         .on_click(move |_| {
@@ -397,9 +391,9 @@ fn candidate_row(startup: Startup, app: Application) -> Div {
             let c = scheme();
             let s = s.rounded(item_radius());
             if ui.hovered() {
-                s.bg(c.hover).border_color(c.selection_border)
+                s.bg(c.hover)
             } else {
-                s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
+                s.bg(Color::TRANSPARENT)
             }
         })
         // Its room is kept while the icon theme is asked.
@@ -409,5 +403,10 @@ fn candidate_row(startup: Startup, app: Application) -> Div {
                 .size(20.0)
                 .child(shell_icon(move || icon.get(), 20.0)),
         )
-        .child(tinted_text(app.name, || scheme().text))
+        .child(
+            div()
+                .flex_1()
+                .min_w(0.0)
+                .child(tinted_text(app.name, || scheme().text)),
+        )
 }

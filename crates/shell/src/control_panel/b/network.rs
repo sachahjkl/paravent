@@ -4,12 +4,12 @@
 //! forgotten and are edited here (`network_edit`). A network that hides its name is joined
 //! from the link under them.
 
-use super::common::{control_row, form_label, muted_small, page_column, tinted_text};
+use super::common::{control_row, flow_row, muted_small, page_column, section, tinted_text};
 use super::network_edit::{hidden_network_form, properties};
-use crate::control_panel::{heading, note, sub_heading};
+use crate::control_panel::{heading, note};
 use crate::paths::asset;
 use crate::status::{ERROR_RED, wifi_list};
-use crate::theme::{item_radius, scheme, theme};
+use crate::theme::{scheme, theme};
 use crate::ui::glyph;
 use crate::ui::{cp_button, cp_check, cp_link, font};
 use anti_webui::prelude::*;
@@ -19,16 +19,12 @@ use anti_webui::shell::{
 };
 
 /// The side of a picture of the map, of an adapter, and of a connection.
-const MAP_ICON: f32 = 48.0;
-const ADAPTER_ICON: f32 = 40.0;
+const MAP_ICON: f32 = 32.0;
 const ROW_ICON: f32 = 32.0;
-/// The width of a line of the map between two pictures, and of a column of the map.
-const MAP_LINE: f32 = 70.0;
-const MAP_COLUMN: f32 = 130.0;
+pub(super) const ROW_INDENT: f32 = ROW_ICON + 8.0;
+const MAP_LINE: f32 = 32.0;
 /// The width of the labels of a network's details.
-const DETAIL_LABEL: f32 = 150.0;
-/// The width of an adapter's tile.
-const ADAPTER_WIDTH: f32 = 260.0;
+const DETAIL_LABEL: f32 = 128.0;
 /// The line of the map where the way is cut.
 const CUT_RED: Color = rgb(0xd9302a);
 /// A line of the map where the way is open, and the size of the badge on each line.
@@ -140,7 +136,7 @@ fn access_text() -> &'static str {
         Connectivity::Portal => "Sign-in required",
         Connectivity::Limited => "No Internet access",
         Connectivity::None => "No network access",
-        Connectivity::Unknown => "Unknown",
+        Connectivity::Unknown => "Internet status unknown",
     }
 }
 
@@ -153,9 +149,9 @@ fn speed_text(mbps: u32) -> String {
     }
 }
 
-/// Text in the theme's face, size and text colour, on one line.
+/// Text in the theme's face, size and text colour.
 fn plain(label: impl IntoTextSource) -> Text {
-    tinted_text(label, || scheme().text).whitespace_nowrap()
+    tinted_text(label, || scheme().text)
 }
 
 pub fn page() -> Div {
@@ -165,41 +161,38 @@ pub fn page() -> Div {
         error: signal(String::new()),
     };
     let net = network();
-    page_column(10.0)
-        .child(heading(
-            "View your basic network information and set up connections",
-        ))
-        .child(map())
-        .child(sub_heading("View your active networks"))
-        .child(active_networks())
-        .child(wifi_list(false))
-        .child(sub_heading("Network adapters"))
-        .child(adapter_tiles())
-        .child(sub_heading("Saved connections"))
-        .child(show(
-            move || !state.error.with(String::is_empty),
-            move || tinted_text(move || state.error.get(), || ERROR_RED),
-        ))
+    page_column(24.0)
+        .child(heading("Network & Wi-Fi"))
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .w_full()
-                .gap(2.0_f32)
+            section("Connection status")
+                .child(map())
+                .child(active_networks()),
+        )
+        .child(
+            page_column(8.0)
+                .child(wifi_list(false).w_full())
+                .child(show(
+                    || adapters().iter().any(|d| d.kind == DeviceKind::Wifi),
+                    move || hidden_network_form(state),
+                )),
+        )
+        .child(
+            section("Saved connections")
+                .child(show(
+                    move || !state.error.with(String::is_empty),
+                    move || tinted_text(move || state.error.get(), || ERROR_RED),
+                ))
                 .child(for_each(
                     saved,
                     |c: &SavedConnection| c.uuid.clone(),
                     move |c: SavedConnection| connection_row(state, c.uuid),
+                ))
+                .child(show(
+                    move || saved().is_empty() && net.available(),
+                    || note("No saved connections."),
                 )),
         )
-        .child(show(
-            move || saved().is_empty() && net.available(),
-            || note("No connection is saved."),
-        ))
-        .child(show(
-            || adapters().iter().any(|d| d.kind == DeviceKind::Wifi),
-            move || hidden_network_form(state),
-        ))
+        .child(section("Network adapters").child(adapter_list()))
 }
 
 // ----- the map ---------------------------------------------------------------------------------
@@ -235,22 +228,23 @@ fn map() -> Div {
     .dyn_style(move |s| s.opacity(if on_network() { 1.0 } else { 0.45_f32 }));
     let internet = picture(asset("icons/network.png"), MAP_ICON)
         .dyn_style(move |s| s.opacity(if on_internet() { 1.0 } else { 0.45_f32 }));
-    let column = |pic: View, label: Text, under: Option<Text>| {
+    let column = |pic: View, label: Text| {
         div()
-            .flex_none()
-            .w(MAP_COLUMN)
             .flex()
             .flex_col()
+            .flex_1()
+            .min_w(0.0)
             .items_center()
             .gap(4.0_f32)
             .child(pic)
-            .child(label.font_weight(FontWeight::BOLD))
-            .children(under)
+            .child(label.w_full().text_align(TextAlign::Center))
     };
     div()
         .flex()
         .flex_row()
         .items_start()
+        .w_full()
+        .max_w(520.0)
         .pt(4.0_f32)
         .pb(4.0_f32)
         .child(column(
@@ -259,12 +253,11 @@ fn map() -> Div {
                 let host = hostname();
                 move || host.get()
             }),
-            Some(muted_small("(This computer)")),
         ))
         .child(map_line(on_network))
-        .child(column(middle.into_view(), plain(network_name), None))
+        .child(column(middle.into_view(), plain(network_name)))
         .child(map_line(on_internet))
-        .child(column(internet.into_view(), plain("Internet"), None))
+        .child(column(internet.into_view(), plain(access_text)))
 }
 
 /// A line of the map, at the height of the pictures' middles: with a green check while `whole`,
@@ -341,19 +334,18 @@ fn active_networks() -> Div {
             |c: &SavedConnection| c.uuid.clone(),
             |c: SavedConnection| {
                 control_row(12.0)
-                    .child(picture(connection_icon(c.kind), ADAPTER_ICON))
+                    .w_full()
+                    .child(picture(connection_icon(c.kind), ROW_ICON))
                     .child(
                         div()
                             .flex()
                             .flex_col()
+                            .flex_1()
+                            .min_w(0.0)
                             .child(plain(c.name).font_weight(FontWeight::BOLD))
                             .child(muted_small("VPN connection")),
                     )
             },
-        ))
-        .child(show(
-            || connected().is_empty(),
-            || note("You are currently not connected to any network."),
         ))
 }
 
@@ -374,27 +366,20 @@ fn active_network(interface: String) -> Div {
     let icon =
         img(move || found.with(|d| kind_icon(d.as_ref().map_or(DeviceKind::Other, |d| d.kind))))
             .flex_none()
-            .size(ADAPTER_ICON)
+            .size(ROW_ICON)
             .object_fit(ObjectFit::Contain);
-    let head = div()
-        .flex()
-        .flex_col()
-        .child(plain(name).font_weight(FontWeight::BOLD))
-        .child(muted_small(move || {
-            format!("Access type: {}", access_text())
-        }));
-    control_row(12.0).items_start().w_full().child(icon).child(
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_w(0.0)
-            .gap(6.0_f32)
-            .child(head)
-            .child(dyn_view(move || {
-                found.with(|d| d.as_ref().map(details)).unwrap_or_else(div)
-            })),
-    )
+    page_column(6.0)
+        .child(
+            control_row(8.0).w_full().child(icon).child(
+                div()
+                    .flex_1()
+                    .min_w(0.0)
+                    .child(plain(name).font_weight(FontWeight::BOLD)),
+            ),
+        )
+        .child(dyn_view(move || {
+            found.with(|d| d.as_ref().map(details)).unwrap_or_else(div)
+        }))
 }
 
 /// What Windows' "Network Connection Details" lists: the adapter, the signal, the speed, the
@@ -454,18 +439,12 @@ fn details(d: &NetworkDevice) -> Div {
 
 // ----- the adapters ----------------------------------------------------------------------------
 
-/// The wired and Wi-Fi adapters as tiles, as Windows' Network Connections folder shows them.
-fn adapter_tiles() -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .flex_wrap()
-        .w_full()
-        .gap(12.0_f32)
+fn adapter_list() -> Div {
+    page_column(8.0)
         .child(for_each(
             adapters,
             |d: &NetworkDevice| d.interface.clone(),
-            |d: NetworkDevice| adapter_tile(d.interface),
+            |d: NetworkDevice| adapter_row(d.interface),
         ))
         .child(show(
             || adapters().is_empty(),
@@ -494,7 +473,7 @@ fn adapter_status(d: &NetworkDevice) -> String {
 
 /// An adapter, by its interface: its picture, its name, what it is doing, and the button that
 /// enables or disables it.
-fn adapter_tile(interface: String) -> Div {
+fn adapter_row(interface: String) -> Div {
     let found = memo(move || adapters().into_iter().find(|d| d.interface == interface));
     let kind = move || found.with(|d| d.as_ref().map_or(DeviceKind::Other, |d| d.kind));
     let busy = move || {
@@ -520,58 +499,35 @@ fn adapter_tile(interface: String) -> Div {
         .flex_1()
         .min_w(0.0)
         .gap(1.0_f32)
-        .overflow_clip()
         .child(
             plain(move || {
                 found.with(|d| d.as_ref().map(|d| d.interface.clone()).unwrap_or_default())
             })
             .font_weight(FontWeight::BOLD),
         )
+        .child(muted_small(move || {
+            found.with(|d| d.as_ref().map(adapter_status).unwrap_or_default())
+        }))
+        .child(muted_small(move || match kind() {
+            DeviceKind::Wifi => "Wireless network adapter",
+            _ => "Ethernet adapter",
+        }));
+    control_row(8.0)
+        .w_full()
         .child(
-            muted_small(move || found.with(|d| d.as_ref().map(adapter_status).unwrap_or_default()))
-                .whitespace_nowrap(),
+            img(move || kind_icon(kind()))
+                .flex_none()
+                .size(ROW_ICON)
+                .object_fit(ObjectFit::Contain),
         )
-        .child(
-            muted_small(move || match kind() {
-                DeviceKind::Wifi => "Wireless network adapter",
-                _ => "Ethernet adapter",
-            })
-            .whitespace_nowrap(),
-        );
-    div()
-        .flex()
-        .flex_col()
-        .flex_none()
-        .w(ADAPTER_WIDTH)
-        .gap(6.0_f32)
-        .p(8.0_f32)
-        .border(1.0_f32)
-        .dyn_style(|s| {
-            let c = scheme();
-            s.rounded(item_radius()).border_color(c.field_border)
-        })
-        .child(
-            control_row(10.0)
-                .items_start()
-                .child(
-                    img(move || kind_icon(kind()))
-                        .flex_none()
-                        .size(ADAPTER_ICON)
-                        .object_fit(ObjectFit::Contain),
-                )
-                .child(words),
-        )
-        .child(
-            control_row(10.0)
-                .justify_end()
-                .child(button.dyn_style(move |s| {
-                    if kind() == DeviceKind::Wifi && !network().wifi_enabled() {
-                        s.hidden()
-                    } else {
-                        s
-                    }
-                })),
-        )
+        .child(words)
+        .child(button.dyn_style(move |s| {
+            if kind() == DeviceKind::Wifi && !network().wifi_enabled() {
+                s.hidden()
+            } else {
+                s
+            }
+        }))
 }
 
 // ----- the saved connections -------------------------------------------------------------------
@@ -652,7 +608,6 @@ fn connection_row(state: PageState, uuid: String) -> Div {
         .flex_col()
         .flex_1()
         .min_w(0.0)
-        .overflow_clip()
         .child(
             plain(move || found.with(|c| c.as_ref().map(|c| c.name.clone()).unwrap_or_default()))
                 .dyn_style(move |s| {
@@ -663,13 +618,10 @@ fn connection_row(state: PageState, uuid: String) -> Div {
                     }
                 }),
         )
-        .child(
-            muted_small(move || {
-                found.with(|c| c.as_ref().map(connection_status).unwrap_or_default())
-            })
-            .whitespace_nowrap(),
-        );
-    let head = control_row(12.0)
+        .child(muted_small(move || {
+            found.with(|c| c.as_ref().map(connection_status).unwrap_or_default())
+        }));
+    let head = control_row(8.0)
         .w_full()
         .child(
             img(move || {
@@ -683,11 +635,12 @@ fn connection_row(state: PageState, uuid: String) -> Div {
         )
         .child(words)
         .child(connect);
-    let actions = control_row(14.0)
-        .w_full()
-        .pl(ROW_ICON + 12.0)
-        .child(cp_check("Connect automatically", autoconnect))
-        .child(div().flex_1())
+    let actions = flow_row()
+        .pl(ROW_INDENT)
+        .child(show(
+            move || !open.get(),
+            move || cp_check("Connect automatically", autoconnect),
+        ))
         .child(cp_link(
             move || {
                 if open.get() {
@@ -712,10 +665,9 @@ fn connection_row(state: PageState, uuid: String) -> Div {
             state.forgetting.set(forget_uuid.clone());
         }));
     let confirm = move || {
-        control_row(10.0)
-            .w_full()
-            .pl(ROW_ICON + 12.0)
-            .child(div().flex_1().min_w(0.0).child(tinted_text(
+        page_column(8.0)
+            .pl(ROW_INDENT)
+            .child(tinted_text(
                 move || {
                     let name = found.with(|c| c.as_ref().map(|c| c.name.clone()));
                     format!(
@@ -724,33 +676,22 @@ fn connection_row(state: PageState, uuid: String) -> Div {
                     )
                 },
                 || scheme().text,
-            )))
-            .child(cp_button("Forget", move || {
-                state.forgetting.set(String::new());
-                if let Some(c) = untrack(|| found.get()) {
-                    network().forget(&c).then(move |done| state.report(done));
-                }
-            }))
-            .child(cp_button("Cancel", move || {
-                state.forgetting.set(String::new())
-            }))
+            ))
+            .child(
+                flow_row()
+                    .child(cp_button("Forget", move || {
+                        state.forgetting.set(String::new());
+                        if let Some(c) = untrack(|| found.get()) {
+                            network().forget(&c).then(move |done| state.report(done));
+                        }
+                    }))
+                    .child(cp_button("Cancel", move || {
+                        state.forgetting.set(String::new())
+                    })),
+            )
     };
-    div()
-        .flex()
-        .flex_col()
-        .w_full()
-        .gap(4.0_f32)
-        .p(8.0_f32)
-        .border(1.0_f32)
-        .dyn_style(move |s| {
-            let c = scheme();
-            let s = s.rounded(item_radius());
-            if open.get() || asking.get() {
-                s.bg(c.selection).border_color(c.selection_border)
-            } else {
-                s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
-            }
-        })
+    page_column(4.0)
+        .py(4.0_f32)
         .child(head)
         .child(actions)
         .child(show(move || asking.get(), confirm))
@@ -763,9 +704,8 @@ fn connection_row(state: PageState, uuid: String) -> Div {
         ))
 }
 
-/// A row of a form: its label in a column of `width`, then its control.
-pub fn form_row(label: &'static str, width: f32, control: impl IntoView) -> Div {
-    control_row(8.0)
-        .child(form_label(label, width))
+pub fn form_row(label: &'static str, control: impl IntoView) -> Div {
+    page_column(4.0)
+        .child(tinted_text(label, || scheme().text_muted))
         .child(control)
 }

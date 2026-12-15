@@ -3,12 +3,13 @@
 //! addresses (automatically, or the address, gateway and DNS servers typed). And the form that
 //! joins a Wi-Fi network that hides its name.
 
-use super::common::{control_row, cp_field, field_border, muted_small, tinted_text};
-use super::network::{PageState, form_row};
+use super::common::{
+    control_row, cp_field, field_border, flow_row, muted_small, page_column, section, tinted_text,
+};
+use super::network::{PageState, ROW_INDENT, form_row};
 use super::network_enterprise_form::enterprise_form;
 use crate::control_panel::note;
 use crate::status::{ERROR_RED, reveal_key};
-use crate::theme::scheme;
 use crate::ui::{cp_button, cp_check, cp_combo, cp_default_button, cp_link};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -16,8 +17,7 @@ use anti_webui::shell::{
     ConnectionKind, ConnectionSettings, IpMethod, IpSettings, NetError, SavedConnection, Security,
 };
 
-/// The width of the labels of the form, and of its fields and combo boxes.
-pub(super) const LABEL_WIDTH: f32 = 150.0;
+/// The preferred width of fields and combo boxes.
 pub(super) const FIELD_WIDTH: f32 = 260.0;
 
 /// The ways of getting addresses, in the order the combo box lists them.
@@ -128,14 +128,9 @@ impl IpForm {
         } else {
             "1.1.1.1, 9.9.9.9"
         };
-        div()
-            .flex()
-            .flex_col()
-            .gap(6.0_f32)
-            .child(tinted_text(title, || scheme().text).font_weight(FontWeight::BOLD))
+        section(title)
             .child(form_row(
-                "Get addresses:",
-                LABEL_WIDTH,
+                "Get addresses",
                 cp_combo(method_labels(v6), self.method).w(FIELD_WIDTH),
             ))
             .child(show(
@@ -145,21 +140,13 @@ impl IpForm {
                         .flex()
                         .flex_col()
                         .gap(6.0_f32)
-                        .child(form_row(
-                            "Address/prefix:",
-                            LABEL_WIDTH,
-                            field(self.addresses, example),
-                        ))
-                        .child(form_row(
-                            "Default gateway:",
-                            LABEL_WIDTH,
-                            field(self.gateway, gateway),
-                        ))
+                        .child(form_row("Address/prefix", field(self.addresses, example)))
+                        .child(form_row("Default gateway", field(self.gateway, gateway)))
                 },
             ))
             .child(show(
                 move || self.method() != IpMethod::Disabled,
-                move || form_row("DNS servers:", LABEL_WIDTH, field(self.dns, dns)),
+                move || form_row("DNS servers", field(self.dns, dns)),
             ))
     }
 }
@@ -228,16 +215,9 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
             }
         });
     };
-    let general = div()
-        .flex()
-        .flex_col()
-        .gap(6.0_f32)
-        .child(form_row("Connection name:", LABEL_WIDTH, field(name, "")))
-        .child(form_row(
-            "",
-            LABEL_WIDTH,
-            cp_check("Connect automatically when in range", autoconnect),
-        ))
+    let general = section("Connection properties")
+        .child(form_row("Connection name", field(name, "")))
+        .child(cp_check("Connect automatically when in range", autoconnect))
         .child(show(
             move || is_wifi && secured() && !enterprise(),
             move || {
@@ -246,32 +226,22 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
                     .flex_col()
                     .gap(2.0_f32)
                     .child(form_row(
-                        "Network security key:",
-                        LABEL_WIDTH,
+                        "Network security key",
                         secret_field(key, signal(false), "Unchanged"),
                     ))
-                    .child(
-                        div()
-                            .pl(LABEL_WIDTH + 8.0)
-                            .child(muted_small("Leave it empty to keep the saved key.")),
-                    )
+                    .child(muted_small("Leave it empty to keep the saved key."))
             },
         ))
         .child(show(
             move || is_wifi && enterprise(),
             || note("This network signs in with an account (802.1X), which is not edited here."),
         ));
-    let form = div()
-        .flex()
-        .flex_col()
-        .gap(12.0_f32)
+    let form = page_column(16.0)
         .child(general)
-        .child(ipv4.view("Internet Protocol Version 4 (TCP/IPv4)", false))
-        .child(ipv6.view("Internet Protocol Version 6 (TCP/IPv6)", true))
+        .child(ipv4.view("IPv4", false))
+        .child(ipv6.view("IPv6", true))
         .child(
-            control_row(8.0)
-                .justify_end()
-                .w_full()
+            flow_row()
                 .child(cp_default_button(
                     move || if busy.get() { "Saving\u{2026}" } else { "Save" },
                     save,
@@ -286,7 +256,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
         .w_full()
         .gap(8.0_f32)
         .pt(8.0_f32)
-        .pl(44.0_f32)
+        .pl(ROW_INDENT)
         .child(show(
             move || !failed.with(String::is_empty),
             move || tinted_text(move || failed.get(), || ERROR_RED),
@@ -323,13 +293,12 @@ pub(super) fn connect_controls(
         .flex()
         .flex_col()
         .gap(6.0_f32)
-        .pl(LABEL_WIDTH + 8.0)
         .child(show(
             move || !failed.with(String::is_empty),
             move || tinted_text(move || failed.get(), || ERROR_RED),
         ))
         .child(
-            control_row(8.0)
+            flow_row()
                 .child(
                     cp_default_button(
                         move || {
@@ -409,7 +378,7 @@ fn hidden_personal_form(
         .gap(6.0_f32)
         .child(show(
             move || chosen() != Security::Open,
-            move || form_row("Security key:", LABEL_WIDTH, secret_field(key, visible, "")),
+            move || form_row("Security key", secret_field(key, visible, "")),
         ))
         .child(connect_controls(busy, failed, join, Some(cancel)))
 }
@@ -441,8 +410,7 @@ pub fn hidden_network_form(state: PageState) -> Div {
                     .gap(6.0_f32)
                     .pt(4.0_f32)
                     .child(form_row(
-                        "Network name:",
-                        LABEL_WIDTH,
+                        "Network name",
                         cp_field(
                             text_input().value(ssid).disabled(move || busy.get()),
                             FIELD_WIDTH,
@@ -450,8 +418,7 @@ pub fn hidden_network_form(state: PageState) -> Div {
                         ),
                     ))
                     .child(form_row(
-                        "Security type:",
-                        LABEL_WIDTH,
+                        "Security type",
                         cp_combo(
                             SECURITIES
                                 .iter()

@@ -1,7 +1,7 @@
 //! Devices and Printers: the computer, the screens and the USB devices (hubs left out), then the
 //! printers with the default one ticked, from `lsusb` and `lpstat`.
 
-use super::common::{icon_or, output_of, page_column};
+use super::common::{flow_row, icon_or, output_of, page_column, section};
 use crate::control_panel::{heading, note, sub_heading};
 use crate::theme::{scheme, theme};
 use crate::ui::glyph;
@@ -244,13 +244,13 @@ fn print_queue(name: String) -> Div {
                 for job in jobs {
                     list = list.child(
                         super::common::control_row(12.0)
-                            .p(8.0_f32)
+                            .py(4.0_f32)
                             .w_full()
-                            .dyn_style(|s| s.bg(scheme().field))
                             .child(crate::ui::desktop_icon("documents", 24.0))
                             .child(
                                 page_column(3.0)
                                     .flex_1()
+                                    .min_w(0.0)
                                     .child(sub_heading(format!("Job {} · {}", job.id, job.owner)))
                                     .child(note(job.submitted)),
                             )
@@ -279,35 +279,34 @@ pub fn page() -> Div {
         })
     };
     refresh();
-    page_column(10.0)
-        .child(heading("Devices and Printers"))
+    page_column(12.0)
+        .child(heading("Devices & printers"))
         .child(show(
             move || !failure.with(String::is_empty),
             move || crate::control_panel::note_text(move || failure.get()),
         ))
         .child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .gap(8.0_f32)
-                .child(crate::ui::cp_button("Scan for changes", refresh))
-                .child(crate::ui::cp_button("Displays", || {
-                    crate::control_panel::open_page("display")
-                }))
-                .child(crate::ui::cp_button("Input devices", || {
-                    crate::control_panel::open_page("input")
-                }))
-                .child(crate::ui::cp_button("Audio", || {
-                    crate::control_panel::open_page("sound")
+            section("Device settings")
+                .child(
+                    flow_row()
+                        .child(crate::ui::cp_button("Scan for changes", refresh))
+                        .child(crate::ui::cp_button("Displays", || {
+                            crate::control_panel::open_page("display")
+                        }))
+                        .child(crate::ui::cp_button("Input devices", || {
+                            crate::control_panel::open_page("input")
+                        }))
+                        .child(crate::ui::cp_button("Audio", || {
+                            crate::control_panel::open_page("sound")
+                        })),
+                )
+                .child(cp_link("Pair and manage Bluetooth devices", false, || {
+                    crate::control_panel::open_page("bluetooth")
                 })),
         )
-        .child(cp_link("Pair and manage Bluetooth devices", false, || {
-            crate::control_panel::open_page("bluetooth")
-        }))
         .child(dyn_view(move || {
             let count = devices.with(|d| d.usb.len()) + outputs().len() + 1;
-            sub_heading(format!("Devices ({count})"))
+            sub_heading(format!("Devices ({count})")).pt(8.0_f32)
         }))
         .child(dyn_view(move || {
             let computer = crate::paths::asset("icons/computer.png")
@@ -355,10 +354,7 @@ pub fn page() -> Div {
                 .flex()
                 .flex_row()
                 .gap(12.0_f32)
-                .p(12.0_f32)
-                .border(1.0_f32)
                 .w_full()
-                .dyn_style(|s| s.bg(scheme().field).border_color(scheme().menu_divider))
                 .child(shell_icon(icon, 36.0))
                 .child(
                     page_column(4.0)
@@ -374,7 +370,7 @@ pub fn page() -> Div {
         }))
         .child(dyn_view(move || {
             let count = devices.with(|d| d.printers.len());
-            sub_heading(format!("Printers ({count})"))
+            sub_heading(format!("Printers ({count})")).pt(8.0_f32)
         }))
         .child(dyn_view(move || {
             let (printers, default, icon) = devices.with(|d| {
@@ -440,8 +436,7 @@ pub fn page() -> Div {
             let Some(name) = queue.get() else {
                 return div();
             };
-            page_column(6.0)
-                .child(sub_heading(format!("Print queue · {name}")))
+            section(format!("Print queue · {name}"))
                 .child(print_queue(name))
                 .child(cp_link("Close", false, move || queue.set(None)))
         }))
@@ -453,13 +448,7 @@ pub fn page() -> Div {
 
 /// Tiles in rows that wrap.
 fn flow(tiles: Vec<Div>) -> Div {
-    div()
-        .flex()
-        .flex_row()
-        .flex_wrap()
-        .gap(12.0_f32)
-        .w_full()
-        .children(tiles)
+    flow_row().items_start().children(tiles)
 }
 
 /// A device: its icon, its name under it, and a detail under that. `marked` ticks the default
@@ -514,7 +503,6 @@ fn tile(label: String, detail: String, icon: String, marked: bool) -> Div {
             text(detail)
                 .w_full()
                 .text_align(TextAlign::Center)
-                .whitespace_nowrap()
                 .dyn_style(|s| {
                     s.font_family(font())
                         .text_size(theme().font_size_small - 1.0)

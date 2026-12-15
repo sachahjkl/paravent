@@ -1,5 +1,7 @@
-use super::super::common::{control_row, cp_field, field_border, form_label, page_column};
-use super::ProfileEditor;
+use super::super::common::{
+    control_row, cp_field, field_border, flow_row, form_label, page_column,
+};
+use super::{PROFILE_LABEL, ProfileEditor};
 use crate::settings::animations;
 use crate::settings::motion::{Event, Preset, Profile, Transition};
 use crate::theme::{corner, scheme};
@@ -97,21 +99,24 @@ pub(super) fn controls(profile: ProfileEditor) -> Div {
     };
     page_column(10.0)
         .child(
-            control_row(10.0)
-                .child(form_label("Event", 36.0))
+            control_row(8.0)
+                .child(form_label("Event", PROFILE_LABEL))
                 .child(
                     cp_combo(
                         Event::ALL.map(|event| event.label().into()).to_vec(),
                         editor.event,
                     )
                     .w(156.0),
-                )
-                .child(cp_button("Preview", play))
-                .child(cp_link("Reset profile", false, move || {
-                    let default = profile.default_preset();
-                    profile.update(|profile| *profile = Profile::new(default));
-                })),
+                ),
         )
+        .child(flow_row().child(cp_button("Preview", play)).child(cp_link(
+            "Reset profile",
+            false,
+            move || {
+                let default = profile.default_preset();
+                profile.update(|profile| *profile = Profile::new(default));
+            },
+        )))
         .child(sample(editor, outside))
         .child(show(
             move || profile.profile().preset == Preset::Custom,
@@ -172,26 +177,17 @@ fn custom(editor: Editor) -> Div {
             move |t, v| t.curve[index] = v,
         )
     };
-    page_column(8.0)
+    page_column(12.0)
+        .child(crate::control_panel::sub_heading("Custom transition"))
         .child(crate::control_panel::note(
             "Offsets and origins are fractions of the window size. Press Enter to apply a value.",
         ))
+        .child(flow_row().child(duration).child(opacity).child(scale))
+        .child(flow_row().child(x).child(y).child(origin_x).child(origin_y))
         .child(
-            control_row(14.0)
-                .child(duration)
-                .child(opacity)
-                .child(scale),
-        )
-        .child(
-            control_row(14.0)
-                .child(x)
-                .child(y)
-                .child(origin_x)
-                .child(origin_y),
-        )
-        .child(
-            control_row(14.0).child(curve_graph(editor)).child(
+            flow_row().items_start().child(curve_graph(editor)).child(
                 page_column(8.0)
+                    .w(160.0)
                     .child(form_label("Bézier handles", 100.0))
                     .child(
                         control_row(8.0)
@@ -250,7 +246,12 @@ fn number(
         }
         shown.set(format(get(editor.transition())));
     });
-    control_row(6.0)
+    div()
+        .flex()
+        .flex_col()
+        .items_start()
+        .flex_none()
+        .min_w(72.0)
         .child(form_label(label, 0.0))
         .child(cp_field(input, 52.0, field_border))
 }
@@ -389,17 +390,14 @@ impl Preview {
 fn sample(editor: Editor, outside: Signal<f32>) -> Div {
     const WIDTH: f32 = 126.0;
     const HEIGHT: f32 = 62.0;
+    let width = signal(0.0_f32);
     div()
         .relative()
         .w_full()
         .h(104.0)
         .overflow_clip()
-        .border(1.0_f32)
-        .dyn_style(|s| {
-            s.bg(scheme().field)
-                .border_color(scheme().field_border)
-                .rounded(corner(4.0))
-        })
+        .on_resized(move |w, _| width.set(w))
+        .dyn_style(|s| s.bg(scheme().field).rounded(corner(4.0)))
         .child(
             div()
                 .absolute()
@@ -410,7 +408,7 @@ fn sample(editor: Editor, outside: Signal<f32>) -> Div {
                     let outside = outside.get();
                     let delta = (transition.scale - 1.0) * outside;
                     s.left(
-                        150.0 + WIDTH * outside * transition.translate_x
+                        (width.get() - WIDTH) / 2.0 + WIDTH * outside * transition.translate_x
                             - WIDTH * delta * transition.origin_x,
                     )
                     .top(

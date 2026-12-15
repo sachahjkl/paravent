@@ -9,6 +9,7 @@ use super::dark_look;
 use super::gradient::horizontal_gradient;
 use crate::theme::corner;
 use anti_webui::prelude::*;
+use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -98,17 +99,38 @@ struct Thumb {
 /// `content` in a box that scrolls up and down, with the Windows 7 bar at its right while the
 /// content is taller than the box. Give what comes back its height (`h`, `flex_1`, `max_h`).
 pub fn aero_scroll(content: impl IntoView) -> Div {
-    scroll(content, false)
+    scroll(content, false, |_| None)
 }
 
 /// [`aero_scroll`], with the bar's room kept at the right while the bar does not show: the
 /// content's width never changes with its height. For content whose layout follows its width
 /// (see `src/md/features/control-panel.md`).
 pub fn aero_scroll_gutter(content: impl IntoView) -> Div {
-    scroll(content, true)
+    scroll(content, true, |_| None)
 }
 
-fn scroll(content: impl IntoView, gutter: bool) -> Div {
+/// Restore the offset once layout gives the viewport its bounds.
+pub(crate) fn aero_scroll_gutter_restore(
+    content: Div,
+    start: f32,
+    mounted: impl FnOnce(NodeRef) + 'static,
+) -> Div {
+    let mounted = Cell::new(Some(mounted));
+    scroll(content, true, move |view| {
+        let mounted = mounted.take()?;
+        if start > 0.0 {
+            view.scroll_to(0.0, start);
+        }
+        mounted(view);
+        Some(view.scroll_offset().y)
+    })
+}
+
+fn scroll(
+    content: impl IntoView,
+    gutter: bool,
+    restore: impl Fn(NodeRef) -> Option<f32> + 'static,
+) -> Div {
     let view = node_ref();
     let offset = signal(0.0f32);
     let view_height = signal(0.0f32);
@@ -123,7 +145,12 @@ fn scroll(content: impl IntoView, gutter: bool) -> Div {
         .scrollbar_color(Color::TRANSPARENT)
         .node_ref(view)
         .on_scrolled(move |p| offset.set(p.y))
-        .on_resized(move |_, h| view_height.set(h))
+        .on_resized(move |_, h| {
+            view_height.set(h);
+            if let Some(restored) = restore(view) {
+                offset.set_if_changed(restored);
+            }
+        })
         .child(
             div()
                 .flex_none()

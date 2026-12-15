@@ -1,4 +1,5 @@
-use super::{note, note_text, sub_heading};
+use super::pages_a::{flow, group};
+use super::{note, note_text};
 use crate::settings::appearance::{self, Look, Part};
 use crate::theme::{corner, scheme};
 use crate::ui::{cp_button, cp_combo, label_text, vertical_gradient};
@@ -14,40 +15,30 @@ const PARTS: [(Part, &str); 6] = [
     (Part::Applications, "Applications"),
 ];
 
-pub(super) fn looks() -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .items_start()
-        .gap(8.0_f32)
-        .self_stretch()
-        .child(note("Presets reset individual styles."))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .gap(6.0_f32)
-                .self_stretch()
-                .access(|a| a.role(Role::Group).label("Appearance preset"))
-                .children(LOOKS.into_iter().map(preset_card)),
-        )
-        .child(sub_heading("Individual styles"))
+pub(super) fn presets() -> Div {
+    group("Desktop preset")
+        .child(note("Choosing a preset resets individual styles."))
+        .child(flow(8.0).children(LOOKS.into_iter().map(|look| {
+            preview_choice(
+                Binding::new(appearance::preset, appearance::set_preset),
+                look,
+                look.label(),
+                preview(look),
+            )
+        })))
+}
+
+pub(super) fn individual_styles() -> Div {
+    group("Individual styles")
         .child(note(
-            "Automatic uses the preset, or i3 for frames and the taskbar in Tiling.",
+            "Automatic follows the preset. In Tiling, it uses i3 for frames and the taskbar.",
         ))
         .child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .gap(6.0_f32)
-                .self_stretch()
-                .children(
-                    PARTS
-                        .into_iter()
-                        .map(|(part, label)| part_choice(part, label)),
-                ),
+            flow(8.0).children(
+                PARTS
+                    .into_iter()
+                    .map(|(part, label)| part_choice(part, label)),
+            ),
         )
         .child(cp_button("Reset to automatic", appearance::reset_choices))
 }
@@ -77,15 +68,20 @@ fn part_choice(part: Part, label: &'static str) -> Div {
         .flex_row()
         .items_center()
         .gap(8.0_f32)
-        .w(324.0)
-        .child(label_text(label).w(116.0))
-        .child(cp_combo(labels, selected).w(108.0).access(move |a| {
-            let value = match appearance::choice(part) {
-                Some(look) => look.label().to_owned(),
-                None => format!("Automatic: {}", appearance::resolved(part).label()),
-            };
-            a.label(label).value_text(value)
-        }))
+        .w(310.0)
+        .child(label_text(label).w(116.0).flex_none())
+        .child(
+            cp_combo(labels, selected)
+                .w(108.0)
+                .flex_none()
+                .access(move |a| {
+                    let value = match appearance::choice(part) {
+                        Some(look) => look.label().to_owned(),
+                        None => format!("Automatic: {}", appearance::resolved(part).label()),
+                    };
+                    a.label(label).value_text(value)
+                }),
+        )
         .child(
             note_text(move || {
                 if appearance::choice(part).is_none() {
@@ -98,9 +94,13 @@ fn part_choice(part: Part, label: &'static str) -> Div {
         )
 }
 
-fn preset_card(look: Look) -> Div {
-    let preset = Binding::new(appearance::preset, appearance::set_preset);
-    radio_with(preset, look, move |state| {
+pub(super) fn preview_choice<T: Clone + PartialEq + 'static>(
+    selected: Binding<T>,
+    value: T,
+    label: &'static str,
+    preview: Div,
+) -> Div {
+    radio_with(selected, value, move |state| {
         div()
             .flex_none()
             .flex()
@@ -108,16 +108,17 @@ fn preset_card(look: Look) -> Div {
             .items_center()
             .gap(4.0_f32)
             .w(108.0)
-            .py(6.0_f32)
-            .border(2.0_f32)
+            .py(5.0_f32)
+            .border(1.0_f32)
+            .access(move |a| a.label(label))
             .dyn_style(move |s| {
                 let c = scheme();
                 let (background, border) = if state.selected() {
                     (c.selection, c.selection_border)
                 } else if state.hovered() {
-                    (c.hover, c.field_border)
+                    (c.hover, Color::TRANSPARENT)
                 } else {
-                    (c.field, c.field_border)
+                    (Color::TRANSPARENT, Color::TRANSPARENT)
                 };
                 let border = if state.focus_visible() {
                     c.field_focus
@@ -126,8 +127,8 @@ fn preset_card(look: Look) -> Div {
                 };
                 s.rounded(corner(4.0)).bg(background).border_color(border)
             })
-            .child(preview(look))
-            .child(label_text(look.label()).select_none())
+            .child(preview)
+            .child(label_text(label).select_none())
     })
 }
 

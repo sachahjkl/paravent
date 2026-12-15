@@ -20,6 +20,27 @@ pub fn control_row(gap: f32) -> Div {
     div().flex().flex_row().items_center().gap(gap)
 }
 
+pub fn flow_row() -> Div {
+    control_row(8.0).flex_wrap().w_full()
+}
+
+pub fn section(title: impl Into<String>) -> Div {
+    page_column(8.0).child(crate::control_panel::sub_heading(title))
+}
+
+pub fn value_row(label: &'static str, width: f32, value: Text) -> Div {
+    control_row(12.0)
+        .items_start()
+        .w_full()
+        .child(
+            div()
+                .flex_none()
+                .w(width)
+                .child(tinted_text(label, || scheme().text_muted)),
+        )
+        .child(div().flex_1().min_w(0.0).child(value))
+}
+
 /// Text in the theme's face and size, in a colour of the scheme.
 pub fn tinted_text(label: impl IntoTextSource, color: impl Fn() -> Color + 'static) -> Text {
     text(label).dyn_style(move |s| {

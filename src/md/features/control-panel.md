@@ -5,8 +5,8 @@ Code: `crates/shell/src/control_panel/` (`mod.rs` the window, `home.rs` the home
 
 ## Purpose
 
-Windows 7's Control Panel: a normal window that the compositor frames, moves and resizes. Its
-home page gives each category one icon, a heading and links to common tasks.
+The compositor frames, moves and resizes the window. Give every settings
+page one place on Home. Use the same names, icons and order in the sidebar.
 
 ## Design
 
@@ -123,12 +123,15 @@ home page gives each category one icon, a heading and links to common tasks.
   stops there.
 - **Show navigation once.** Home and search use the full page. Settings pages keep a
   separate scrolling pane so the last link stays reachable in a short window.
-- **Balance by task count.** Pair the two seven-task lists. Divide the shorter lists
-  between two independent stacks in a second pair. Wrap whole pairs first, then stacks,
-  to get four, two or one column in one layout pass. If each half wraps first, an odd
-  width can give only one half room for two columns.
-  Shared rows left gaps below short lists and stretched the last two categories.
-  Icons distinguish categories. Use one heading colour so all category links look alike.
+- **Group by task.** Eight groups give each of the 24 pages a direct link.
+  Keep the home grid in reading order. Wrap pairs together so a wide screen
+  has four columns, a normal window two, and a narrow window one.
+  The sidebar expands a group without opening its first page. It never
+  replaces the current settings just because the user wants to browse.
+- **Keep the toolbar quiet.** Use the page background, directional arrows,
+  Home and a search field. Use the same icon for a group on Home, in the
+  sidebar and in results. Group search hits by destination so several
+  matches do not create a list of links to the same place.
 - **The page's scroll bar always has its gutter** (`aero_scroll_gutter`): the width of the
   page does not change when the bar comes or goes.
 

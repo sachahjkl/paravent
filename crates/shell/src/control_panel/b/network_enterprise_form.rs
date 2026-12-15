@@ -1,5 +1,5 @@
 use super::network::form_row;
-use super::network_edit::{FIELD_WIDTH, LABEL_WIDTH, connect_controls, field, secret_field};
+use super::network_edit::{FIELD_WIDTH, connect_controls, field, secret_field};
 use crate::ui::cp_combo;
 use anti_webui::prelude::*;
 use std::rc::Rc;
@@ -99,8 +99,7 @@ pub(super) fn enterprise_form(
         .flex_col()
         .gap(6.0_f32)
         .child(form_row(
-            "EAP method:",
-            LABEL_WIDTH,
+            "EAP method",
             cp_combo(
                 Method::CHOICES
                     .iter()
@@ -115,8 +114,7 @@ pub(super) fn enterprise_form(
             move || method() != Method::Tls,
             move || {
                 form_row(
-                    "Inner authentication:",
-                    LABEL_WIDTH,
+                    "Inner authentication",
                     dyn_view(move || {
                         cp_combo(
                             method()
@@ -131,25 +129,17 @@ pub(super) fn enterprise_form(
                 )
             },
         ))
-        .child(form_row("Identity:", LABEL_WIDTH, field(identity, "")))
+        .child(form_row("Identity", field(identity, "")))
         .child(show(
             move || method() != Method::Tls,
-            move || {
-                form_row(
-                    "Anonymous identity:",
-                    LABEL_WIDTH,
-                    field(anonymous, "Optional"),
-                )
-            },
+            move || form_row("Anonymous identity", field(anonymous, "Optional")),
         ))
         .child(form_row(
-            "Server domain:",
-            LABEL_WIDTH,
+            "Server domain",
             field(domain, "radius.example.org"),
         ))
         .child(form_row(
-            "Trusted CA:",
-            LABEL_WIDTH,
+            "Trusted CA",
             cp_combo(
                 vec!["System certificates".into(), "CA certificate file".into()],
                 ca_source,
@@ -158,13 +148,7 @@ pub(super) fn enterprise_form(
         ))
         .child(show(
             move || ca_source.get() == 1,
-            move || {
-                form_row(
-                    "CA certificate:",
-                    LABEL_WIDTH,
-                    field(ca_file, "/path/to/ca.pem"),
-                )
-            },
+            move || form_row("CA certificate", field(ca_file, "/path/to/ca.pem")),
         ))
         .child(show(
             move || method() == Method::Tls,
@@ -174,31 +158,22 @@ pub(super) fn enterprise_form(
                     .flex_col()
                     .gap(6.0_f32)
                     .child(form_row(
-                        "Client certificate:",
-                        LABEL_WIDTH,
+                        "Client certificate",
                         field(certificate, "/path/to/client.pem"),
                     ))
                     .child(form_row(
-                        "Private key:",
-                        LABEL_WIDTH,
+                        "Private key",
                         field(private_key, "/path/to/client.key"),
                     ))
                     .child(form_row(
-                        "Private key password:",
-                        LABEL_WIDTH,
+                        "Private key password",
                         secret_field(key_password, key_password_visible, "If encrypted"),
                     ))
             },
         ))
         .child(show(
             move || method() != Method::Tls,
-            move || {
-                form_row(
-                    "Password:",
-                    LABEL_WIDTH,
-                    secret_field(password, password_visible, ""),
-                )
-            },
+            move || form_row("Password", secret_field(password, password_visible, "")),
         ))
         .child(connect_controls(busy, failed, join, cancel))
 }

@@ -3,8 +3,8 @@
 #[path = "ease_motion.rs"]
 mod editor;
 
-use super::common::{control_row, form_label, page_column};
-use crate::control_panel::{heading, note, sub_heading};
+use super::common::{control_row, flow_row, form_label, page_column, section};
+use crate::control_panel::{heading, note};
 use crate::settings::motion::{Preset, Profile, SPEED_MAX, SPEED_MIN, SPEED_STEP};
 use crate::settings::{animations, change, set_animations, settings};
 use crate::theme::{corner, scheme, theme};
@@ -18,32 +18,29 @@ const SLIDER_HEIGHT: f32 = 24.0;
 /// The slider's thumb.
 const THUMB_WIDTH: f32 = 10.0;
 const THUMB_HEIGHT: f32 = 20.0;
+const PROFILE_LABEL: f32 = 54.0;
 
 pub fn page() -> Div {
     let off = Binding::new(|| !animations(), |on: bool| set_animations(!on));
-    page_column(10.0)
-        .child(heading("Make the computer easier to see"))
+    page_column(24.0)
+        .child(heading("Accessibility"))
         .child(
-            control_row(10.0)
-                .child(crate::ui::desktop_icon("display", 28.0))
+            section("Pointer")
                 .child(cp_check(
-                    "Show the pointer when I tap Ctrl twice",
+                    "Locate the pointer by tapping Ctrl twice",
                     Binding::new(
                         || settings().with(|s| s.locate_pointer),
                         |on| change(|s| s.locate_pointer = on),
                     ),
                 )),
         )
-        .child(cp_check(
-            "Turn off all unnecessary animations (when possible)",
-            off,
-        ))
-        .child(note(
-            "This is the system's own setting: GTK, libadwaita and the programs that read the \
-             settings portal follow it too. The shell's fades and the windows' animations stop \
-             at once.",
-        ))
-        .child(sub_heading("Animation profiles"))
+        .child(
+            section("Reduce motion")
+                .child(cp_check("Turn off nonessential animations", off))
+                .child(note(
+                    "Shell and window animations stop at once. GTK, libadwaita and apps that read the settings portal also follow this setting.",
+                )),
+        )
         .child(profile_controls())
 }
 
@@ -111,28 +108,41 @@ fn profile_controls() -> Div {
         move |value| editor.update(|profile| profile.speed = f64::from(value)),
     );
     let disabled = move || !animations() || editor.profile().preset == Preset::Off;
-    page_column(10.0)
+    section("Animation profiles")
         .child(note(
-            "Choose a mode to edit its profile. This does not move any windows.",
+            "Choose a mode to edit its profile without moving windows.",
         ))
         .child(
-            control_row(10.0)
-                .child(cp_combo(vec!["Desktop".into(), "Tiling".into()], mode).w(100.0))
+            control_row(8.0)
+                .child(form_label("Mode", PROFILE_LABEL))
+                .child(cp_combo(vec!["Desktop".into(), "Tiling".into()], mode).w(156.0)),
+        )
+        .child(
+            control_row(8.0)
+                .child(form_label("Preset", PROFILE_LABEL))
                 .child(
                     cp_combo(
                         Preset::ALL.map(|preset| preset.label().into()).to_vec(),
                         preset,
                     )
-                    .w(90.0),
-                )
-                .child(form_label("Speed", 36.0))
-                .child(speed_slider(speed).disabled(disabled))
+                    .w(156.0),
+                ),
+        )
+        .child(
+            flow_row()
                 .child(
-                    text(move || format!("{:.2}×", editor.profile().speed)).dyn_style(|s| {
-                        s.font_family(font())
-                            .text_size(theme().font_size)
-                            .text_color(scheme().text)
-                    }),
+                    control_row(8.0)
+                        .child(form_label("Speed", PROFILE_LABEL))
+                        .child(speed_slider(speed).disabled(disabled))
+                        .child(
+                            text(move || format!("{:.2}×", editor.profile().speed)).dyn_style(
+                                |s| {
+                                    s.font_family(font())
+                                        .text_size(theme().font_size)
+                                        .text_color(scheme().text)
+                                },
+                            ),
+                        ),
                 )
                 .child(
                     cp_link("Reset speed", false, move || {
