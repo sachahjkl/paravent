@@ -288,6 +288,9 @@ fn send_kept(method: &str, params: Value) {
 pub fn share_settings() {
     share("input", || settings().with(|s| json!(s.input)));
     share("flip3D", || settings().with(|s| json!(s.flip_3d)));
+    share("altTabCurrentWorkspaceOnly", || {
+        settings().with(|s| json!(s.alt_tab_current_workspace_only))
+    });
     share("locatePointer", || {
         settings().with(|s| json!(s.locate_pointer))
     });

@@ -24,7 +24,7 @@ mod streams;
 use crate::control_panel::{heading, note};
 use crate::paths::asset;
 use crate::theme::{scheme, theme};
-use crate::ui::{VolumeControl, aero_scroll, cp_link, font, vertical_gradient};
+use crate::ui::{VolumeControl, cp_link, font, themed_scroll, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -349,7 +349,7 @@ fn window_view() -> Div {
         // Built again for each page, so that each page shows from its top.
         .child(dyn_view(move || {
             let shown = page.get();
-            aero_scroll(
+            themed_scroll(
                 div()
                     .flex()
                     .flex_col()

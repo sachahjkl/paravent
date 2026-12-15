@@ -14,6 +14,7 @@
 
 import { createOverview } from "./overview";
 import { motion } from "./motion";
+import { switcherInitialIndex, switcherPage } from "./window-switching";
 import {
   COMPOSITOR,
   LayerPopups,
@@ -41,6 +42,7 @@ import {
   type WaylandWindow,
 } from "shoji_wm";
 import {
+  WIN_DESKTOP,
   WIN_FULLSCREEN,
   WIN_MAXIMIZED,
   WIN_MINIMIZED,
@@ -76,6 +78,7 @@ function wrap(index: number, count: number): number {
 interface Session {
   flip: boolean;
   fill?: { source: WaylandWindow; side: "left" | "right" };
+  showWorkspaces: boolean;
   outputName: string;
   windows: WaylandWindow[];
   index: number;
@@ -108,6 +111,17 @@ interface PanelLayout {
   cells: CellLayout[];
 }
 
+function panelColumns(region: number): number {
+  const available = Math.max(
+    PANEL.cellWidth,
+    region * 0.92 - PANEL.padding * 2,
+  );
+  return Math.max(
+    1,
+    Math.floor((available + PANEL.gap) / (PANEL.cellWidth + PANEL.gap)),
+  );
+}
+
 function panelLayout(
   output: OutputInfo,
   count: number,
@@ -116,15 +130,7 @@ function panelLayout(
   const { width: outputWidth, height: outputHeight } =
     outputLogicalSize(output);
   const region = side ? outputWidth / 2 : outputWidth;
-  const available = Math.max(
-    PANEL.cellWidth,
-    region * 0.92 - PANEL.padding * 2,
-  );
-  const perRow = Math.max(
-    1,
-    Math.floor((available + PANEL.gap) / (PANEL.cellWidth + PANEL.gap)),
-  );
-  const columns = Math.min(count, perRow);
+  const columns = Math.min(count, panelColumns(region));
   const rows = Math.ceil(count / columns);
 
   const width =
@@ -149,6 +155,29 @@ function panelLayout(
   return { x, y, width, height, cells };
 }
 
+function grid(output: OutputInfo, current: Session) {
+  const { width, height } = outputLogicalSize(output);
+  const rows = Math.max(
+    1,
+    Math.floor(
+      (height - PANEL.padding * 2 + PANEL.gap) /
+        (PANEL.cellHeight + PANEL.titleHeight + PANEL.gap),
+    ),
+  );
+  const page = current.fill
+    ? { first: 0, count: current.windows.length }
+    : switcherPage(
+        current.windows.length,
+        current.index,
+        Math.min(MAX_WINDOWS, panelColumns(width) * rows),
+      );
+  return {
+    ...panelLayout(output, page.count, current.fill?.side),
+    first: page.first,
+    windows: current.windows.slice(page.first, page.first + page.count),
+  };
+}
+
 /** What the shell draws over the panel: each cell's title, in the output's logical pixels. */
 export interface AltTabTitles {
   output: string;
@@ -160,12 +189,14 @@ export interface AltTabTitles {
     width: number;
     title: string;
     icon?: string;
+    workspace?: number;
   }[];
 }
 
 export interface AltTab {
   enableDesktops(enabled: boolean): void;
   enableFlip(enabled: boolean): void;
+  setCurrentWorkspaceOnly(enabled: boolean): void;
   /** Open the panel, or step through it when it is already open. */
   open(step: number): void;
   /** The composition of one output, or `null` when the panel is closed. */
@@ -185,6 +216,7 @@ export function createAltTab(
   const animation = createAnimationController(markRuntimeDirty);
   const reveal = animation.variable(REVEAL);
   const position = animation.variable(POSITION);
+  let currentWorkspaceOnly = false;
   let destination = 0;
   const overview = createOverview(manager, announce);
 
@@ -252,20 +284,19 @@ export function createAltTab(
       });
       return;
     }
-    const cells = panelLayout(
-      output,
-      next.windows.length,
-      next.fill?.side,
-    ).cells;
+    const { cells, first, windows } = grid(output, next);
     announce({
       output: next.outputName,
-      selected: next.index,
+      selected: next.index - first,
       titleHeight: PANEL.titleHeight,
-      cells: next.windows.map((window, index) => ({
+      cells: windows.map((window, index) => ({
         x: cells[index].x,
         y: cells[index].y + PANEL.cellHeight,
         width: cells[index].width,
         title: window.title.peek(),
+        workspace: next.showWorkspaces
+          ? window.state[WIN_DESKTOP].peek() + 1
+          : undefined,
       })),
     });
   }
@@ -280,14 +311,12 @@ export function createAltTab(
       else setSession(current);
     }
   });
-  let layout: PanelLayout | null = null;
   let pickStack: ((x: number, y: number) => number | null) | null = null;
 
   function close(activate: boolean, clicked?: number): void {
     const current = session.peek();
     if (current?.flip) exitFlip({ ...current, menu: undefined });
     setSession(null);
-    layout = null;
     pickStack = null;
     grab?.release();
     grab = null;
@@ -349,15 +378,15 @@ export function createAltTab(
     const localX = x - output.position.x;
     const localY = y - output.position.y;
     if (current.flip) return pickStack?.(localX, localY) ?? null;
-    if (!layout) return null;
-    for (const [index, cell] of layout.cells.entries()) {
+    const { cells, first } = grid(output, current);
+    for (const [index, cell] of cells.entries()) {
       if (
         localX >= cell.x &&
         localX < cell.x + cell.width &&
         localY >= cell.y &&
         localY < cell.y + cell.height
       ) {
-        return index;
+        return first + index;
       }
     }
     return null;
@@ -474,18 +503,25 @@ export function createAltTab(
       return;
     }
 
-    const windows = manager
-      .recentWindows()
-      .filter(
+    const altTab = !fill && !flip;
+    const showWorkspaces =
+      altTab && manager.desktopsEnabled && !currentWorkspaceOnly;
+    let windows = manager.recentWindows(showWorkspaces ? "all" : undefined);
+    if (fill) {
+      windows = windows.filter(
         (w) =>
-          !fill ||
-          (w !== fill.source &&
-            w.isResizable.peek() &&
-            !w.isTransient.peek() &&
-            !w.state[WIN_FULLSCREEN].peek()),
-      )
-      .slice(0, MAX_WINDOWS);
-    if (windows.length < (fill || flip ? 1 : 2)) {
+          w !== fill.source &&
+          w.isResizable.peek() &&
+          !w.isTransient.peek() &&
+          !w.state[WIN_FULLSCREEN].peek(),
+      );
+    }
+    if (!altTab) windows = windows.slice(0, MAX_WINDOWS);
+    const focused = altTab ? manager.focusedWindow() : undefined;
+    if (
+      windows.length === 0 ||
+      (altTab && windows.length === 1 && windows[0] === focused)
+    ) {
       return;
     }
     if (!outputName) {
@@ -524,9 +560,16 @@ export function createAltTab(
     setSession({
       flip,
       fill,
+      showWorkspaces,
       outputName,
       windows,
-      index: wrap(delta, count),
+      index: altTab
+        ? switcherInitialIndex(
+            count,
+            focused ? windows.indexOf(focused) : -1,
+            delta,
+          )
+        : wrap(delta, count),
     });
 
     let scroll = 0;
@@ -650,7 +693,6 @@ export function createAltTab(
         grab = null;
         resetFlip();
         setSession(null);
-        layout = null;
         pickStack = null;
       },
     });
@@ -665,6 +707,7 @@ export function createAltTab(
       width: textureWidth,
       height: textureHeight,
       content: (
+        // ShojiWM culls explicit windows against the shifted texture bounds.
         <Windows
           windows={[window]}
           offsetX={output.position.x - rect.x + TEXTURE_MARGIN}
@@ -816,13 +859,8 @@ export function createAltTab(
     }
 
     if (current.flip) return stack(output, current);
-    const panel = panelLayout(
-      output,
-      current.windows.length,
-      current.fill?.side,
-    );
-    layout = panel;
-    const selected = panel.cells[current.index];
+    const panel = grid(output, current);
+    const selected = panel.cells[current.index - panel.first];
 
     return (
       <>
@@ -854,7 +892,7 @@ export function createAltTab(
             height={selected.height}
           />
         ) : null}
-        {current.windows.map((window, index) =>
+        {panel.windows.map((window, index) =>
           thumbnail(output, window, panel.cells[index]),
         )}
         {/* The titles (the shell's, on the overlay layer) over the panel. */}
@@ -866,6 +904,9 @@ export function createAltTab(
 
   return {
     enableDesktops: overview.enable,
+    setCurrentWorkspaceOnly(enabled) {
+      currentWorkspaceOnly = enabled;
+    },
     enableFlip(enabled) {
       if (!enabled && session.peek()?.flip) close(false);
       COMPOSITOR.key.bind(

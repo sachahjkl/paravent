@@ -1,5 +1,5 @@
 use crate::control_panel::note;
-use crate::ui::{aero_scroll, cp_button};
+use crate::ui::{cp_button, themed_scroll};
 use anti_webui::prelude::*;
 use std::io;
 use std::os::unix::fs::OpenOptionsExt;
@@ -216,7 +216,7 @@ pub(crate) fn list() -> Div {
             }
             rows = rows.child(row);
         }
-        div().child(aero_scroll(rows).max_h(205.0))
+        div().child(themed_scroll(rows).max_h(205.0))
     }))
 }
 

@@ -144,6 +144,7 @@ pub struct Settings {
     pub shake_window: bool,
     pub window_effects: bool,
     pub flip_3d: bool,
+    pub alt_tab_current_workspace_only: bool,
     pub pinned_preview: bool,
     pub virtual_desktops: bool,
     pub tiling: bool,
@@ -274,6 +275,7 @@ impl Default for Settings {
             shake_window: false,
             window_effects: true,
             flip_3d: false,
+            alt_tab_current_workspace_only: false,
             pinned_preview: true,
             virtual_desktops: false,
             tiling: false,
@@ -394,6 +396,7 @@ const KEYS: &[&str] = &[
     "shakeWindow",
     "windowEffects",
     "flip3D",
+    "altTabCurrentWorkspaceOnly",
     "pinnedPreview",
     "virtualDesktops",
     "tiling",
@@ -552,6 +555,10 @@ impl Settings {
         set!(shake_window, b("shakeWindow"));
         set!(window_effects, b("windowEffects"));
         set!(flip_3d, b("flip3D"));
+        set!(
+            alt_tab_current_workspace_only,
+            b("altTabCurrentWorkspaceOnly")
+        );
         set!(pinned_preview, b("pinnedPreview"));
         set!(virtual_desktops, b("virtualDesktops"));
         s.apply_tiling(b("tiling").unwrap_or_default());
@@ -693,6 +700,7 @@ impl Settings {
             "shakeWindow": self.shake_window,
             "windowEffects": self.window_effects,
             "flip3D": self.flip_3d,
+            "altTabCurrentWorkspaceOnly": self.alt_tab_current_workspace_only,
             "pinnedPreview": self.pinned_preview,
             "virtualDesktops": self.virtual_desktops,
             "tiling": self.tiling,
@@ -1298,6 +1306,20 @@ mod tests {
         let saved = settings.to_json();
         assert_eq!(saved["tiling"], false);
         assert_eq!(saved["virtualDesktops"], true);
+    }
+
+    #[test]
+    fn alt_tab_defaults_to_all_workspaces_and_round_trips_current_workspace() {
+        assert!(!Settings::from_json(&json!({})).alt_tab_current_workspace_only);
+        let mut settings = Settings::from_json(&json!({"altTabCurrentWorkspaceOnly": true}));
+        let saved = settings.to_json();
+        assert_eq!(saved["altTabCurrentWorkspaceOnly"], true);
+        assert_eq!(Settings::from_json(&saved), settings);
+
+        settings.alt_tab_current_workspace_only = false;
+        let saved = settings.to_json();
+        assert_eq!(saved["altTabCurrentWorkspaceOnly"], false);
+        assert_eq!(Settings::from_json(&saved), settings);
     }
 
     #[test]

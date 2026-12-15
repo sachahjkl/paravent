@@ -1,25 +1,24 @@
 <!doctype html>
-<html lang="en" data-look="modus">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Gallery: Paravent</title>
-<meta name="description" content="Every screenshot of Paravent, in the Aero and Modus themes, captured from real sessions.">
+<meta name="description" content="Real Paravent screenshots in Aero, Modus and i3. Compare Desktop and Tiling, or browse individual features.">
 <link rel="canonical" href="https://paravent.froment.software/gallery/">
 <meta property="og:site_name" content="Paravent">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Gallery: Paravent">
-<meta property="og:description" content="Every screenshot of Paravent, in the Aero and Modus themes, captured from real sessions.">
+<meta property="og:description" content="Real Paravent screenshots in Aero, Modus and i3. Compare Desktop and Tiling, or browse individual features.">
 <meta property="og:url" content="https://paravent.froment.software/gallery/">
-<meta property="og:image" content="https://paravent.froment.software/shots/modus/desktop.webp">
+<meta property="og:image" content="https://paravent.froment.software/shots/current/modus-desktop.webp">
 <meta property="og:image:alt" content="The Paravent desktop in the Modus theme">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/logo.png">
 <link rel="apple-touch-icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
-<script>try{if(localStorage.getItem("look")==="aero")document.documentElement.dataset.look="aero"}catch(e){}</script>
 <script src="/site.js" defer></script>
 </head>
 <body>
@@ -40,17 +39,17 @@
 
 <main id="main">
 <div class="wrap">
+<div class="page-intro">
 <h1 class="page-title">Gallery</h1>
-<p class="lead">Every picture is a capture of the desktop running. <code>tools/screenshots.sh</code> takes them in a
-  session with no display: ShojiWM's nested backend inside Xvfb, Mesa in software, and the keys and the pointer
-  driven by xdotool, with sample data only. A full screen is 1280 × 800. Select a picture to see it at full size.</p>
+</div>
 
 <div class="filters" hidden>
 <div class="filter-group" role="group" aria-label="Theme">
 <span>Theme</span>
-<button type="button" data-filter="theme" data-value="both" aria-pressed="true">Both</button>
+<button type="button" data-filter="theme" data-value="all" aria-pressed="true">All themes</button>
 <button type="button" data-filter="theme" data-value="modus" aria-pressed="false">Modus</button>
 <button type="button" data-filter="theme" data-value="aero" aria-pressed="false">Aero</button>
+<button type="button" data-filter="theme" data-value="i3" aria-pressed="false">i3</button>
 </div>
 <div class="filter-group" role="group" aria-label="Area">
 <span>Area</span>
@@ -67,17 +66,71 @@
 <button type="button" data-filter="area" data-value="lock" aria-pressed="false">Lock screen</button>
 <button type="button" data-filter="area" data-value="details" aria-pressed="false">Close-ups</button>
 </div>
-<span class="count" aria-live="polite"></span>
+<p class="count" role="status"></p>
 </div>
 
 <div class="gallery">
 <section aria-labelledby="g-desktop">
-<h2 id="g-desktop">Desktop</h2>
+<h2 id="g-desktop">Desktop and Tiling</h2>
 <div class="grid">
+<figure class="shot" data-theme="modus" data-area="desktop">
+<a href="/shots/current/modus-desktop.webp" data-lightbox><img src="/shots/current/modus-desktop.webp" alt="Modus: the desktop with floating windows" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag modus">Modus</span> Desktop</figcaption>
+</figure>
+<figure class="shot" data-theme="aero" data-area="desktop">
+<a href="/shots/current/aero-desktop.webp" data-lightbox><img src="/shots/current/aero-desktop.webp" alt="Aero: the desktop with floating windows" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag aero">Aero</span> Desktop</figcaption>
+</figure>
+<figure class="shot" data-theme="i3" data-area="desktop">
+<a href="/shots/current/i3-desktop.webp" data-lightbox><img src="/shots/current/i3-desktop.webp" alt="i3 desktop with Aurore, a blue wave on a dark background" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag i3">i3</span> Desktop</figcaption>
+</figure>
+<figure class="shot" data-theme="modus" data-area="desktop">
+<a href="/shots/current/modus-tiling.webp" data-lightbox><img src="/shots/current/modus-tiling.webp" alt="Modus: windows arranged in a split layout" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag modus">Modus</span> Tiling</figcaption>
+</figure>
+<figure class="shot" data-theme="aero" data-area="desktop">
+<a href="/shots/current/aero-tiling.webp" data-lightbox><img src="/shots/current/aero-tiling.webp" alt="Aero: windows arranged in a split layout" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag aero">Aero</span> Tiling</figcaption>
+</figure>
+<figure class="shot" data-theme="i3" data-area="desktop">
+<a href="/shots/current/i3-tiling.webp" data-lightbox><img src="/shots/current/i3-tiling.webp" alt="i3: windows arranged in a split layout" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag i3">i3</span> Tiling</figcaption>
+</figure>
 <figure class="shot" data-theme="modus" data-area="desktop"><a href="/shots/modus/desktop.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/desktop.avif"><img src="/shots/modus/desktop.webp" alt="The desktop with icons, two windows, the gadgets and the taskbar, Modus theme" width="1280" height="800" fetchpriority="high" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>The desktop: icons, two windows, the gadgets and the taskbar.</figcaption></figure>
 <figure class="shot" data-theme="aero" data-area="desktop"><a href="/shots/desktop.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/desktop.avif"><img src="/shots/desktop.webp" alt="The desktop with icons, two windows, the gadgets and the taskbar, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>The desktop: icons, two windows, the gadgets and the taskbar.</figcaption></figure>
 <figure class="shot" data-theme="modus" data-area="desktop"><a href="/shots/modus/desktop-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/desktop-menu.avif"><img src="/shots/modus/desktop-menu.webp" alt="The desktop&#x27;s menu with View open, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>A right click on the desktop: its menu, with View open.</figcaption></figure>
 <figure class="shot" data-theme="aero" data-area="desktop"><a href="/shots/desktop-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/desktop-menu.avif"><img src="/shots/desktop-menu.webp" alt="The desktop&#x27;s menu with View open, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>A right click on the desktop: its menu, with View open.</figcaption></figure>
+</div>
+</section>
+
+<section aria-labelledby="g-control">
+<h2 id="g-control">Control Panel</h2>
+<div class="grid">
+<figure class="shot" data-theme="modus" data-area="control">
+<a href="/shots/current/modus-panel.webp" data-lightbox><img src="/shots/current/modus-panel.webp" alt="Modus: the Control Panel home page" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag modus">Modus</span> Control Panel home</figcaption>
+</figure>
+<figure class="shot" data-theme="aero" data-area="control">
+<a href="/shots/current/aero-panel.webp" data-lightbox><img src="/shots/current/aero-panel.webp" alt="Aero: the Control Panel home page" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag aero">Aero</span> Control Panel home</figcaption>
+</figure>
+<figure class="shot" data-theme="i3" data-area="control">
+<a href="/shots/current/i3-panel.webp" data-lightbox><img src="/shots/current/i3-panel.webp" alt="i3: the Control Panel home page" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag i3">i3</span> Control Panel home</figcaption>
+</figure>
+<figure class="shot" data-theme="modus" data-area="control">
+<a href="/shots/current/modus-settings.webp" data-lightbox><img src="/shots/current/modus-settings.webp" alt="Modus: a page in the Control Panel" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag modus">Modus</span> Settings</figcaption>
+</figure>
+<figure class="shot" data-theme="aero" data-area="control">
+<a href="/shots/current/aero-settings.webp" data-lightbox><img src="/shots/current/aero-settings.webp" alt="Aero: a page in the Control Panel" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag aero">Aero</span> Settings</figcaption>
+</figure>
+<figure class="shot" data-theme="i3" data-area="control">
+<a href="/shots/current/i3-settings.webp" data-lightbox><img src="/shots/current/i3-settings.webp" alt="i3: a page in the Control Panel" width="1600" height="900" loading="lazy" decoding="async"></a>
+<figcaption><span class="tag i3">i3</span> Settings</figcaption>
+</figure>
 </div>
 </section>
 
@@ -186,46 +239,6 @@
 <figure class="shot" data-theme="aero" data-area="dialogs"><a href="/shots/share-screen-windows.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/share-screen-windows.avif"><img src="/shots/share-screen-windows.webp" alt="The Share your screen dialog on its Windows tab, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>The Windows tab: one window instead of the whole screen.</figcaption></figure>
 <figure class="shot" data-theme="modus" data-area="dialogs"><a href="/shots/modus/shutdown-dialog.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/shutdown-dialog.avif"><img src="/shots/modus/shutdown-dialog.webp" alt="The Shut Down dialog over the dimmed desktop, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Alt+F4 on the desktop: what the computer should do.</figcaption></figure>
 <figure class="shot" data-theme="aero" data-area="dialogs"><a href="/shots/shutdown-dialog.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/shutdown-dialog.avif"><img src="/shots/shutdown-dialog.webp" alt="The Shut Down dialog over the dimmed desktop, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Alt+F4 on the desktop: what the computer should do.</figcaption></figure>
-</div>
-</section>
-
-<section aria-labelledby="g-control">
-<h2 id="g-control">Control Panel</h2>
-<div class="grid">
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel.avif"><img src="/shots/modus/control-panel.webp" alt="The Control Panel&#x27;s home page, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>The Control Panel&#x27;s home page.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel.avif"><img src="/shots/control-panel.webp" alt="The Control Panel&#x27;s home page, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>The Control Panel&#x27;s home page.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-scroll.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-scroll.avif"><img src="/shots/modus/control-panel-scroll.webp" alt="The Desktop Background page with its scroll bar, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Desktop Background: the pictures of a folder, and the scroll bar.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-scroll.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-scroll.avif"><img src="/shots/control-panel-scroll.webp" alt="The Desktop Background page with its scroll bar, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Desktop Background: the pictures of a folder, and the scroll bar.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-appearance.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-appearance.avif"><img src="/shots/modus/control-panel-appearance.webp" alt="The Light, dark and glass page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Light, dark and glass: the theme, the corners and the glass colour.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-appearance.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-appearance.avif"><img src="/shots/control-panel-appearance.webp" alt="The Light, dark and glass page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Light, dark and glass: the theme, the corners and the glass colour.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-account.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-account.avif"><img src="/shots/modus/control-panel-account.webp" alt="The Account Picture page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Account Picture: the picture in the Start menu and on the lock screen.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-account.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-account.avif"><img src="/shots/control-panel-account.webp" alt="The Account Picture page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Account Picture: the picture in the Start menu and on the lock screen.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-taskbar.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-taskbar.avif"><img src="/shots/modus/control-panel-taskbar.webp" alt="The Taskbar and Start Menu page of the Control Panel, with its Window tabs section, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Taskbar and Start Menu, with the choices of window tabs.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-taskbar.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-taskbar.avif"><img src="/shots/control-panel-taskbar.webp" alt="The Taskbar and Start Menu page of the Control Panel, with its Window tabs section, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Taskbar and Start Menu, with the choices of window tabs.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-notifications.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-notifications.avif"><img src="/shots/modus/control-panel-notifications.webp" alt="The Notification Area Icons page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Notification Area Icons: which icons show beside the clock.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-notifications.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-notifications.avif"><img src="/shots/control-panel-notifications.webp" alt="The Notification Area Icons page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Notification Area Icons: which icons show beside the clock.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-network.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-network.avif"><img src="/shots/modus/control-panel-network.webp" alt="The Network and Sharing Center page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Network and Sharing Center: the active network, the adapters and the saved connections.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-network.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-network.avif"><img src="/shots/control-panel-network.webp" alt="The Network and Sharing Center page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Network and Sharing Center: the active network, the adapters and the saved connections.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-sound.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-sound.avif"><img src="/shots/modus/control-panel-sound.webp" alt="The Sound page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Sound: the device that plays and the one that records.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-sound.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-sound.avif"><img src="/shots/control-panel-sound.webp" alt="The Sound page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Sound: the device that plays and the one that records.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-display.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-display.avif"><img src="/shots/modus/control-panel-display.webp" alt="The Screen Resolution page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Screen Resolution: the resolution, refresh rate and scale of each screen.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-display.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-display.avif"><img src="/shots/control-panel-display.webp" alt="The Screen Resolution page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Screen Resolution: the resolution, refresh rate and scale of each screen.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-devices.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-devices.avif"><img src="/shots/modus/control-panel-devices.webp" alt="The Devices and Printers page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Devices and Printers, the default printer ticked.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-devices.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-devices.avif"><img src="/shots/control-panel-devices.webp" alt="The Devices and Printers page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Devices and Printers, the default printer ticked.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-defaults.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-defaults.avif"><img src="/shots/modus/control-panel-defaults.webp" alt="The Default Programs page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Default Programs: the programs the desktop starts, and what opens each kind of file.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-defaults.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-defaults.avif"><img src="/shots/control-panel-defaults.webp" alt="The Default Programs page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Default Programs: the programs the desktop starts, and what opens each kind of file.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-startup.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-startup.avif"><img src="/shots/modus/control-panel-startup.webp" alt="The Startup Programs page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Startup Programs: what starts with the session.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-startup.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-startup.avif"><img src="/shots/control-panel-startup.webp" alt="The Startup Programs page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Startup Programs: what starts with the session.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-clock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-clock.avif"><img src="/shots/modus/control-panel-clock.webp" alt="The Date and Time page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Date and Time: the time zone, the clock&#x27;s format and two more clocks.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-clock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-clock.avif"><img src="/shots/control-panel-clock.webp" alt="The Date and Time page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Date and Time: the time zone, the clock&#x27;s format and two more clocks.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-ease.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-ease.avif"><img src="/shots/modus/control-panel-ease.webp" alt="The Ease of Access page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Ease of Access: fewer animations, and their speed.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-ease.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-ease.avif"><img src="/shots/control-panel-ease.webp" alt="The Ease of Access page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Ease of Access: fewer animations, and their speed.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-about.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-about.avif"><img src="/shots/modus/control-panel-about.webp" alt="The System page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>System: the edition, the processor, the memory and the computer&#x27;s name.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-about.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-about.avif"><img src="/shots/control-panel-about.webp" alt="The System page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>System: the edition, the processor, the memory and the computer&#x27;s name.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-dark.avif"><img src="/shots/modus/control-panel-dark.webp" alt="The Control Panel in dark, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>Light, dark and glass, in dark. Light or dark is the system&#x27;s preference.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-dark.avif"><img src="/shots/control-panel-dark.webp" alt="The Control Panel in dark, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>Light, dark and glass, in dark. Light or dark is the system&#x27;s preference.</figcaption></figure>
-<figure class="shot" data-theme="modus" data-area="control"><a href="/shots/modus/control-panel-lock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-lock.avif"><img src="/shots/modus/control-panel-lock.webp" alt="The lock screen page of the Control Panel, Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag modus">Modus</span>The lock screen page: its picture, the delay of inactivity, locking on sleep.</figcaption></figure>
-<figure class="shot" data-theme="aero" data-area="control"><a href="/shots/control-panel-lock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/control-panel-lock.avif"><img src="/shots/control-panel-lock.webp" alt="The lock screen page of the Control Panel, Aero theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption><span class="tag aero">Aero</span>The lock screen page: its picture, the delay of inactivity, locking on sleep.</figcaption></figure>
 </div>
 </section>
 

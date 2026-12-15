@@ -16,7 +16,10 @@ mod tools;
 
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{aero_scroll_gutter, desktop_icon, font, section_title_with, vertical_gradient};
+use crate::ui::{
+    MenuLine, desktop_icon, font, popup_menu, section_title_with, themed_scroll_gutter,
+    vertical_gradient,
+};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::outputs;
 
@@ -37,8 +40,7 @@ const MOST_OF_HEIGHT: f32 = 0.85;
 const BAR_HEIGHT: f32 = 48.0;
 /// The width of the pane of links.
 const SIDE_WIDTH: f32 = 230.0;
-/// The width of the search box.
-const SEARCH_WIDTH: f32 = 280.0;
+const SEARCH_MAX_WIDTH: f32 = 280.0;
 /// The height of the path and the search box.
 const FIELD_HEIGHT: f32 = 30.0;
 /// The room around a page.
@@ -168,23 +170,6 @@ pub fn note_box() -> Div {
     })
 }
 
-/// The steps of a path split by arrows: "category ▸ page", with one arrow first too when
-/// `lead` is set. The arrows are shapes in the colour of the text (see `ui::glyph`).
-pub fn path_steps(steps: &[&str], lead: bool) -> Div {
-    let views = steps.iter().enumerate().flat_map(|(i, step)| {
-        let arrow = (lead || i > 0).then(|| glyph::arrow(Direction::Right, 7.0).into_view());
-        arrow
-            .into_iter()
-            .chain(std::iter::once(text(step.to_string()).into_view()))
-    });
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(6.0_f32)
-        .children(views.collect::<Vec<_>>())
-}
-
 // ----- the window ----------------------------------------------------------------------------
 
 fn window_view() -> Div {
@@ -197,14 +182,7 @@ fn window_view() -> Div {
         state::set_window(None);
         state::reset_navigation();
     });
-    // The search results while something is typed, else the page.
-    let shown = memo(|| {
-        if state::query().with(|q| q.trim().is_empty()) {
-            state::page()
-        } else {
-            "search"
-        }
-    });
+    let shown = memo(state::shown_page);
     let content = div()
         .flex_1()
         .min_w(0.0)
@@ -257,7 +235,7 @@ fn window_view() -> Div {
                 .text_size(theme().font_size)
                 .text_color(c.text)
         })
-        .child(address_bar(search))
+        .child(address_bar(search, shown))
         .child(
             div()
                 .flex_1()
@@ -309,10 +287,6 @@ fn side_fill() -> ShaderPaint {
     vertical_gradient(&[(0.0, c.side_top), (1.0, c.side_bottom)])
 }
 
-fn on_home() -> bool {
-    state::page() == "home" && state::query().with(|q| q.trim().is_empty())
-}
-
 fn symbol(path: &'static str, size: f32) -> Svg {
     svg()
         .view_box(0.0, 0.0, 24.0, 24.0)
@@ -327,6 +301,10 @@ fn symbol(path: &'static str, size: f32) -> Svg {
                 .line_cap(LineCap::Round)
                 .line_join(LineJoin::Round),
         )
+}
+
+fn chevron() -> Svg {
+    symbol("M9 5L16 12L9 19", 12.0)
 }
 
 fn nav_button(label: &'static str, path: &'static str, enabled: fn() -> bool, action: fn()) -> Div {
@@ -361,7 +339,7 @@ fn nav_button(label: &'static str, path: &'static str, enabled: fn() -> bool, ac
         .child(symbol(path, 19.0))
 }
 
-fn address_bar(search: NodeRef) -> Div {
+fn address_bar(search: NodeRef, shown: Memo<&'static str>) -> Div {
     div()
         .flex()
         .flex_none()
@@ -382,14 +360,121 @@ fn address_bar(search: NodeRef) -> Div {
             state::can_forward,
             state::forward,
         ))
-        .child(nav_button(
-            "Home",
-            "M2 11L12 3L22 11 M5 9V21H10V14H14V21H19V9",
-            || !on_home(),
-            || state::go("home"),
-        ))
-        .child(div().flex_1())
+        .child(
+            div()
+                .flex_1()
+                .min_w(0.0)
+                .flex()
+                .flex_row()
+                .items_center()
+                .h(FIELD_HEIGHT)
+                .border(1.0_f32)
+                .select_none()
+                .dyn_style(|s| {
+                    let c = scheme();
+                    s.rounded(field_radius())
+                        .bg(c.field)
+                        .border_color(c.field_border)
+                })
+                .child(
+                    nav_button(
+                        "Home",
+                        "M2 11L12 3L22 11 M5 9V21H10V14H14V21H19V9",
+                        || state::shown_page() != "home",
+                        || state::go("home"),
+                    )
+                    .h(FIELD_HEIGHT - 2.0),
+                )
+                .child(dyn_view(move || breadcrumb(shown.get()))),
+        )
         .child(search_box(search))
+}
+
+fn breadcrumb(key: &'static str) -> Div {
+    let row = div()
+        .flex_1()
+        .min_w(0.0)
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(4.0_f32)
+        .pr(6.0_f32);
+    if key == "home" {
+        return row;
+    }
+
+    let row = row.child(chevron());
+    if key == "search" {
+        return row.child("Search");
+    }
+
+    let page = state::page_info(key);
+    let category = state::category_info(page.category).expect("a settings page has a category");
+    row.child(category_menu(category, key))
+        .child(chevron())
+        .child(
+            div()
+                .min_w(0.0)
+                .overflow_clip()
+                .dyn_style(|mut s| {
+                    s.white_space = Some(WhiteSpace::Pre);
+                    s
+                })
+                .child(page.title),
+        )
+}
+
+fn category_menu(category: &'static state::Category, current: &'static str) -> Div {
+    let anchor = node_ref();
+    let open = signal(false);
+    let ui = Interaction::new();
+    div()
+        .flex_none()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(4.0_f32)
+        .px(4.0_f32)
+        .h(FIELD_HEIGHT - 4.0)
+        .cursor(CursorIcon::Pointer)
+        .focusable()
+        .node_ref(anchor)
+        .interaction(ui)
+        .access(move |a| {
+            a.role(Role::Button)
+                .label(category.name)
+                .expanded(open.get())
+        })
+        .on_click(move |_| open.set(true))
+        .dyn_style(move |s| {
+            let s = s.rounded(field_radius());
+            if open.get() || ui.hovered() || ui.focus_visible() {
+                s.bg(scheme().selection)
+            } else {
+                s
+            }
+        })
+        .child(category.name)
+        .child(glyph::arrow(Direction::Down, 8.0))
+        .child(popup_menu(
+            move || open.get(),
+            move || {
+                open.set(false);
+                anchor.focus();
+            },
+            MenuOptions::new()
+                .anchor(anchor)
+                .placement(Placement::BelowStart),
+            move || {
+                category
+                    .pages
+                    .iter()
+                    .map(|&(key, label)| {
+                        MenuLine::item(label, move || state::go(key)).radio(key == current)
+                    })
+                    .collect()
+            },
+        ))
 }
 
 /// Typing replaces the page with the tasks it finds (`state::search`).
@@ -429,7 +514,8 @@ fn search_box(search: NodeRef) -> Div {
         .flex_row()
         .items_center()
         .h(FIELD_HEIGHT)
-        .w(SEARCH_WIDTH)
+        .w(Length::Percent(30.0))
+        .max_w(SEARCH_MAX_WIDTH)
         .border(1.0_f32)
         .overflow_clip()
         .gap(4.0_f32)
@@ -534,7 +620,7 @@ fn side_pane() -> Div {
                     },
                 ))
             }));
-    aero_scroll_gutter(groups)
+    themed_scroll_gutter(groups)
         .flex_none()
         .w(SIDE_WIDTH)
         .min_h(0.0)
@@ -571,6 +657,32 @@ fn page_link(key: &'static str, label: &'static str) -> Div {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use anti_webui::core::Ui;
+    use anti_webui::core::event::WindowEvent;
+    use anti_webui::core::geometry::{Scale, SizeI};
+    use anti_webui::core::tree::with_doc;
+
+    #[test]
+    fn the_search_field_fits_at_the_minimum_width() {
+        let search = node_ref();
+        let mut ui = Ui::new(move || address_bar(search, memo(state::shown_page)).w_full());
+        ui.handle_event(WindowEvent::Resized {
+            size: SizeI::new(MIN_WIDTH, MIN_HEIGHT),
+            scale: Scale::ONE,
+        });
+        state::open_at("input");
+        for query in ["", "keyboard"] {
+            state::set_query(query);
+            ui.update();
+            with_doc(|doc| {
+                let input = doc.get(search.get().unwrap()).unwrap();
+                let field = doc.get(input.parent.unwrap()).unwrap().abs;
+                assert!(field.x + field.width <= MIN_WIDTH - 12);
+                assert!(input.abs.width >= 128, "search input: {:?}", input.abs);
+            });
+        }
+        state::reset_navigation();
+    }
 
     #[test]
     fn the_first_size_fits_a_large_screen_whole() {

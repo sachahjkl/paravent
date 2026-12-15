@@ -2,8 +2,9 @@
 //! background (with the slide show), the lock screen, the account picture, the taskbar and the
 //! Start menu, and the icons of the notification area.
 
-use super::picture_chooser::{built_in_wallpaper, picture_chooser, user_picture_source};
+use super::picture_chooser::{picture_chooser, user_picture_source};
 use super::{heading, note, sub_heading};
+use crate::desktop::wallpaper::built_in as built_in_wallpaper;
 use crate::paths::asset;
 use crate::settings::appearance::{Look, Part, resolved};
 use crate::settings::{
@@ -352,6 +353,19 @@ pub fn placement_page() -> Div {
                     )
                     .w(158.0)
                     .access(|a| a.label("Layout mode")),
+                ))
+                .child(form_row(
+                    "Alt+Tab",
+                    cp_combo(
+                        labels(&["All workspaces", "Current workspace"]),
+                        choice(
+                            vec![false, true],
+                            |s| s.alt_tab_current_workspace_only,
+                            |s, value| s.alt_tab_current_workspace_only = value,
+                        ),
+                    )
+                    .w(158.0)
+                    .access(|a| a.label("Alt+Tab")),
                 ))
                 .child(show(
                     || crate::compositor::active_workspace().is_some(),
@@ -1166,7 +1180,7 @@ pub fn background_page() -> Div {
             picture_chooser(
                 || settings().with(|s| s.wallpaper.clone()),
                 built_in_wallpaper,
-                "Built-in picture",
+                "Theme default",
                 false,
                 |path| change(|s| s.wallpaper = path),
             )
@@ -1513,7 +1527,7 @@ pub fn lock_page() -> Div {
                                 })
                             },
                             built_in_wallpaper,
-                            "Built-in picture",
+                            "Theme default",
                             false,
                             // "" means "the desktop's": keep a real choice instead.
                             |path| {

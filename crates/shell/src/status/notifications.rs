@@ -15,8 +15,8 @@ use super::{
 use crate::paths::{asset, state_dir};
 use crate::theme::{Align, item_radius, scheme, theme};
 use crate::ui::{
-    MenuLine, aero_scroll, bar_menu_options, cp_check, font, popup_frame, popup_menu,
-    section_title, shell_icon, vertical_gradient,
+    MenuLine, bar_menu_options, cp_check, font, popup_frame, popup_menu, section_title, shell_icon,
+    themed_scroll, vertical_gradient,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -856,7 +856,7 @@ fn panel() -> Div {
         .dyn_style(move |s| s.min_h(held.get()))
         .child(header)
         .child(
-            aero_scroll(list)
+            themed_scroll(list)
                 .mx(6.0)
                 .mt(4.0)
                 .max_h(LIST_HEIGHT)

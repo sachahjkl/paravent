@@ -20,7 +20,7 @@ use crate::apps::{entry_for, icon_for};
 use crate::ipc::Reply;
 use crate::theme::{corner, is_modus, scheme, theme};
 use crate::ui::{
-    aero_scroll, cp_button, cp_default_button, dark_look, font, shell_icon, shell_tooltip,
+    cp_button, cp_default_button, dark_look, font, shell_icon, shell_tooltip, themed_scroll,
     vertical_gradient,
 };
 use anti_webui::prelude::*;
@@ -421,7 +421,7 @@ fn dialog(request: Request, output: &Output) -> Div {
             let c = scheme();
             s.border_color(c.field_border).bg(c.page)
         })
-        .child(aero_scroll(cards).h(GRID_HEIGHT));
+        .child(themed_scroll(cards).h(GRID_HEIGHT));
 
     let page = dialog_page()
         .child(header(request.app_id))

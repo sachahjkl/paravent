@@ -1,7 +1,7 @@
 # The Control Panel window
 
 Code: `crates/shell/src/control_panel/` (`mod.rs` the window, `home.rs` the home page,
-`state.rs` the page and the size kept), `crates/shell/src/ui/scroll.rs` (`aero_scroll`).
+`state.rs` the page and the size kept), `crates/shell/src/ui/scroll.rs` (`themed_scroll`).
 
 ## Purpose
 
@@ -135,7 +135,7 @@ page one place on Home. Use the same names, icons and order in the sidebar.
   Home and a search field. Use the same icon for a group on Home, in the
   sidebar and in results. Group search hits by destination so several
   matches do not create a list of links to the same place.
-- **The page's scroll bar always has its gutter** (`aero_scroll_gutter`): the width of the
+- **The page's scroll bar always has its gutter** (`themed_scroll_gutter`): the width of the
   page does not change when the bar comes or goes.
 
 ## Subtleties

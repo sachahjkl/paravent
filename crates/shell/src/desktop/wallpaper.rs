@@ -1,14 +1,12 @@
 //! The desktop's picture (the wallpaper layer of `shell.qml`) and the slide show of Windows 7's
 //! Desktop Background (QML `Slideshow`).
 //!
-//! The picture is the one chosen in the Control Panel, else the theme's built-in one (Settings.qml
-//! `builtInWallpaper`): Aero's, lighter or darker with the system, or Modus's dark desk under a
-//! grid of dots. It is placed as the "Picture position" says: fill, fit, stretch, tile or center.
+//! A custom picture takes priority over the desktop preset.
 
 use crate::background::off_thread_in;
 use crate::paths::asset;
+use crate::settings::appearance::{Look, preset};
 use crate::settings::{change, dark, settings};
-use crate::theme::is_modus;
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -21,25 +19,62 @@ pub const BACKDROP: Color = rgb(0x1d3550);
 /// The pictures a slide show takes.
 const SLIDE_SUFFIXES: &[&str] = &["jpg", "jpeg", "png", "webp"];
 
+/// A choice must survive a new Nix store path and changes to the display name.
+pub const COLLECTION: &[(&str, &str)] = &[
+    ("paravent:heure-bleue", "Heure bleue"),
+    ("paravent:courant", "Courant"),
+    ("paravent:oscilloscope", "Oscilloscope"),
+    ("paravent:voile-boreal", "Voile boréal"),
+    ("paravent:ruban-de-verre", "Ruban de verre"),
+    ("paravent:graphite", "Graphite"),
+    ("paravent:lame-d-acier", "Lame d’acier"),
+    ("paravent:bande-magnetique", "Bande magnétique"),
+    ("paravent:quadrants", "Quadrants"),
+    ("paravent:biseau", "Biseau"),
+    ("paravent:persistance", "Persistance"),
+    ("paravent:maillage", "Maillage"),
+    ("paravent:tampon-video", "Tampon vidéo"),
+    ("paravent:sinus-cathodique", "Sinus cathodique"),
+    ("paravent:bus-de-donnees", "Bus de données"),
+    ("paravent:aurore", "Aurore"),
+    ("paravent:diaphragme", "Diaphragme"),
+    ("paravent:papier-carbone", "Papier carbone"),
+    ("paravent:interference", "Interférence"),
+    ("paravent:equinoxe", "Équinoxe"),
+    ("paravent:phosphore", "Phosphore"),
+    ("paravent:onde-d-encre", "Onde d’encre"),
+    ("paravent:cuivre", "Cuivre"),
+    ("paravent:lagon", "Lagon"),
+];
+
+pub fn find(value: &str) -> Option<&'static str> {
+    COLLECTION
+        .iter()
+        .find_map(|&(key, name)| (key == value).then_some(name))
+}
+
+pub fn resolve(value: &str) -> PathBuf {
+    match value.strip_prefix("paravent:") {
+        Some(id) if find(value).is_some() => asset(&format!("wallpapers/{id}.svg")),
+        None if !value.is_empty() => PathBuf::from(value),
+        _ => built_in(),
+    }
+}
+
 /// The theme's own picture.
 pub fn built_in() -> PathBuf {
-    if is_modus() {
-        asset("modus/wallpaper.svg")
-    } else if dark() {
-        asset("wallpaper-dark.svg")
-    } else {
-        asset("wallpaper.svg")
-    }
+    asset(match preset() {
+        Look::I3 => "wallpapers/aurore.svg",
+        Look::Modus => "modus/wallpaper.svg",
+        Look::Aero if dark() => "wallpaper-dark.svg",
+        Look::Aero => "wallpaper.svg",
+    })
 }
 
 /// The desktop's picture now. Reading it tracks the settings and the theme.
 pub fn source() -> PathBuf {
     let chosen = settings().with(|s| s.wallpaper.clone());
-    if chosen.is_empty() {
-        built_in()
-    } else {
-        PathBuf::from(chosen)
-    }
+    resolve(&chosen)
 }
 
 /// The picture, the size of the desktop, placed as the settings say.
@@ -85,7 +120,7 @@ pub fn view(screen: String) -> View {
                 if p.is_empty() {
                     self::source()
                 } else {
-                    PathBuf::from(p)
+                    resolve(p)
                 }
             })
         };

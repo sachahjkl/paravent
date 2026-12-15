@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-look="modus">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,14 +12,13 @@
 <meta property="og:title" content="Documentation: Paravent">
 <meta property="og:description" content="How to install, use, configure and develop Paravent, the desktop for the ShojiWM Wayland compositor.">
 <meta property="og:url" content="https://paravent.froment.software/docs/">
-<meta property="og:image" content="https://paravent.froment.software/shots/modus/desktop.webp">
+<meta property="og:image" content="https://paravent.froment.software/shots/current/modus-desktop.webp">
 <meta property="og:image:alt" content="The Paravent desktop in the Modus theme">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/logo.png">
 <link rel="apple-touch-icon" href="/logo.png">
 <link rel="stylesheet" href="/style.css">
-<script>try{if(localStorage.getItem("look")==="aero")document.documentElement.dataset.look="aero"}catch(e){}</script>
 <script src="/site.js" defer></script>
 </head>
 <body>
@@ -47,6 +46,7 @@
 <li><a href="#requirements">Requirements</a></li>
 <li><a href="#install">Install</a>
 <ol>
+<li><a href="#try">Try in a window</a></li>
 <li><a href="#install-nixos">NixOS</a></li>
 <li><a href="#install-nix">Nix, without NixOS</a></li>
 <li><a href="#install-manual">Without Nix</a></li>
@@ -54,6 +54,7 @@
 <li><a href="#first-run">First run</a></li>
 <li><a href="#keys">Keys</a></li>
 <li><a href="#themes">Themes</a></li>
+<li><a href="#layout">Desktop and Tiling</a></li>
 <li><a href="#groups">Window groups</a></li>
 <li><a href="#shell">The shell</a>
 <ol>
@@ -77,7 +78,9 @@
 <main id="main" class="docs-body">
 
 <section aria-labelledby="overview">
+<div class="page-intro docs-intro">
 <h1>Documentation</h1>
+</div>
 <h2 id="overview">Overview</h2>
 <p>Paravent is a complete desktop for the <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> Wayland
   compositor. It has three parts:</p>
@@ -115,7 +118,7 @@
   (<code>/etc/pam.d/login</code>).</li>
 <li>The default programs: <strong>kitty</strong> (terminal), <strong>Thunar</strong> (file manager),
   <strong>Chromium</strong> (browser) and <a href="https://inspecteur.sacha.house">inspecteur</a> (task manager).
-  Control Panel › Default Programs, or the <a href="#environment">session environment</a>, chooses others.</li>
+  In Control Panel › Apps &amp; files › Default apps, choose other programs. The <a href="#environment">session environment</a> also sets defaults.</li>
 </ul>
 <p>Optional: NetworkManager for the network panel, BlueZ for the Bluetooth panel, PipeWire with <code>wpctl</code> for
   the volume, <code>playerctl</code> for the media keys, <a href="https://hokum.app">Hokum</a> for notifications, systemd
@@ -130,13 +133,20 @@
 <tbody>
 <tr><td><code>packages.&lt;system&gt;.default</code>, <code>.config</code></td><td class="wrap-ok">The configuration tree: <code>src</code>, <code>assets</code>, <code>shell</code> (pictures), <code>package.json</code>, <code>tsconfig.json</code>.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.shell</code></td><td class="wrap-ok">The shell, <code>bin/paravent-shell</code>.</td></tr>
+<tr><td><code>packages.&lt;system&gt;.shojiwm</code></td><td class="wrap-ok">The pinned ShojiWM compositor.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.portal</code></td><td class="wrap-ok">The GlobalShortcuts portal, xdg-desktop-portal-paravent.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.icon-theme</code></td><td class="wrap-ok">The icon theme "Aero": Oxygen with the desktop's folders and Recycle Bin, for the file manager.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.install</code>, <code>apps.&lt;system&gt;.install</code></td><td class="wrap-ok">A command that copies the configuration tree into <code>~/.config/shojiwm</code>.</td></tr>
+<tr><td><code>nixosModules.default</code></td><td class="wrap-ok">The complete session: <code>services.paravent</code>.</td></tr>
 <tr><td><code>nixosModules.greeter</code></td><td class="wrap-ok">The log-on screen through greetd: <code>services.paravent-greeter</code>.</td></tr>
 </tbody>
 </table></div>
 <p>Systems: <code>x86_64-linux</code> and <code>aarch64-linux</code>.</p>
+
+<h3 id="try">Try in a window</h3>
+<p>From a running graphical session, run:</p>
+<pre><code>nix run github:sachahjkl/paravent</code></pre>
+<p>The nested session uses a temporary configuration and session bus. Close its window to stop it.</p>
 
 <h3 id="install-nixos">NixOS</h3>
 <p>Add the flake as an input of your system flake:</p>
@@ -149,45 +159,26 @@
 }</code></pre>
 <p>Accept the cache settings when Nix asks. Keep Paravent's Nixpkgs pin so the package paths match CI.</p>
 <p>Then, in a NixOS module that receives <code>inputs</code>:</p>
-<pre><code>{ inputs, pkgs, ... }: let
-  desktop = inputs.paravent.packages.${pkgs.stdenv.hostPlatform.system};
-in {
-  imports = [ inputs.paravent.nixosModules.greeter ];
-
-  # The shell: the compositor configuration starts `paravent-shell`.
-  environment.systemPackages = [ desktop.shell desktop.icon-theme pkgs.kdePackages.oxygen-icons pkgs.fd ];
-  programs.dconf.enable = true;
-
-  # Global shortcuts for programs such as OBS or Discord.
-  xdg.portal = {
-    extraPortals = [ desktop.portal ];
-    config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "paravent";
-  };
-
-  # The log-on screen. Turn off the display manager you had.
-  services.displayManager.ly.enable = false;
-  services.paravent-greeter = {
+<pre><code>{ inputs, ... }: {
+  imports = [ inputs.paravent.nixosModules.default ];
+  services.paravent = {
     enable = true;
     users = ["alice"];
-    defaultSession = "shojiwm-uwsm";
-    mainScreen = "HDMI-A-1";
-    monitors = [
-      { output = "HDMI-A-1"; mode = "3840x2160@60"; position = "0x0"; scale = 1.875; }
-    ];
   };
 }</code></pre>
-<p>Link the directories of <code>desktop.default</code> into <code>~/.config/shojiwm</code> with the tool that manages
-  your home files, or run the <code>install</code> app once (next section). Do not touch
-  <code>~/.config/shojiwm/node_modules</code>: ShojiWM manages it.</p>
-<p>The <a href="#greeter">log-on screen</a> section lists every option of the module.</p>
+<p>Replace <code>alice</code> with your account name. Rebuild the system, then choose <strong>Paravent</strong> at log-on.</p>
+<p>The module installs ShojiWM, the shell, desktop themes, the icon theme and the GlobalShortcuts portal.
+  It links the session configuration for the listed users.</p>
+<p>To replace your display manager with Paravent’s own log-on screen, see <a href="#greeter">Log-on screen</a>.</p>
 
 <h3 id="install-nix">Nix, without NixOS</h3>
+<p>Install ShojiWM as described in <a href="#requirements">Requirements</a> and register its session first.</p>
 <ol>
 <li>Install the shell into your profile:
 <pre><code>nix profile install github:sachahjkl/paravent#shell</code></pre></li>
 <li>Install the configuration into <code>~/.config/shojiwm</code>:
 <pre><code>nix run github:sachahjkl/paravent#install</code></pre>
-<p>The command replaces <code>src</code>, <code>assets</code> and <code>shell</code>, and copies
+<p>If you have a custom configuration, back up those files before you install. The command replaces <code>src</code>, <code>assets</code> and <code>shell</code>, and copies
   <code>package.json</code> and <code>tsconfig.json</code>. It does not touch <code>node_modules</code> or
   <code>settings.json</code>.</p></li>
 <li>Log out and start the ShojiWM session, or press <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> in a running one.</li>
@@ -213,13 +204,12 @@ cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/</code></pre
 <section aria-labelledby="first-run">
 <h2 id="first-run">First run</h2>
 <ol>
-<li>If <code>~/.config/shojiwm/node_modules/shoji_wm</code> does not exist, run ShojiWM's <code>init-config</code>
-  first. It creates that link.</li>
-<li>Log on to the ShojiWM session. The configuration starts <code>paravent-shell</code> once per session.</li>
+<li>If <code>~/.config/shojiwm/node_modules/shoji_wm</code> does not exist, run <code>shojiwm-init-config</code> first. It creates that link.</li>
+<li>On NixOS with the Paravent module, choose <strong>Paravent</strong> at log-on. For a manual installation, choose your ShojiWM session.</li>
 <li>The shell writes <code>~/.config/shojiwm/settings.json</code> with the defaults if the file does not exist.</li>
 <li>Tap <kbd>Super</kbd> to open the Start menu. Open Control Panel there to choose the theme, the background and the
   programs.</li>
-<li>If the screens are wrong, open Control Panel › Screen Resolution, or set
+<li>If the screens are wrong, open Control Panel › Display &amp; input › Displays, or set
   <a href="#environment"><code>PARAVENT_OUTPUTS</code></a>.</li>
 </ol>
 <p>The compositor writes its log to <code>~/.local/state/shoji_wm/logs/latest.log</code>. After a change to
@@ -231,29 +221,30 @@ cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/</code></pre
 
 <section aria-labelledby="keys">
 <h2 id="keys">Keys</h2>
-<p>In Keyboard, Mouse and Touchpad, change or disable the shortcuts for Terminal, File Manager, Browser, Run and Task Manager.
-Enable Flip 3D and virtual desktops in Windows &amp; tiling to use their shortcuts.</p>
+<p>In Keyboard, mouse &amp; touchpad, change or disable the shortcuts that open programs.
+Enable Flip 3D and virtual desktops in Windows &amp; tiling to use those shortcuts in Desktop.</p>
 <div class="table-box"><table>
 <thead><tr><th>Key</th><th>Action</th></tr></thead>
 <tbody>
 <tr><td><kbd>Super</kbd> (tap)</td><td class="wrap-ok">Show or hide the Start menu.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Return</kbd></td><td class="wrap-ok">Terminal.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>E</kbd></td><td class="wrap-ok">File manager.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>B</kbd></td><td class="wrap-ok">Browser.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>B</kbd></td><td class="wrap-ok">Desktop: open the browser. Tiling: put the next window below.</td></tr>
 <tr><td><kbd>Alt</kbd>+<kbd>F4</kbd></td><td class="wrap-ok">Close the focused window. On the desktop: Shut Down Windows.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd></td><td class="wrap-ok">Shut Down Windows.</td></tr>
-<tr><td><kbd>Alt</kbd>+<kbd>Tab</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td class="wrap-ok">Switch window.</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>Tab</kbd>, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td class="wrap-ok">Switch windows across all workspaces by default. In Windows &amp; tiling › Layout and workspaces, set Alt+Tab to Current workspace to limit the list.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Tab</kbd></td><td class="wrap-ok">Cycle through windows in Flip 3D. Release Super to select one.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>W</kbd></td><td class="wrap-ok">Show the four virtual desktops.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>W</kbd></td><td class="wrap-ok">Show the ten virtual desktops.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Left</kbd> or <kbd>Right</kbd></td><td class="wrap-ok">Switch desktops. Hold Shift to move the active window or group too.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>Up</kbd></td><td class="wrap-ok">Maximise.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>Down</kbd></td><td class="wrap-ok">Restore a maximised window, else minimise.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">Snap to that side. Again: to the next screen. From the other side: restore.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">Move the window to the next screen in that direction.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Up</kbd></td><td class="wrap-ok">Desktop: maximise. Tiling: focus the tile above.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Down</kbd></td><td class="wrap-ok">Desktop: restore a maximised window or minimise a regular window. Tiling: focus the tile below.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">Desktop: snap to that side. Tiling: focus the tile on that side.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">Desktop: move the window to the next screen. Tiling: move the focused tile in that direction.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Home</kbd></td><td class="wrap-ok">Minimise the other windows, then bring them back.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Left</kbd>, <kbd>Right</kbd></td><td class="wrap-ok">The previous or next tab in the focused window's group.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Ctrl</kbd>+<kbd>Down</kbd></td><td class="wrap-ok">Take the shown tab out of its group, as a window of its own.</td></tr>
 <tr><td><kbd>Print</kbd>, <kbd>Ctrl</kbd>+<kbd>Print</kbd></td><td class="wrap-ok">Screenshot. By default, the whole screen to the clipboard.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td class="wrap-ok">Capture a region with Cliché in the default NixOS session.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>D</kbd></td><td class="wrap-ok">Tiling: launcher. Desktop: show or restore the desktop.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>M</kbd></td><td class="wrap-ok">Show the desktop, then restore the windows.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd></td><td class="wrap-ok">Tiling: Start. Desktop: launcher.</td></tr>
@@ -262,10 +253,13 @@ Enable Flip 3D and virtual desktops in Windows &amp; tiling to use their shortcu
 <tr><td><kbd>Super</kbd>+double click</td><td class="wrap-ok">Maximise, and again to restore.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></td><td class="wrap-ok">Reload the configuration (built into ShojiWM).</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd></td><td class="wrap-ok">Close the focused window.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td><td class="wrap-ok">The taskbar button at that place: start it, show it, put it away, or show its next window.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td><td class="wrap-ok">Another instance of that button's program.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td><td class="wrap-ok">Desktop: activate the numbered taskbar button. Tiling: switch to the numbered workspace. Use 0 for workspace 10.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd> … <kbd>9</kbd></td><td class="wrap-ok">Desktop: start another instance of the program. Tiling: move the focused tile to the numbered workspace. Use 0 for workspace 10.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>V</kbd></td><td class="wrap-ok">Clipboard history: the command that Default Programs names. None by default.</td></tr>
-<tr><td><kbd>Super</kbd>+<kbd>R</kbd></td><td class="wrap-ok">The Run dialog, on the focused screen, with its history. <kbd>Down</kbd> or <kbd>F4</kbd> opens the list.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>R</kbd></td><td class="wrap-ok">Desktop: open Run. Tiling: resize with the arrows. Press Enter to accept or Escape to cancel.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>H</kbd></td><td class="wrap-ok">Tiling: put the next window beside the focused one.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd></td><td class="wrap-ok">Tiling: switch the focused window between floating and tiled.</td></tr>
+<tr><td><kbd>Super</kbd>+<kbd>F</kbd></td><td class="wrap-ok">Tiling: toggle fullscreen.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>X</kbd></td><td class="wrap-ok">The orb's menu (also a right click on the orb): terminals, tools, power actions.</td></tr>
 <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Escape</kbd></td><td class="wrap-ok">Task manager.</td></tr>
 <tr><td><kbd>Super</kbd>+<kbd>Shift</kbd>+wheel</td><td class="wrap-ok">Zoom the screen around the pointer. <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>0</kbd> resets it.</td></tr>
@@ -278,8 +272,8 @@ Enable Flip 3D and virtual desktops in Windows &amp; tiling to use their shortcu
 
 <section aria-labelledby="themes">
 <h2 id="themes">Themes</h2>
-<p>Choose the theme in Control Panel › Personalization › Appearance. The shell and the window frames change at once. The choice is
-  the <code>theme</code> key of <a href="#settings">settings.json</a>: <code>"aero"</code> or <code>"modus"</code>.</p>
+<p>Choose the theme in Control Panel › Personalization › Appearance. Set individual styles for frames, the taskbar, Start menu, launcher, controls and apps.</p>
+<p>The <code>theme</code> key in <a href="#settings">settings.json</a> accepts <code>"aero"</code>, <code>"modus"</code> or <code>"i3"</code>.</p>
 <h3>Aero</h3>
 <ul>
 <li>Windows 7's glass. The frame, the caption buttons and the title were measured pixel by pixel from Windows 7
@@ -301,13 +295,34 @@ Enable Flip 3D and virtual desktops in Windows &amp; tiling to use their shortcu
   The bar's menus, the Start menu, the Run dialog, the desktop icons and the gadgets follow it to the top.</li>
 <li>Section titles use spaced monospaced capitals.</li>
 </ul>
+<h3>i3</h3>
+<ul>
+<li>Square frames with compact title strips. In Desktop, i3 frames also have window buttons.</li>
+<li>A compact bar with numbered workspaces, the active window title and status items.</li>
+<li>Aurore, a blue wave on a dark background.</li>
+</ul>
+<h3>Wallpapers</h3>
+<p>Open Control Panel › Personalization › Desktop background. Choose one of 24 wallpapers or a local picture.
+Select the theme default to follow preset changes. For a separate picture, open Account &amp; security › Lock screen.</p>
 <h3>Light and dark</h3>
-<p>Both themes have a light and a dark version. The choice is the system's preference: dconf's
+<p>The light or dark choice follows the system's preference: dconf's
   <code>org.gnome.desktop.interface color-scheme</code>, which the settings portal passes to GTK, libadwaita, Qt, Firefox
   and Chromium. The same page changes it, or:</p>
 <pre><code>paravent-shell msg appearance setDark true
 paravent-shell msg appearance toggle</code></pre>
-<p>With the built-in background, the desktop and the lock screen show a night version of it in dark.</p>
+</section>
+
+<section aria-labelledby="layout">
+<h2 id="layout">Desktop and Tiling</h2>
+<p>Choose a layout from the taskbar or from Control Panel › Desktop › Windows &amp; tiling.</p>
+<dl class="terms">
+<dt>Desktop (default)</dt>
+<dd>Move and resize overlapping windows. Drag a window to a screen edge to snap it to part of that screen.</dd>
+<dt>Tiling</dt>
+<dd>New windows split the space beside the focused tile. Dialogs float. Move the divider between tiles to resize them.</dd>
+</dl>
+<p>When you change layouts, Paravent keeps the windows, workspaces, tab groups and saved positions. Tiling enables ten workspaces.</p>
+<p>Tiling uses i3 for inherited frames and the taskbar, regardless of the appearance preset. Explicit styles take priority. Your background does not change just because you enter Tiling.</p>
 </section>
 
 <section aria-labelledby="groups">
@@ -374,7 +389,9 @@ paravent-shell msg appearance toggle</code></pre>
 <dt>Dialogs</dt>
 <dd>Shut Down Windows, the orb's menu, and the Alt+Tab titles (the compositor draws the panel, the shell its text).</dd>
 <dt>Control Panel</dt>
-<dd>Press Ctrl+F to search by task. Alt+Left and Alt+Right restore the page, search and scroll position.
+<dd>Open the breadcrumb’s category menu to switch to a related page. Select Home in the breadcrumb to return to the start.
+Press <kbd>Ctrl</kbd>+<kbd>F</kbd> to search by task.
+<kbd>Alt</kbd>+<kbd>Left</kbd> and <kbd>Alt</kbd>+<kbd>Right</kbd> restore the page, search and scroll position.
 In Desktop › Windows &amp; tiling, save up to 32 windows. Enable restoration to reopen
   installed applications at sign-in. Applications manage their own documents.</dd>
 <dt>System</dt>
@@ -437,13 +454,15 @@ paravent-shell msg lock lock</code></pre>
 <div class="table-box"><table>
 <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>theme</code></td><td><code>"aero"</code></td><td class="wrap-ok"><code>"aero"</code> or <code>"modus"</code>.</td></tr>
-<tr><td><code>wallpaper</code></td><td><code>""</code></td><td class="wrap-ok">Absolute path of the desktop picture. <code>""</code>: the built-in picture.</td></tr>
+<tr><td><code>theme</code></td><td><code>"modus"</code></td><td class="wrap-ok"><code>"aero"</code>, <code>"modus"</code> or <code>"i3"</code>.</td></tr>
+<tr><td><code>tiling</code></td><td><code>false</code></td><td class="wrap-ok">Use the Tiling layout.</td></tr>
+<tr><td><code>altTabCurrentWorkspaceOnly</code></td><td><code>false</code></td><td class="wrap-ok">Restrict Alt+Tab to the current workspace.</td></tr>
+<tr><td><code>wallpaper</code></td><td><code>""</code></td><td class="wrap-ok">An absolute path or a collection key such as <code>paravent:aurore</code>. Leave empty to follow the preset.</td></tr>
 <tr><td><code>wallpaperPosition</code></td><td><code>"fill"</code></td><td class="wrap-ok"><code>fill</code>, <code>fit</code>, <code>stretch</code>, <code>tile</code> or <code>center</code>.</td></tr>
 <tr><td><code>slideshowFolder</code></td><td><code>""</code></td><td class="wrap-ok">Folder of the background slide show.</td></tr>
 <tr><td><code>slideshowMinutes</code></td><td><code>30</code></td><td class="wrap-ok">Minutes between two pictures.</td></tr>
 <tr><td><code>slideshowShuffle</code></td><td><code>false</code></td><td class="wrap-ok">Random order instead of name order.</td></tr>
-<tr><td><code>lockBackground</code></td><td><code>""</code></td><td class="wrap-ok">Lock screen picture. <code>""</code>: the desktop's; <code>"builtin"</code>: the built-in one.</td></tr>
+<tr><td><code>lockBackground</code></td><td><code>""</code></td><td class="wrap-ok">An absolute path or a collection key. Leave empty to follow the desktop. Use <code>"builtin"</code> to follow the preset.</td></tr>
 <tr><td><code>userPicture</code></td><td><code>""</code></td><td class="wrap-ok">Account picture. <code>""</code>: the system's, from <code>/var/lib/AccountsService/icons/$USER</code>, <code>~/.face</code> or <code>~/.face.icon</code>.</td></tr>
 <tr><td><code>glassBlur</code></td><td><code>2</code></td><td class="wrap-ok">Blur behind the glass, 0 (none) to 4.</td></tr>
 <tr><td><code>glassColor</code></td><td><code>""</code></td><td class="wrap-ok">Colour laid over the glass. <code>""</code>: plain glass.</td></tr>
@@ -506,7 +525,7 @@ paravent-shell msg lock lock</code></pre>
 <tr><td><code>PARAVENT_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen, if <code>primaryScreen</code> is empty. The lock screen, the gadgets and the dialogs without a screen go there.</td></tr>
 </tbody>
 </table></div>
-<p>Control Panel › Default Programs overrides the first six. Its choice "As the session sets it" uses the variable.
+<p>Control Panel › Apps &amp; files › Default apps overrides the first six. Its choice "As the session sets it" uses the variable.
   The browser is <code>BROWSER</code> at the top of <code>src/index.tsx</code>.</p>
 <p>Two more variables exist:</p>
 <ul>
@@ -539,6 +558,9 @@ paravent-shell msg lock lock</code></pre>
   the screen first shows the account list and selects the last account used. Use the arrow keys or Tab and Enter, or
   click an account. Press Escape at the password field to return to the list. Each account keeps its own last session.</p>
 <h3>NixOS module</h3>
+<p>If you use <code>nixosModules.default</code>, the greeter module is already available.
+  Enable <code>services.paravent-greeter.enable</code> and disable your existing display manager.
+  Set <code>services.paravent-greeter.defaultSession = "shojiwm-uwsm";</code> to start the Paravent session by default.</p>
 <p><code>nixosModules.greeter</code> enables greetd, starts a ShojiWM of its own with your screens and no X11 server, and runs
   the log-on screen in it. When a session starts, that ShojiWM exits and greetd runs the session. If the log-on screen
   exits without starting a session (a crash, no picture within <code>startupTimeout</code>, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd>), greetd shows its text
@@ -593,7 +615,8 @@ PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
   compositor configuration to bind them. It sends the program <code>Activated</code> when the keys go down and
   <code>Deactivated</code> when any of them goes up, so hold-to-talk works. There is no dialog to choose other keys:
   change them in the program.</p>
-<p>On NixOS, see the <code>xdg.portal</code> lines in the <a href="#install-nixos">install example</a>. The name in
+<p>The <a href="#install-nixos">NixOS module</a> registers the portal. For a manual setup, set
+  <code>xdg.portal.config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "paravent";</code> on NixOS. The name in
   <code>config.shojiwm</code> is the desktop name in lowercase: xdg-desktop-portal reads
   <code>shojiwm-portals.conf</code>.</p>
 </section>
@@ -634,7 +657,7 @@ PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
 <tr><td><code>src/index.tsx</code></td><td class="wrap-ok">The entry point: environment, keys, the shell process, the blur, the snap preview, the composition of every window.</td></tr>
 <tr><td><code>src/window-manager.ts</code></td><td class="wrap-ok">The floating window manager and Aero Snap.</td></tr>
 <tr><td><code>src/groups.ts</code>, <code>src/themes/tabs.tsx</code></td><td class="wrap-ok">Window groups and their tab strip.</td></tr>
-<tr><td><code>src/themes/aero/</code>, <code>src/themes/modus/</code></td><td class="wrap-ok">Each theme's frame: <code>metrics.ts</code> and <code>frame.tsx</code>.</td></tr>
+<tr><td><code>src/themes/</code></td><td class="wrap-ok">The frames for Aero, Modus and i3.</td></tr>
 <tr><td><code>src/alt-tab.tsx</code>, <code>src/peek.tsx</code>, <code>src/zoom.tsx</code></td><td class="wrap-ok">Alt+Tab, Aero Peek and the socket, screen zoom.</td></tr>
 <tr><td><code>src/display.ts</code>, <code>src/programs.ts</code>, <code>src/shortcuts.ts</code></td><td class="wrap-ok">Screens, default programs, portal shortcuts.</td></tr>
 <tr><td><code>crates/shell/</code></td><td class="wrap-ok">The shell: <code>taskbar/</code>, <code>start_menu/</code>, <code>status/</code> (notification area), <code>desktop/</code>, <code>dialogs/</code>, <code>control_panel/</code>, <code>lock/</code>, <code>greeter/</code>, <code>ui/</code>, <code>settings.rs</code>, <code>ipc.rs</code>, <code>compositor.rs</code>, <code>fuzzy.rs</code>, <code>theme_values.rs</code>.</td></tr>
@@ -676,7 +699,7 @@ PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
 <p><code>tools/screenshots.sh</code> runs the whole desktop with no display: Xvfb holds ShojiWM's nested window, Mesa
   renders in software, ImageMagick captures, and xdotool drives the keys and the pointer. It needs Nix only. The
   session shows sample data only: mock network, Bluetooth and sound devices, a made-up account and host name. Each
-  picture is written as AVIF and as WebP.</p>
+  archive capture is written as AVIF and WebP. The current gallery set uses WebP.</p>
 <div class="table-box"><table>
 <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
 <tbody>
@@ -702,12 +725,9 @@ THEME=modus OUT=/tmp/k UNTIL=desktop tools/screenshots.sh</code></pre>
 <li><strong>Taskbar thumbnails in the screenshots show the program's icon.</strong> The shell asks for a live picture of
   each window (<code>ext_image_copy_capture</code> or <code>hyprland_toplevel_export</code>). In the headless session
   that takes the screenshots, no picture arrives, and the card keeps the icon.</li>
-<li><strong>Aero Peek on one window</strong>, from its thumbnail, is not written. The shell knows a window as a
-  foreign-toplevel handle and the compositor as a <code>WaylandWindow</code>; nothing ties the two together yet.</li>
 <li><strong>Caption buttons under the pointer and pressed</strong> are not measured: no reference screenshot shows
   them. They are drawn from the resting gradient.</li>
-<li><strong>Not tested on a real GPU in the screenshots.</strong> Every capture is drawn by llvmpipe at 1280 × 800 and
-  scale 1, with input from xdotool.</li>
+<li><strong>Capture dimensions.</strong> The current gallery set uses 1600 × 900. Older full-screen captures use 1280 × 800.</li>
 </ul>
 </section>
 

@@ -1,7 +1,7 @@
 //! Preview the selected file without launching its handler.
 use super::files::{self, Item};
 use crate::theme::{scheme, theme};
-use crate::ui::{aero_scroll_gutter, cp_button, font};
+use crate::ui::{cp_button, font, themed_scroll_gutter};
 use anti_webui::prelude::*;
 use std::io::{self, Read};
 use std::os::unix::fs::OpenOptionsExt;
@@ -115,7 +115,7 @@ pub(super) fn open(item: &Item) {
                         .h_full()
                         .object_fit(ObjectFit::Contain)
                         .into_view(),
-                    Content::Text(body) => aero_scroll_gutter(
+                    Content::Text(body) => themed_scroll_gutter(
                         div()
                             .dyn_style(|mut s| {
                                 s.white_space = Some(WhiteSpace::PreWrap);

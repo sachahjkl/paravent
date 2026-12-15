@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Lame d&#x2019;acier</title>
+  <defs>
+    <linearGradient id="base" x2=".28" y2="1">
+      <stop stop-color="#1b222e"/>
+      <stop offset="1" stop-color="#090e16"/>
+    </linearGradient>
+    <radialGradient id="steel" cx=".73" cy=".49" r=".59">
+      <stop stop-color="#486e87"/>
+      <stop offset=".65" stop-color="#1b344c"/>
+      <stop offset="1" stop-color="#131a26" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shade" x2=".3" y2="1">
+      <stop stop-color="#13202b"/>
+      <stop offset=".7" stop-color="#060b11" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="ribs" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M1 0V8" stroke="#90bed3" stroke-width="2" opacity=".33"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#base)"/>
+  <rect width="1920" height="1080" fill="url(#steel)"/>
+  <path fill="url(#shade)" d="M-50 0H1920L950 690Q857 756 752 756H0Z"/>
+  <path fill="url(#ribs)" d="M1970 -12 932 730Q861 781 746 781H0V995H736Q914 995 1053 896L1970 241Z"/>
+  <path fill="none" stroke="#91c5df" stroke-width="2" opacity=".6" d="M1970 -12 932 730Q861 781 746 781H0"/>
+  <path fill="#09121c" opacity=".65" d="M0 1080V1012H736Q925 1012 1064 912L1970 265V1080Z"/>
+</svg>

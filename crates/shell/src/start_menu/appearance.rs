@@ -1,6 +1,7 @@
+use crate::settings::appearance::Part;
 use crate::settings::settings;
 use crate::theme::{Theme, launcher_is_i3, launcher_is_modus, start_is_i3, start_is_modus};
-use crate::ui::{MenuRowStyle, aero_scroll};
+use crate::ui::{MenuRowStyle, themed_scroll_for};
 use anti_webui::prelude::*;
 
 #[derive(Clone, Copy)]
@@ -30,22 +31,11 @@ impl Surface {
     }
 
     pub fn scroll(self, content: impl IntoView) -> Div {
-        let flat = match self {
-            Self::Launcher => launcher_is_i3(),
-            Self::Start => start_is_i3(),
+        let part = match self {
+            Self::Launcher => Part::Launcher,
+            Self::Start => Part::Start,
         };
-        if flat {
-            div()
-                .min_w(0.0)
-                .min_h(0.0)
-                .flex()
-                .flex_col()
-                .overflow_y_scroll()
-                .dyn_style(move |s| s.scrollbar_color((self.rows().scheme)().text_muted))
-                .child(div().flex_none().flex().flex_col().child(content))
-        } else {
-            aero_scroll(content)
-        }
+        themed_scroll_for(content, part)
     }
 }
 

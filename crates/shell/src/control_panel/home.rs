@@ -1,7 +1,7 @@
 //! Home and search share the same destinations and category icons as the sidebar.
 
 use super::state::{self, CATEGORIES, Category, FoundTask};
-use super::{heading_text, note_box, path_steps};
+use super::{chevron, heading_text, note_box};
 use crate::ui::{cp_link, cp_link_marked, desktop_icon};
 use anti_webui::prelude::*;
 
@@ -99,7 +99,7 @@ pub fn search_page() -> Div {
                 .gap(18.0_f32)
                 .children(results.get().into_iter().map(|hit| {
                     let page = state::page_info(hit.task.page);
-                    let category = CATEGORIES.iter().find(|c| c.name == page.category).unwrap();
+                    let category = state::category_info(page.category).unwrap();
                     let target = if hit.marks.is_empty() {
                         page.title
                     } else {
@@ -122,7 +122,14 @@ pub fn search_page() -> Div {
                         details = details.child(note_box().child(category.name));
                     } else {
                         details = details.child(
-                            note_box().child(path_steps(&[page.category, page.title], false)),
+                            note_box()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(4.0_f32)
+                                .child(page.category)
+                                .child(chevron())
+                                .child(page.title),
                         );
                     }
                     div()

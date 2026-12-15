@@ -6,7 +6,7 @@
 use super::file_types;
 use super::files::Item;
 use crate::theme::{scheme, theme};
-use crate::ui::{RowLook, aero_scroll, cp_button, cp_check, cp_default_button, font, menu_row};
+use crate::ui::{RowLook, cp_button, cp_check, cp_default_button, font, menu_row, themed_scroll};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::path::PathBuf;
@@ -138,7 +138,7 @@ fn view(items: Rc<Vec<Item>>, always: bool) -> Div {
         .child("Choose the program you want to use to open this file:")
         .child(file_line)
         .child(
-            aero_scroll(div().flex().flex_col().p(2.0_f32).children(list))
+            themed_scroll(div().flex().flex_col().p(2.0_f32).children(list))
                 .flex_1()
                 .min_h(0.0)
                 .border(1.0_f32)

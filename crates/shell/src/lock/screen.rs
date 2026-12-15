@@ -10,8 +10,8 @@
 use super::parts::{logon_button, logon_menu, logon_menu_row, power_split_button, user_tile};
 use crate::paths::asset;
 use crate::power::{power_button_action, run_power};
-use crate::settings::{dark, settings};
-use crate::theme::{is_modus, theme};
+use crate::settings::settings;
+use crate::theme::theme;
 use crate::ui::{dark_look, font, shadow_text, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -121,25 +121,14 @@ pub struct Account {
     pub picture: Rc<dyn Fn() -> PathBuf>,
 }
 
-/// The built-in wallpaper of the theme in use (Settings.qml `builtInWallpaper`).
-fn built_in_wallpaper() -> PathBuf {
-    if is_modus() {
-        asset("modus/wallpaper.svg")
-    } else if dark() {
-        asset("wallpaper-dark.svg")
-    } else {
-        asset("wallpaper.svg")
-    }
-}
-
 /// The lock screen's picture: its own ("builtin" for the built-in one), else the desktop's,
 /// else the built-in one (Settings.qml `lockSource`). Reading it tracks the settings.
 pub fn lock_picture() -> PathBuf {
     let (lock, wallpaper) = settings().with(|s| (s.lock_background.clone(), s.wallpaper.clone()));
-    match (lock.as_str(), wallpaper.is_empty()) {
-        ("builtin", _) | ("", true) => built_in_wallpaper(),
-        ("", false) => PathBuf::from(wallpaper),
-        (own, _) => PathBuf::from(own),
+    match lock.as_str() {
+        "builtin" => crate::desktop::wallpaper::built_in(),
+        "" => crate::desktop::wallpaper::resolve(&wallpaper),
+        own => crate::desktop::wallpaper::resolve(own),
     }
 }
 

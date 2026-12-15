@@ -1,0 +1,109 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Diaphragme</title>
+  <defs>
+    <radialGradient id="bg" cx="0.62" cy="0.52" r="0.7">
+      <stop offset="0" stop-color="#234968"/>
+      <stop offset="0.5" stop-color="#101b2c"/>
+      <stop offset="1" stop-color="#090f19"/>
+    </radialGradient>
+    <linearGradient id="ink" x2="1" y2="0">
+      <stop offset="0" stop-color="#5b8ab1"/>
+      <stop offset="0.5" stop-color="#97d2ff"/>
+      <stop offset="1" stop-color="#3888aa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <g transform="translate(1190 558)">
+    <g stroke="url(#ink)" fill="none" stroke-width="1.25" opacity="0.48">
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(0)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(4.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(8.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(12.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(16.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(20.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(24.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(28.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(32.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(36.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(40.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(49.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(53.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(57.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(61.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(65.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(69.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(73.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(77.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(81.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(85.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(90)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(94.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(98.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(102.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(106.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(110.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(114.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(118.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(122.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(126.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(130.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(135)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(139.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(143.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(147.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(151.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(155.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(159.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(163.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(167.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(171.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(175.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(180)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(184.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(188.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(192.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(196.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(200.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(204.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(208.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(212.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(216.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(220.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(225)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(229.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(233.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(237.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(241.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(245.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(249.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(253.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(257.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(261.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(265.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(270)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(274.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(278.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(282.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(286.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(290.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(294.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(298.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(302.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(306.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(310.91)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(315)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(319.09)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(323.18)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(327.27)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(331.36)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(335.45)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(339.55)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(343.64)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(347.73)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(351.82)"/>
+      <ellipse rx="376" ry="127" cx="113" cy="0" transform="rotate(355.91)"/>
+    </g>
+  </g>
+</svg>

@@ -24,6 +24,7 @@ struct Cell {
     width: f32,
     title: String,
     icon: Option<String>,
+    workspace: Option<u64>,
 }
 
 /// The Alt+Tab panel while it is open.
@@ -55,6 +56,7 @@ fn parse(payload: &Value) -> Option<Panel> {
             y: number(c, "y"),
             width: number(c, "width"),
             icon: c.get("icon").and_then(Value::as_str).map(str::to_owned),
+            workspace: c.get("workspace").and_then(Value::as_u64),
             title: c
                 .get("title")
                 .and_then(Value::as_str)
@@ -71,7 +73,7 @@ fn parse(payload: &Value) -> Option<Panel> {
 }
 
 /// The compositor's `alt-tab` event: `{ output, selected, titleHeight, cells: [{ x, y, width,
-/// title, icon? }] }`, or `null` when the panel closes. Can be called from any thread.
+/// title, icon?, workspace? }] }`, or `null` when the panel closes. Can be called from any thread.
 pub fn alt_tab_event(payload: Option<&Value>) {
     panel().set(payload.and_then(parse));
 }
@@ -194,7 +196,17 @@ fn action_icon(icon: &str) -> Svg {
 /// selected window.
 fn title(cell: Cell, height: f32, selected: bool) -> Div {
     let words = cell.title;
+    let workspace_width = if cell.workspace.is_some() { 26.0 } else { 0.0 };
+    let available = (cell.width - 2.0 * TITLE_INSET - workspace_width).max(0.0);
+    // Measure the unclipped text once for all five layers, independently of the ellipsis.
+    let clipped = signal(false);
     let layer = |dx: f32, dy: f32, color: Color| {
+        let label = div().flex_none().child(words.clone());
+        let label = if dx == 0.0 && dy == 0.0 {
+            label.on_resized(move |width, _| clipped.set_if_changed(width > available + 0.5))
+        } else {
+            label
+        };
         div()
             .absolute()
             .left(dx)
@@ -207,13 +219,14 @@ fn title(cell: Cell, height: f32, selected: bool) -> Div {
             .overflow_clip()
             .whitespace_nowrap()
             .text_color(color)
-            .child(words.clone())
+            .child(div().min_w(0.0).flex().overflow_clip().child(label))
+            .child(show(move || clipped.get(), || div().flex_none().child("…")))
     };
-    div()
+    let title = div()
         .absolute()
-        .left(cell.x + TITLE_INSET)
-        .top(cell.y)
-        .w((cell.width - 2.0 * TITLE_INSET).max(0.0))
+        .left(workspace_width)
+        .top(0.0)
+        .w(available)
         .h(height)
         .dyn_style(move |s| {
             let s = s.font_family(font()).text_size(theme().font_size);
@@ -227,5 +240,30 @@ fn title(cell: Cell, height: f32, selected: bool) -> Div {
         .child(layer(1.0, 0.0, TITLE_OUTLINE))
         .child(layer(0.0, -1.0, TITLE_OUTLINE))
         .child(layer(0.0, 1.0, TITLE_OUTLINE))
-        .child(layer(0.0, 0.0, TITLE))
+        .child(layer(0.0, 0.0, TITLE));
+    let mut row = div()
+        .absolute()
+        .left(cell.x + TITLE_INSET)
+        .top(cell.y)
+        .w((cell.width - 2.0 * TITLE_INSET).max(0.0))
+        .h(height)
+        .child(title);
+    if let Some(workspace) = cell.workspace {
+        row = row.child(
+            div()
+                .absolute()
+                .left(0.0)
+                .top(2.0)
+                .w(22.0)
+                .h(height - 4.0)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(TITLE)
+                .dyn_style(|s| s.bg(rgba(0xffffff26)).rounded(3.0_f32).font_family(font()))
+                .access(move |a| a.label(format!("Workspace {workspace}")))
+                .child(workspace.to_string()),
+        );
+    }
+    row
 }

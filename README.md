@@ -82,7 +82,13 @@ the NixOS snowflake (see "Licence").
 ## Control Panel shortcuts
 
 Press **Ctrl+F** to search by task. Use **Alt+Left** and **Alt+Right** to
-return to a page or search at the same scroll position.
+return to a page or search at the same scroll position. In the address
+bar, select the category to open another page in that category.
+
+**Alt+Tab** and **Alt+Shift+Tab** switch between windows across all
+workspaces in focus order. Release Alt to visit the selected window's
+workspace. Press Escape to cancel. To stay on one workspace, select
+**Desktop → Windows & tiling → Alt+Tab → Current workspace**.
 
 - **Windows & tiling**: save a layout of up to 32 windows. Enable session
   restoration to reopen those programs at sign-in. Each program manages
@@ -195,18 +201,19 @@ The calendar over the clock.
 
 Alt+Tab: a panel of live thumbnails, the selected window lit.
 
-![The Control Panel](https://paravent.froment.software/shots/control-panel.webp)
+![The Control Panel](https://paravent.froment.software/shots/current/aero-panel.webp)
 
-The Control Panel's home page.
+The Control Panel gives direct access to 24 pages in eight categories.
 
-![The Control Panel in the Modus theme](https://paravent.froment.software/shots/modus/control-panel.webp)
+![Windows and tiling in Modus](https://paravent.froment.software/shots/current/modus-settings.webp)
 
-The same page in Modus: each category in its own colour.
+The address bar and workspace settings in Modus.
 
-![The Control Panel in dark](https://paravent.froment.software/shots/control-panel-dark.webp)
+![The i3 desktop](https://paravent.froment.software/shots/current/i3-desktop.webp)
 
-Light or dark: the system's preference. The Control Panel, the menus and the
-Start menu follow it.
+The i3 preset uses **Aurore**. Open **Personalization → Desktop background**
+to choose from 24 built-in wallpapers in any theme. You can also select
+one for the lock screen. A fixed picture stays in place across theme changes.
 
 ![The lock screen](https://paravent.froment.software/shots/lock-screen-wrong.webp)
 
@@ -666,7 +673,9 @@ pre-commit hooks. `tools/dev.sh` runs ShojiWM nested in a window of the
 current session, with `src`, `assets` and `shell` of `~/.config/shojiwm`
 linked to the checkout.
 
-`tools/screenshots.sh` takes every picture, as AVIF and as WebP, with sample
+The `current/` directory on `site-shots` holds the 1600 × 900 WebP captures
+for the theme and layout comparison, Control Panel and settings.
+`tools/screenshots.sh` takes the older AVIF and WebP sets with sample
 data only (mock network, Bluetooth and sound devices, a made-up account and
 host name). `THEME=modus` runs the session in Modus and `THEME=all` runs
 Aero, then Modus. `OUT` names the folder (`assets/site` by default,

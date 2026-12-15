@@ -1,0 +1,26 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Papier carbone</title>
+  <defs>
+    <linearGradient id="bg" x2="0.53" y2="1">
+      <stop offset="0" stop-color="#20282f"/>
+      <stop offset="1" stop-color="#0a0f15"/>
+    </linearGradient>
+    <pattern id="carbon" width="12" height="12" patternUnits="userSpaceOnUse">
+      <path d="M0 0h6v6H0ZM6 6h6v6H6Z" fill="#62747d" opacity=".095"/>
+    </pattern>
+    <linearGradient id="ink" x2="1" y2="0">
+      <stop offset="0" stop-color="#253f4c"/>
+      <stop offset="0.5" stop-color="#82b5ec"/>
+      <stop offset="1" stop-color="#247a99"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#carbon)"/>
+  <g transform="translate(1370 705) skewX(-28)">
+    <rect width="37" height="70" x="0" y="-70" fill="url(#ink)" opacity="0.4"/>
+    <rect width="37" height="91" x="48" y="-91" fill="url(#ink)" opacity="0.6"/>
+    <rect width="37" height="112" x="96" y="-112" fill="url(#ink)" opacity="0.8"/>
+    <rect width="37" height="133" x="144" y="-133" fill="url(#ink)" opacity="1"/>
+  </g>
+</svg>

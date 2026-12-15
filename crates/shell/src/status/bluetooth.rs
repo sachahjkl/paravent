@@ -14,7 +14,7 @@ use super::{
 use crate::paths::asset;
 use crate::theme::{Align, scheme};
 use crate::ui::{
-    MenuLine, aero_scroll, bar_menu_options, cp_button, popup_frame, popup_menu, section_title,
+    MenuLine, bar_menu_options, cp_button, popup_frame, popup_menu, section_title, themed_scroll,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -421,7 +421,7 @@ fn content(advanced: bool) -> Div {
     let list = if advanced {
         list
     } else {
-        aero_scroll(list).max_h(310.0)
+        themed_scroll(list).max_h(310.0)
     };
     div()
         .flex()

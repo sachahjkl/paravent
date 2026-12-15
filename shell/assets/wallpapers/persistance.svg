@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Persistance</title>
+  <defs>
+    <radialGradient id="bg" cx="0.66" cy="0.57" r="0.62">
+      <stop offset="0" stop-color="#123336"/>
+      <stop offset="0.5" stop-color="#071114"/>
+      <stop offset="1" stop-color="#060e10"/>
+    </radialGradient>
+    <pattern id="p" width="6" height="6" patternUnits="userSpaceOnUse">
+      <circle cx="3" cy="3" r="0.84" fill="#388472" opacity="0.26"/>
+    </pattern>
+    <linearGradient id="ink" x2="1" y2="0">
+      <stop offset="0" stop-color="#195153"/>
+      <stop offset="0.5" stop-color="#5de697"/>
+      <stop offset="1" stop-color="#16816a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#p)"/>
+  <defs>
+    <radialGradient id="h">
+      <stop stop-color="#14cd68" stop-opacity="0.1"/>
+      <stop offset="1" stop-color="#14cd68" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="1290" cy="568" rx="370" ry="180" fill="url(#h)"/>
+  <g stroke="url(#ink)" fill="none" stroke-width="17" opacity="0.92">
+    <path d="M1124 456 1242 540 1124 624 M1260 624H1430"/>
+  </g>
+  <g stroke="url(#ink)" fill="none" stroke-width="34" opacity="0.08">
+    <path d="M1124 456 1242 540 1124 624 M1260 624H1430"/>
+  </g>
+</svg>

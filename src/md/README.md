@@ -149,7 +149,11 @@ directory that the system already keeps across boots.
   flipped by the shell, closed by a press outside or Escape.
 - [features/control-panel.md](features/control-panel.md): categories, navigation and responsive layout.
 - [features/control-history.md](features/control-history.md): page, search and scroll history.
+- [features/window-switching.md](features/window-switching.md): Alt+Tab scope and workspace activation.
+- [features/website.md](features/website.md): theme comparisons, screenshots and guide.
 - [features/desktop-settings.md](features/desktop-settings.md): desktop and window settings.
+- [features/wallpaper-picker.md](features/wallpaper-picker.md): choosing a collection item or a personal picture.
+- [features/scrollbars.md](features/scrollbars.md): scroll tracks and handles across themes.
 - [features/system-settings.md](features/system-settings.md): system and device settings.
 - [features/desktop-gadgets.md](features/desktop-gadgets.md): the CPU Meter and the Clock on the
   desktop: they stop while the saver or the lock screen covers them, and the Meter's dials move

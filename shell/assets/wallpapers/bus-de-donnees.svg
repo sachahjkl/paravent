@@ -1,0 +1,80 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Bus de donn&#xE9;es</title>
+  <defs>
+    <linearGradient id="bg" x2="1" y2="0.45">
+      <stop offset="0" stop-color="#0c1323"/>
+      <stop offset="0.5" stop-color="#15283c"/>
+      <stop offset="1" stop-color="#0d192c"/>
+    </linearGradient>
+    <pattern id="p" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="12" cy="12" r="1" fill="#4c7899" opacity="0.2"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#p)"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 864H860L1102 622H1248"/>
+  </g>
+  <circle cx="1253" cy="622" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 846H896L1138 604H1284"/>
+  </g>
+  <circle cx="1289" cy="604" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 828H932L1174 586H1320"/>
+  </g>
+  <circle cx="1325" cy="586" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 810H968L1210 568H1356"/>
+  </g>
+  <circle cx="1361" cy="568" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 792H1004L1246 550H1392"/>
+  </g>
+  <circle cx="1397" cy="550" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#a5d4ff" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 774H1040L1282 532H1428"/>
+  </g>
+  <circle cx="1433" cy="532" r="5" fill="#a5d4ff" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 756H1076L1318 514H1464"/>
+  </g>
+  <circle cx="1469" cy="514" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 738H1112L1354 496H1500"/>
+  </g>
+  <circle cx="1505" cy="496" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 720H1148L1390 478H1536"/>
+  </g>
+  <circle cx="1541" cy="478" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 702H1184L1426 460H1572"/>
+  </g>
+  <circle cx="1577" cy="460" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#a5d4ff" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 684H1220L1462 442H1608"/>
+  </g>
+  <circle cx="1613" cy="442" r="5" fill="#a5d4ff" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 666H1256L1498 424H1644"/>
+  </g>
+  <circle cx="1649" cy="424" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 648H1292L1534 406H1680"/>
+  </g>
+  <circle cx="1685" cy="406" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 630H1328L1570 388H1716"/>
+  </g>
+  <circle cx="1721" cy="388" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 612H1364L1606 370H1752"/>
+  </g>
+  <circle cx="1757" cy="370" r="5" fill="#4674a6" opacity="1"/>
+  <g stroke="#4674a6" fill="none" stroke-width="2" opacity="0.68">
+    <path d="M-10 594H1400L1642 352H1788"/>
+  </g>
+  <circle cx="1793" cy="352" r="5" fill="#4674a6" opacity="1"/>
+</svg>

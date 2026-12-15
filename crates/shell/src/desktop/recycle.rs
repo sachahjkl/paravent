@@ -1,7 +1,7 @@
 use super::{files, preview};
 use crate::control_panel::note;
 use crate::theme::scheme;
-use crate::ui::{aero_scroll_gutter, cp_button, cp_link, desktop_icon};
+use crate::ui::{cp_button, cp_link, desktop_icon, themed_scroll_gutter};
 use anti_webui::prelude::*;
 use std::process::Command;
 use std::sync::Arc;
@@ -171,7 +171,7 @@ impl Bin {
             .gap(14.0_f32)
             .size_full()
             .child(bar)
-            .child(aero_scroll_gutter(list).flex_1().min_h(0.0))
+            .child(themed_scroll_gutter(list).flex_1().min_h(0.0))
     }
 }
 

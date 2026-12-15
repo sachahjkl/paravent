@@ -1,19 +1,17 @@
-//! A grid of pictures to pick from, as the Windows 7 background chooser shows them (QML
-//! `PictureChooser`): the built-in picture first, then the pictures in the Pictures folder and
-//! in the usual backgrounds folders. A path can also be typed. And the pictures the pages show:
-//! the built-in desktop picture and the account picture.
+//! The picture chooser for the desktop, the lock screen and the account.
 
-use crate::paths::asset;
-use crate::settings::{dark, home};
-use crate::theme::{field_radius, is_modus, item_radius, scheme, theme};
+use super::sub_heading;
+use crate::desktop::wallpaper::{COLLECTION, find, resolve};
+use crate::settings::home;
+use crate::theme::{field_radius, item_radius, scheme, theme};
 use crate::ui::{cp_button, font};
 use anti_webui::prelude::*;
 use std::cell::OnceCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// The size of a cell: wide for desktop pictures, square for account pictures.
-const CELL: (f32, f32) = (140.0, 88.0);
+/// The space for a thumbnail and its padding, before a title.
+const WIDE_CELL: (f32, f32) = (140.0, 88.0);
 const SQUARE_CELL: f32 = 96.0;
 /// The room between a cell's edge and its picture.
 const CELL_PAD: f32 = 6.0;
@@ -22,18 +20,6 @@ const PATH_FIELD_WIDTH: f32 = 420.0;
 /// The most pictures listed, and how deep the folders are searched.
 const MOST_PICTURES: usize = 120;
 const DEPTH: usize = 3;
-
-/// The desktop's built-in picture: the theme's own. Aero's has a night version while the
-/// system prefers dark; Modus's is a dark desk under a grid of dots. Reading it tracks both.
-pub fn built_in_wallpaper() -> PathBuf {
-    if is_modus() {
-        asset("modus/wallpaper.svg")
-    } else if dark() {
-        asset("wallpaper-dark.svg")
-    } else {
-        asset("wallpaper.svg")
-    }
-}
 
 thread_local! {
     static SYSTEM_PICTURE: OnceCell<Option<PathBuf>> = const { OnceCell::new() };
@@ -53,10 +39,8 @@ fn folders() -> Vec<String> {
     ]
 }
 
-/// The pictures to choose from: a cell for each, the built-in one first, which stands for ""
-/// (`built_in` is the file it shows). The one `selected` says is lit; a click calls
-/// `on_chosen` with its path. Under them, the path chosen now, and a field to type a path in.
-/// `square` cells are for account pictures.
+/// Desktop and lock screen choices include the wallpaper collection. The account picker uses
+/// square cells and shows only its default and files. The default submits an empty value.
 pub fn picture_chooser(
     selected: impl Fn() -> String + 'static,
     built_in: impl Fn() -> PathBuf + 'static,
@@ -64,7 +48,7 @@ pub fn picture_chooser(
     square: bool,
     on_chosen: impl Fn(String) + 'static,
 ) -> Div {
-    let selected: Rc<dyn Fn() -> String> = Rc::new(selected);
+    let selected = memo(selected);
     let built_in: Rc<dyn Fn() -> PathBuf> = Rc::new(built_in);
     let on_chosen: Rc<dyn Fn(String)> = Rc::new(on_chosen);
     let script = format!(
@@ -86,75 +70,125 @@ pub fn picture_chooser(
             .collect::<Vec<_>>()
     })
     .then(move |found| pictures.set(found));
-    let cells = {
-        let selected = selected.clone();
+    let folder_cells = {
         let built_in = built_in.clone();
         let on_chosen = on_chosen.clone();
-        for_each(
-            move || {
-                std::iter::once(String::new())
-                    .chain(pictures.get())
-                    .collect::<Vec<_>>()
-            },
-            String::clone,
-            move |path: String| {
-                cell(
-                    path,
-                    square,
-                    selected.clone(),
-                    built_in.clone(),
-                    on_chosen.clone(),
-                )
-            },
-        )
-    };
-    let chosen_now = {
-        let selected = selected.clone();
         move || {
-            if pictures.with(Vec::is_empty) {
-                "No picture found in your Pictures folder. Type a path below.".to_owned()
-            } else {
-                let now = selected();
-                if now.is_empty() {
-                    built_in_label.to_owned()
-                } else {
-                    now
-                }
-            }
+            let built_in = built_in.clone();
+            let on_chosen = on_chosen.clone();
+            for_each(
+                move || {
+                    let mut paths = pictures.get();
+                    if square {
+                        paths.insert(0, String::new());
+                    }
+                    paths
+                },
+                String::clone,
+                move |path: String| {
+                    let title = path.is_empty().then_some(built_in_label);
+                    cell(
+                        path,
+                        title,
+                        square,
+                        selected,
+                        built_in.clone(),
+                        on_chosen.clone(),
+                    )
+                },
+            )
         }
     };
-    div()
-        .flex()
-        .flex_col()
-        .gap(10.0_f32)
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .flex_wrap()
-                .gap(10.0_f32)
-                .child(cells),
-        )
-        .child(
-            div()
-                .min_w(0.0)
-                .overflow_clip()
-                .whitespace_nowrap()
-                .dyn_style(|s| {
-                    s.font_family(font())
-                        .text_size(theme().font_size_small)
-                        .text_color(scheme().text_muted)
-                })
-                .child(text(chosen_now)),
-        )
-        .child(path_row(on_chosen))
+
+    let chooser = div().flex().flex_col().min_w(0.0).gap(10.0_f32);
+    if square {
+        return chooser
+            .child(grid().child(folder_cells()))
+            .child(path_status(move || {
+                if pictures.with(Vec::is_empty) {
+                    "No picture found in your Pictures folder. Type a path below.".to_owned()
+                } else if selected.with(String::is_empty) {
+                    built_in_label.to_owned()
+                } else {
+                    selected.get()
+                }
+            }))
+            .child(path_row(on_chosen));
+    }
+
+    chooser
+        .child(path_row(on_chosen.clone()))
+        .child(show(
+            move || selected.with(|value| !value.is_empty() && find(value).is_none()),
+            move || path_status(move || selected.get()),
+        ))
+        .child(sub_heading("Paravent collection"))
+        .child(collection_grid(
+            built_in_label,
+            selected,
+            built_in,
+            on_chosen,
+        ))
+        .child(show(
+            move || !pictures.with(Vec::is_empty),
+            move || {
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(10.0_f32)
+                    .child(sub_heading("Pictures from folders"))
+                    .child(grid().child(folder_cells()))
+            },
+        ))
 }
 
-/// A picture to choose: lit while it is the one chosen, and under the pointer.
+fn collection_grid(
+    built_in_label: &'static str,
+    selected: Memo<String>,
+    built_in: Rc<dyn Fn() -> PathBuf>,
+    on_chosen: Rc<dyn Fn(String)>,
+) -> Div {
+    let collection = std::iter::once(("", built_in_label)).chain(COLLECTION.iter().copied());
+    grid().children(collection.map(|(key, title)| {
+        cell(
+            key.to_owned(),
+            Some(title),
+            false,
+            selected,
+            built_in.clone(),
+            on_chosen.clone(),
+        )
+    }))
+}
+
+fn grid() -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .flex_wrap()
+        .items_start()
+        .min_w(0.0)
+        .gap(10.0_f32)
+}
+
+fn path_status(value: impl IntoTextSource) -> Div {
+    div()
+        .min_w(0.0)
+        .overflow_clip()
+        .whitespace_nowrap()
+        .dyn_style(|s| {
+            s.font_family(font())
+                .text_size(theme().font_size_small)
+                .text_color(scheme().text_muted)
+        })
+        .child(text(value))
+}
+
 fn cell(
-    path: String,
+    value: String,
+    title: Option<&'static str>,
     square: bool,
-    selected: Rc<dyn Fn() -> String>,
+    selected: Memo<String>,
     built_in: Rc<dyn Fn() -> PathBuf>,
     on_chosen: Rc<dyn Fn(String)>,
 ) -> Div {
@@ -162,36 +196,50 @@ fn cell(
     let (width, height) = if square {
         (SQUARE_CELL, SQUARE_CELL)
     } else {
-        CELL
+        WIDE_CELL
     };
     let is_selected = {
-        let path = path.clone();
-        memo(move || selected() == path)
+        let value = value.clone();
+        memo(move || selected.with(|current| *current == value))
     };
     let source = {
-        let path = path.clone();
+        let value = value.clone();
         move || {
-            if path.is_empty() {
+            if value.is_empty() {
                 built_in()
+            } else if square {
+                PathBuf::from(&value)
             } else {
-                PathBuf::from(&path)
+                resolve(&value)
             }
         }
     };
+    let label = title.unwrap_or(&value).to_owned();
     div()
-        .relative()
         .flex_none()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(4.0_f32)
         .w(width)
-        .h(height)
+        .p(CELL_PAD - 1.0)
         .border(1.0_f32)
+        .focusable()
+        .select_none()
+        .cursor(CursorIcon::Pointer)
         .interaction(ui)
-        .on_click(move |_| on_chosen(path.clone()))
+        .access(move |a| {
+            a.role(Role::Button)
+                .label(label.as_str())
+                .selected(is_selected.get())
+        })
+        .on_click(move |_| on_chosen(value.clone()))
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius());
             if is_selected.get() {
                 s.bg(c.selection).border_color(c.selection_border)
-            } else if ui.hovered() {
+            } else if ui.hovered() || ui.focus_visible() {
                 s.bg(c.hover).border_color(c.selection_border)
             } else {
                 s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
@@ -199,11 +247,22 @@ fn cell(
         })
         .child(
             img(source)
-                .absolute()
-                .inset(CELL_PAD - 1.0)
+                .w_full()
+                .h(height - 2.0 * CELL_PAD)
                 .object_fit(ObjectFit::Cover)
-                .overflow_clip(),
+                .overflow_clip()
+                .pointer_events_none(),
         )
+        .children(title.filter(|_| !square).map(|title| {
+            div()
+                .dyn_style(|s| {
+                    s.font_family(font())
+                        .text_size(theme().font_size_small)
+                        .text_color(scheme().text)
+                })
+                .pointer_events_none()
+                .child(title)
+        }))
 }
 
 /// A field to type a picture's path in, and its button. `~/` is the home folder.
@@ -247,6 +306,7 @@ fn path_row(on_chosen: Rc<dyn Fn(String)>) -> Div {
             text_input()
                 .value(typed)
                 .placeholder("/path/to/picture.jpg")
+                .access(|a| a.label("Picture path"))
                 .flex_1()
                 .min_w(0.0)
                 .on_focus_change(move |on| focused.set(on))
@@ -266,4 +326,57 @@ fn path_row(on_chosen: Rc<dyn Fn(String)>) -> Div {
         .gap(8.0_f32)
         .child(field)
         .child(cp_button("Use this", move || use_path()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anti_webui::core::Ui;
+    use anti_webui::core::event::WindowEvent;
+    use anti_webui::core::geometry::{PointF, Scale, SizeI};
+    use anti_webui::core::tree::with_doc;
+    use std::cell::Cell;
+
+    #[test]
+    fn the_collection_wraps_and_submits_stored_values() {
+        let grid = node_ref();
+        let chosen = Rc::new(Cell::new(None));
+        let seen = chosen.clone();
+        let mut ui = Ui::new(move || {
+            collection_grid(
+                "Theme default",
+                memo(String::new),
+                Rc::new(PathBuf::new),
+                Rc::new(move |value| seen.set(Some(value))),
+            )
+            .w_full()
+            .node_ref(grid)
+        });
+        for width in [320, 260] {
+            ui.handle_event(WindowEvent::Resized {
+                size: SizeI::new(width, 600),
+                scale: Scale::ONE,
+            });
+            ui.update();
+            let (default, first) = with_doc(|doc| {
+                let tiles = &doc.get(grid.get().unwrap()).unwrap().children;
+                assert_eq!(tiles.len(), COLLECTION.len() + 1);
+                let bounds = |index: usize| doc.get(tiles[index]).unwrap().abs;
+                (bounds(0), bounds(1))
+            });
+            assert_eq!(default.y == first.y, width == 320);
+            for (bounds, expected) in [(first, COLLECTION[0].0), (default, "")] {
+                for pressed in [true, false] {
+                    ui.handle_event(WindowEvent::PointerButton {
+                        position: PointF::new(bounds.x as f32 + 10.0, bounds.y as f32 + 10.0),
+                        button: PointerButton::Primary,
+                        pressed,
+                        modifiers: Modifiers::default(),
+                        time: 0,
+                    });
+                }
+                assert_eq!(chosen.take().as_deref(), Some(expected));
+            }
+        }
+    }
 }

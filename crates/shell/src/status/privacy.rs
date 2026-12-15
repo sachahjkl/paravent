@@ -1,6 +1,6 @@
 //! PipeWire publishes incremental graph updates. Keep only nodes and links.
 use super::*;
-use crate::ui::{aero_scroll, cp_button, desktop_icon, popup_frame, section_title};
+use crate::ui::{cp_button, desktop_icon, popup_frame, section_title, themed_scroll};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::BufReader;
@@ -289,7 +289,7 @@ fn panel() -> Div {
                                 );
                             }));
                     }
-                    div().child(aero_scroll(list).max_h(280.0))
+                    div().child(themed_scroll(list).max_h(280.0))
                 }))
                 .child(crate::control_panel::note_text(move || {
                     if !message.with(String::is_empty) {

@@ -1,0 +1,15 @@
+# Shell scrollbars
+
+Shell scrollbars follow the effective Shell controls look. The Start menu
+and launcher pass their own look to the same component. Aero keeps its
+arrow buttons and grip. Modus uses a flat blue-grey thumb. i3 uses a flat
+grey thumb with a blue accent during a drag.
+
+The flat bar uses the entire track because it has no arrow buttons.
+Its paint is inset, but its thumb uses the full gutter width for dragging.
+The thumb changes colour on hover and stays lit during a drag outside
+the track.
+
+Keep the scrollable viewport mounted when the look changes. The scrollbar
+follows its offset, including when navigation restores a previous visit.
+The page and sidebar keep their 17-pixel gutter when the content fits.

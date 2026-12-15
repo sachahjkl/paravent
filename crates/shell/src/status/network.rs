@@ -13,8 +13,8 @@ use crate::paths::asset;
 use crate::theme::{Align, away_from_bar, bar_is_i3, field_radius, scheme, theme};
 use crate::ui::glyph;
 use crate::ui::{
-    MenuLine, aero_scroll, bar_menu_options, cp_button, font, ink_asset, popup_frame, popup_menu,
-    section_title, shell_tooltip,
+    MenuLine, bar_menu_options, cp_button, font, ink_asset, popup_frame, popup_menu, section_title,
+    shell_tooltip, themed_scroll,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -589,7 +589,7 @@ pub(crate) fn wifi_list(in_popup: bool) -> Div {
         },
     ));
     let list = if in_popup {
-        aero_scroll(list).h(POPUP_LIST_HEIGHT)
+        themed_scroll(list).h(POPUP_LIST_HEIGHT)
     } else {
         list
     };

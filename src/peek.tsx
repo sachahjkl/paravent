@@ -263,6 +263,10 @@ export function createPeek(
     switcher.enableFlip(enabled === true);
     return true;
   });
+  setting("altTabCurrentWorkspaceOnly", (enabled) => {
+    switcher.setCurrentWorkspaceOnly(enabled === true);
+    return true;
+  });
   setting("locatePointer", (enabled) => {
     enableLocator(enabled === true);
     return true;

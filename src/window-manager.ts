@@ -514,17 +514,17 @@ export class FloatingWindowManager {
     );
   }
 
-  /**
-   * Every managed window, most recently focused first. A tab its group does
-   * not show is left out: it is reached through its group.
-   */
-  public recentWindows(desktop = this.desktop.peek()): WaylandWindow[] {
+  /** Most recently focused first. Hidden tabs are reached through their group. */
+  public recentWindows(
+    desktop: number | "all" = this.desktop.peek(),
+  ): WaylandWindow[] {
     const windows: WaylandWindow[] = [];
     for (const id of this.mru) {
       const window = this.windowsById.get(id);
       if (
         window &&
-        window.state[WIN_DESKTOP].peek() === desktop &&
+        !this.closing.has(id) &&
+        (desktop === "all" || window.state[WIN_DESKTOP].peek() === desktop) &&
         !this.groups.isAwayPeek(id)
       ) {
         windows.push(window);
@@ -1849,7 +1849,7 @@ export class FloatingWindowManager {
     );
     this.updateOccupiedDesktops();
     this.restack();
-    this.mru = [window.id, ...this.mru.filter((id) => id !== window.id)];
+    if (!this.mru.includes(window.id)) this.mru.push(window.id);
     // A new window ends Show desktop too.
     this.hiddenByShowDesktop = [];
     // A new window takes the keyboard, as on Windows. ShojiWM gives it only
@@ -1950,7 +1950,6 @@ export class FloatingWindowManager {
       chosen.state[WIN_DESKTOP].peek() === this.desktop.peek() &&
       !chosen.state[WIN_MINIMIZED]()
     ) {
-      this.mru = [chosen.id, ...this.mru.filter((id) => id !== chosen.id)];
       chosen.focus();
       return;
     }
@@ -1958,7 +1957,7 @@ export class FloatingWindowManager {
   }
 
   public onFocus(window: WaylandWindow, focused: boolean): void {
-    if (!focused) {
+    if (!focused || this.closing.has(window.id)) {
       return;
     }
     if (this.groups.isAwayPeek(window.id)) {
@@ -2567,7 +2566,6 @@ export class FloatingWindowManager {
     this.animate(window, minimized ? "minimize" : "restore");
 
     if (minimized) {
-      this.mru = [...this.mru.filter((id) => id !== window.id), window.id];
       this.focusTopWindow();
     } else {
       window.focus();
@@ -2784,8 +2782,12 @@ export class FloatingWindowManager {
 
   /** Show a window and give it the keyboard. Used by Alt+Tab and the taskbar. */
   public activate(window: WaylandWindow): void {
+    if (this.windowById(window.id) !== window || this.closing.has(window.id))
+      return;
     const desktop = window.state[WIN_DESKTOP].peek();
     if (desktop !== this.desktop.peek()) {
+      this.cancelTilingResize();
+      this.cancelTileGesture();
       this.hiddenByShowDesktop = [];
       this.changeDesktop(desktop);
     }

@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Biseau</title>
+  <defs>
+    <linearGradient id="bg" x2="0.95" y2="0.32">
+      <stop offset="0" stop-color="#0c1a28"/>
+      <stop offset="0.5" stop-color="#244d68"/>
+      <stop offset="1" stop-color="#0e223b"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop offset="0" stop-color="#a0ceff"/>
+      <stop offset="1" stop-color="#598ab7"/>
+    </linearGradient>
+    <linearGradient id="facet" x2="0.45" y2="1">
+      <stop offset="0" stop-color="#3c6685"/>
+      <stop offset="1" stop-color="#0d1d30"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <g transform="translate(1190 500) rotate(35)">
+    <rect x="-600" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M-600 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="-450" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M-450 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="-300" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M-300 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="-150" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M-150 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="0" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M0 -1400l1 2900" stroke="url(#ink)" opacity="1" stroke-width="5"/>
+    <rect x="150" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M150 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="300" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M300 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+    <rect x="450" y="-1450" width="1600" height="3000" fill="url(#facet)" opacity=".55"/>
+    <path d="M450 -1400l1 2900" stroke="url(#ink)" opacity="0.27" stroke-width="1"/>
+  </g>
+</svg>

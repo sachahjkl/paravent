@@ -38,7 +38,7 @@ jobs:
           path: assets/site
       - uses: actions/configure-pages@v6
       - run: |
-          mkdir -p _site/shots/modus _site/shots/details
+          mkdir -p _site/shots/modus _site/shots/details _site/shots/current
           cp -R site/. _site/
           cp CHANGELOG.md _site/changelog.md
           cp assets/logo.svg _site/logo.svg
@@ -46,6 +46,7 @@ jobs:
           cp assets/site/*.webp assets/site/*.avif _site/shots/
           cp assets/site/modus/*.webp assets/site/modus/*.avif _site/shots/modus/
           cp assets/site/details/*.webp _site/shots/details/
+          cp assets/site/current/*.webp _site/shots/current/
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

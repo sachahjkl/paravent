@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Bande magn&#xE9;tique</title>
+  <defs>
+    <linearGradient id="bg" x2="0.28" y2="1">
+      <stop offset="0" stop-color="#10161c"/>
+      <stop offset="0.5" stop-color="#182129"/>
+      <stop offset="1" stop-color="#0d1216"/>
+    </linearGradient>
+    <pattern id="p" width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="0.7" fill="#ffffff" opacity="0.045"/>
+    </pattern>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#p)"/>
+  <path d="M-50 742 H904a188 188 0 0 0 188 -188V470a188 188 0 0 1 188 -188H1970" fill="none" stroke="#273747" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 761 H904a207 207 0 0 0 207 -207V470a169 169 0 0 1 169 -169H1970" fill="none" stroke="#365472" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 780 H904a226 226 0 0 0 226 -226V470a150 150 0 0 1 150 -150H1970" fill="none" stroke="#4c7899" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 799 H904a245 245 0 0 0 245 -245V470a131 131 0 0 1 131 -131H1970" fill="none" stroke="#6fa5ae" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 818 H904a264 264 0 0 0 264 -264V470a112 112 0 0 1 112 -112H1970" fill="none" stroke="#6ec8ac" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 837 H904a283 283 0 0 0 283 -283V470a93 93 0 0 1 93 -93H1970" fill="none" stroke="#7de9a4" stroke-width="13" opacity="0.92"/>
+  <path d="M-50 856 H904a302 302 0 0 0 302 -302V470a74 74 0 0 1 74 -74H1970" fill="none" stroke="#c2f4bc" stroke-width="13" opacity="0.92"/>
+</svg>

@@ -113,6 +113,10 @@ pub fn page_info(key: &str) -> Page {
     }
 }
 
+pub fn category_info(name: &str) -> Option<&'static Category> {
+    CATEGORIES.iter().find(|category| category.name == name)
+}
+
 /// A task one of the pages holds, and the words it is found by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Task {
@@ -644,9 +648,18 @@ pub fn keep_size(size: (i32, i32)) {
     KEPT_SIZE.with(|k| k.set(Some(size)));
 }
 
-/// The page shown, by key. Reading it tracks it.
+/// The current visit's page, including the page behind search results.
 pub fn page() -> &'static str {
     NAVIGATION_SIGNALS.with(|signals| signals.page.get())
+}
+
+/// The view shown for the current visit.
+pub fn shown_page() -> &'static str {
+    if query().with(|q| q.trim().is_empty()) {
+        page()
+    } else {
+        "search"
+    }
 }
 
 /// The signal bound to the search box. Use [`set_query`] to record input in the history.
@@ -692,7 +705,7 @@ pub fn reset_navigation() {
 pub fn page_scroll(content: Div) -> Div {
     let start = NAVIGATION.with(|navigation| navigation.borrow().current.scroll);
     let owner = current_window();
-    crate::ui::aero_scroll_gutter_restore(content, start, move |viewport| {
+    crate::ui::themed_scroll_gutter_restore(content, start, move |viewport| {
         // A window that is still closing must not replace its successor's viewport.
         if window().is_none_or(|window| window == owner) {
             NAVIGATION.with(|navigation| navigation.borrow_mut().viewport = Some(viewport));
@@ -725,13 +738,7 @@ mod tests {
         open_at("appearance");
         assert!(!can_back());
         let mut ui = Ui::new(|| {
-            let shown = memo(|| {
-                if query().with(|text| text.trim().is_empty()) {
-                    page()
-                } else {
-                    "search"
-                }
-            });
+            let shown = memo(shown_page);
             dyn_view(move || {
                 let key = shown.get();
                 let height = if key == "search" { 900.0 } else { 700.0 };

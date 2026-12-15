@@ -6,7 +6,7 @@
 //! hold; the dark colours lighten the scheme's instead, so that the light text stays readable.
 
 use super::gradient::vertical_gradient;
-use super::{dark_look, font, ink_asset, label_text, lighter};
+use super::{dark_look, font, ink_asset, label_text, lighter, themed_scroll};
 use crate::theme::{button_radius, corner, field_radius, is_modus, scheme, theme};
 use crate::ui::glyph;
 use anti_webui::prelude::*;
@@ -295,20 +295,9 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
             .child(drop_button);
         let listed = labels.clone();
         let list = move || {
-            div()
+            let rows = div()
                 .flex()
                 .flex_col()
-                .max_h(COMBO_LIST_HEIGHT)
-                .overflow_y_scroll()
-                .border(1.0_f32)
-                .p(0.0_f32)
-                .dyn_style(|st| {
-                    let c = scheme();
-                    st.bg(c.field)
-                        .border_color(c.field_focus)
-                        .font_family(font())
-                        .text_size(theme().font_size)
-                })
                 .children(listed.iter().enumerate().map(|(i, name)| {
                     let row = div()
                         .flex_none()
@@ -326,7 +315,17 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
                         })
                         .child(text(name.clone()));
                     s.option(i, row)
-                }))
+                }));
+            themed_scroll(rows)
+                .max_h(COMBO_LIST_HEIGHT)
+                .border(1.0_f32)
+                .dyn_style(|st| {
+                    let c = scheme();
+                    st.bg(c.field)
+                        .border_color(c.field_focus)
+                        .font_family(font())
+                        .text_size(theme().font_size)
+                })
         };
         (field, list)
     });

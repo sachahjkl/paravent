@@ -1,13 +1,11 @@
-//! A box that scrolls with a scroll bar drawn as Windows 7 draws one (QML `AeroScrollBar`): a
-//! pale trough, an arrow button at each end, and a thumb with a soft gradient and a grip that
-//! turns blue under the pointer.
+//! A scrollable viewport with the bar drawn in the shell's look.
 //!
-//! AntiWebUI draws its own scroll bars with one colour only, so that one is hidden and this
-//! bar stands beside the scrolled box, following its offset and moving it.
+//! The bar stands beside the viewport so its gutter can stay reserved when the content fits.
 
-use super::dark_look;
 use super::gradient::horizontal_gradient;
-use crate::theme::corner;
+use crate::settings::appearance::{Look, Part, resolved};
+use crate::settings::{dark, settings};
+use crate::theme_values::{I3_SCHEME, MODUS_SCHEME};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -84,7 +82,15 @@ const DARK: BarColours = BarColours {
 };
 
 fn colours() -> &'static BarColours {
-    if dark_look() { &DARK } else { &LIGHT }
+    if dark() { &DARK } else { &LIGHT }
+}
+
+fn aero_corner(radius: f32) -> f32 {
+    if settings().with(|s| s.square_corners) {
+        0.0
+    } else {
+        radius
+    }
 }
 
 /// Where the thumb is, in logical pixels from the top of the bar.
@@ -96,27 +102,28 @@ struct Thumb {
     ratio: f32,
 }
 
-/// `content` in a box that scrolls up and down, with the Windows 7 bar at its right while the
-/// content is taller than the box. Give what comes back its height (`h`, `flex_1`, `max_h`).
-pub fn aero_scroll(content: impl IntoView) -> Div {
-    scroll(content, false, |_| None)
+/// Scroll vertically when the content is taller than the viewport.
+pub fn themed_scroll(content: impl IntoView) -> Div {
+    themed_scroll_for(content, Part::Controls)
 }
 
-/// [`aero_scroll`], with the bar's room kept at the right while the bar does not show: the
-/// content's width never changes with its height. For content whose layout follows its width
-/// (see `src/md/features/control-panel.md`).
-pub fn aero_scroll_gutter(content: impl IntoView) -> Div {
-    scroll(content, true, |_| None)
+pub(crate) fn themed_scroll_for(content: impl IntoView, part: Part) -> Div {
+    scroll(content, move || resolved(part), false, |_| None)
+}
+
+/// Keep the content width stable when the scrollbar appears or disappears.
+pub fn themed_scroll_gutter(content: impl IntoView) -> Div {
+    scroll(content, controls_look, true, |_| None)
 }
 
 /// Restore the offset once layout gives the viewport its bounds.
-pub(crate) fn aero_scroll_gutter_restore(
+pub(crate) fn themed_scroll_gutter_restore(
     content: Div,
     start: f32,
     mounted: impl FnOnce(NodeRef) + 'static,
 ) -> Div {
     let mounted = Cell::new(Some(mounted));
-    scroll(content, true, move |view| {
+    scroll(content, controls_look, true, move |view| {
         let mounted = mounted.take()?;
         if start > 0.0 {
             view.scroll_to(0.0, start);
@@ -126,8 +133,13 @@ pub(crate) fn aero_scroll_gutter_restore(
     })
 }
 
+fn controls_look() -> Look {
+    resolved(Part::Controls)
+}
+
 fn scroll(
     content: impl IntoView,
+    look: impl Fn() -> Look + 'static,
     gutter: bool,
     restore: impl Fn(NodeRef) -> Option<f32> + 'static,
 ) -> Div {
@@ -160,9 +172,10 @@ fn scroll(
                 .child(content),
         );
     let overflows = memo(move || content_height.get() > view_height.get() + 0.5);
+    let look = memo(look);
     let shown_bar = show(
         move || overflows.get(),
-        move || bar(view, offset, view_height, content_height),
+        move || dyn_view(move || bar(look.get(), view, offset, view_height, content_height)),
     );
     let side = if gutter {
         // A row: the bar, when it shows, takes the gutter's height.
@@ -185,6 +198,7 @@ fn scroll(
 }
 
 fn bar(
+    look: Look,
     view: NodeRef,
     offset: Signal<f32>,
     view_height: Signal<f32>,
@@ -193,15 +207,16 @@ fn bar(
     let bar_ui = Interaction::new();
     let dragging = signal(false);
     let drag_from = signal(0.0f32);
+    let arrow_height = if look == Look::Aero { THICKNESS } else { 0.0 };
     let thumb = memo(move || {
         let (view_h, content_h) = (view_height.get(), content_height.get());
-        let track = (view_h - 2.0 * THICKNESS).max(0.0);
+        let track = (view_h - 2.0 * arrow_height).max(0.0);
         let length = (track * view_h / content_h.max(1.0))
             .max(track * MINIMUM_THUMB)
             .min(track);
         let range = (content_h - view_h).max(0.0);
         let room = (track - length).max(0.0);
-        let top = THICKNESS
+        let top = arrow_height
             + if range > 0.0 {
                 room * offset.get() / range
             } else {
@@ -216,7 +231,6 @@ fn bar(
     let scroll_by = move |by: f32| {
         view.scroll_to(0.0, offset.get_untracked() + by);
     };
-    let lit = move || bar_ui.hovered() || dragging.get();
     // A press on the trough pages towards it.
     let page = move |e: &PointerEvent| {
         let y = e.local.y / window_scale().as_f32();
@@ -228,6 +242,98 @@ fn bar(
             scroll_by(page);
         }
     };
+    // Measure the thumb from the bar's outer edge, including its border.
+    let thumb_box = div()
+        .absolute()
+        .left(-1.0)
+        .w(THICKNESS)
+        .flex()
+        .items_center()
+        .justify_center()
+        .grab_threshold(0.0)
+        .on_click(|e| e.stop_propagation())
+        .on_grab(move |e| match e.phase {
+            GrabPhase::Start => {
+                drag_from.set(offset.get_untracked());
+                dragging.set(true);
+            }
+            GrabPhase::Move => {
+                let to = drag_from.get_untracked() + e.total.y * untrack(|| thumb.get()).ratio;
+                view.scroll_to(0.0, to);
+            }
+            GrabPhase::End | GrabPhase::Cancel => dragging.set(false),
+        })
+        .dyn_style(move |s| {
+            let t = thumb.get();
+            s.top(t.top - 1.0).h(t.length)
+        });
+    let track = div()
+        .relative()
+        .flex_none()
+        .w(THICKNESS)
+        .border(1.0_f32)
+        .select_none()
+        .interaction(bar_ui)
+        .on_click(page);
+
+    let (scheme, rest, hover, pressed) = match look {
+        Look::Aero => {
+            return aero_bar(
+                track,
+                thumb_box,
+                thumb,
+                bar_ui,
+                dragging,
+                content_height,
+                scroll_by,
+            );
+        }
+        Look::Modus => (
+            MODUS_SCHEME,
+            MODUS_SCHEME.text_muted,
+            MODUS_SCHEME.link,
+            MODUS_SCHEME.text,
+        ),
+        Look::I3 => (
+            I3_SCHEME,
+            rgb(0x888888),
+            I3_SCHEME.text_muted,
+            I3_SCHEME.link,
+        ),
+    };
+    let thumb_ui = Interaction::new();
+    track
+        .bg(scheme.field)
+        .border_color(scheme.field_border)
+        .child(
+            thumb_box.interaction(thumb_ui).child(
+                div()
+                    .w(THICKNESS - 6.0)
+                    .h_full()
+                    .pointer_events_none()
+                    .dyn_style(move |s| {
+                        s.bg(if dragging.get() {
+                            pressed
+                        } else if thumb_ui.hovered() {
+                            hover
+                        } else {
+                            rest
+                        })
+                    }),
+            ),
+        )
+}
+
+fn aero_bar(
+    track: Div,
+    thumb_box: Div,
+    thumb: Memo<Thumb>,
+    bar_ui: Interaction,
+    dragging: Signal<bool>,
+    content_height: Signal<f32>,
+    scroll_by: impl Fn(f32) + Copy + 'static,
+) -> Div {
+    let lit = move || bar_ui.hovered() || dragging.get();
     let grip = div()
         .flex()
         .flex_col()
@@ -245,28 +351,8 @@ fn bar(
                 s.bg(if lit() { c.grip_lit } else { c.grip })
             })
         }));
-    // Placed from the bar's outer edge, over its border, as the QML thumb was.
-    let thumb_box = div()
-        .absolute()
-        .left(-1.0)
-        .w(THICKNESS)
+    let thumb_box = thumb_box
         .border(1.0_f32)
-        .flex()
-        .items_center()
-        .justify_center()
-        .grab_threshold(0.0)
-        .on_click(|e| e.stop_propagation())
-        .on_grab(move |e| match e.phase {
-            GrabPhase::Start => {
-                drag_from.set(offset.get_untracked());
-                dragging.set(true);
-            }
-            GrabPhase::Move => {
-                let to = drag_from.get_untracked() + e.total.y * untrack(|| thumb.get()).ratio;
-                view.scroll_to(0.0, to);
-            }
-            GrabPhase::End | GrabPhase::Cancel => dragging.set(false),
-        })
         .fill(move || {
             let c = colours();
             let stops = if dragging.get() {
@@ -285,10 +371,7 @@ fn bar(
         })
         .dyn_style(move |s| {
             let c = colours();
-            let t = thumb.get();
-            s.top(t.top - 1.0)
-                .h(t.length)
-                .rounded(corner(3.0))
+            s.rounded(aero_corner(3.0))
                 .border_color(if lit() { c.hot_border } else { c.thumb_border })
                 .shadow(BoxShadow {
                     spread: 1.0,
@@ -299,14 +382,7 @@ fn bar(
         })
         .child(grip);
     let step = move || content_height.get_untracked() * STEP;
-    div()
-        .relative()
-        .flex_none()
-        .w(THICKNESS)
-        .border(1.0_f32)
-        .select_none()
-        .interaction(bar_ui)
-        .on_click(page)
+    track
         .fill(|| {
             let c = colours();
             horizontal_gradient(&[(0.0, c.trough[0]), (0.5, c.trough[1]), (1.0, c.trough[2])])
@@ -364,7 +440,7 @@ fn arrow(down: bool, bar_lit: impl Fn() -> bool + 'static, step: Rc<dyn Fn()>) -
             } else {
                 Color::TRANSPARENT
             };
-            s.rounded(corner(2.0))
+            s.rounded(aero_corner(2.0))
                 .border_color(border)
                 .text_color(if ui.hovered() { c.glyph_hot } else { c.glyph })
         })
@@ -379,4 +455,65 @@ fn repeat_while(held: Signal<bool>, step: Rc<dyn Fn()>, wait: Duration) {
             repeat_while(held, step, REPEAT_EVERY);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anti_webui::core::Ui;
+    use anti_webui::core::event::WindowEvent;
+    use anti_webui::core::geometry::{PointF, SizeI};
+
+    #[test]
+    fn flat_thumb_drags_from_the_gutter_edge_and_track_pages() {
+        for look in [Look::Modus, Look::I3] {
+            let viewport = Rc::new(Cell::new(None));
+            let mounted = viewport.clone();
+            let mut ui = Ui::new(move || {
+                scroll(
+                    div().h(700.0),
+                    move || look,
+                    true,
+                    move |view| {
+                        mounted.set(Some(view));
+                        None
+                    },
+                )
+                .w_full()
+                .h_full()
+            });
+            ui.handle_event(WindowEvent::Resized {
+                size: SizeI::new(400, 200),
+                scale: Scale::ONE,
+            });
+            ui.update();
+
+            let point = |x, y| PointF::new(x, y);
+            let button = |pressed, position| WindowEvent::PointerButton {
+                position,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::default(),
+                time: 0,
+            };
+            let view = viewport.get().expect("laid out viewport");
+            assert_eq!(view.rect().unwrap().width, 383);
+
+            // Start outside the painted thumb and cross over the content while dragging.
+            ui.handle_event(button(true, point(384.0, 20.0)));
+            ui.handle_event(WindowEvent::PointerMoved {
+                position: point(360.0, 60.0),
+                modifiers: Modifiers::default(),
+            });
+            ui.handle_event(button(false, point(360.0, 60.0)));
+            ui.update();
+            assert_eq!(view.scroll_offset().y, 140.0);
+
+            let below_thumb = point(390.0, 160.0);
+            ui.handle_event(button(true, below_thumb));
+            ui.handle_event(button(false, below_thumb));
+            ui.update();
+            assert_eq!(view.scroll_offset().y, 340.0);
+        }
+    }
 }

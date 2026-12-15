@@ -1,6 +1,4 @@
-// The site's behaviour: the Aero / Modus switch, the lightbox, the gallery's filters, the
-// documentation's table of contents and the changelog page. Every part works on the HTML as it is: without this
-// script, a screenshot is a link to its file and every gallery picture shows.
+// JavaScript adds controls to the static pages. The original image links remain usable.
 
 "use strict";
 
@@ -33,57 +31,54 @@ function setUpMenu() {
   });
 }
 
-/* ----- the look: Aero or Modus ------------------------------------------------------------- */
+/* ----- desktop preview ---------------------------------------------------------------------- */
 
-// The head sets data-look before the first paint (see the inline script of each page).
-const LOOKS = ["modus", "aero"];
+const THEMES = { aero: "Aero", modus: "Modus", i3: "i3" };
+const LAYOUTS = { desktop: "Desktop", tiling: "Tiling" };
 
-// Modus is the default theme, so the default look.
-function currentLook() {
-  return document.documentElement.dataset.look === "aero" ? "aero" : "modus";
-}
-
-// Swaps every picture that has a Modus version (data-modus) to the look chosen. The AVIF
-// source of its <picture> goes first in the browser's choice, so it changes with it.
-function applyLook(look) {
-  document.documentElement.dataset.look = look;
-  try {
-    localStorage.setItem("look", look);
-  } catch {
-    // Storage refused: the choice lasts for this page only.
+function setUpPreview() {
+  const toolbar = document.querySelector(".preview-toolbar");
+  if (!toolbar) {
+    return;
   }
-  for (const img of document.querySelectorAll("img[data-modus]")) {
-    const src = look === "modus" ? img.dataset.modus : img.dataset.aero;
-    const avif = img.parentElement?.querySelector('source[type="image/avif"]');
-    if (avif) {
-      avif.setAttribute("srcset", src.replace(/\.webp$/, ".avif"));
+  const state = { theme: "modus", layout: "desktop" };
+  const images = document.querySelectorAll("img[data-shot]");
+  const label = document.querySelector("[data-preview-label]");
+  const layoutNote = document.querySelector("[data-layout-note]");
+  const choices = toolbar.querySelectorAll("button[data-choice]");
+
+  toolbar.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-choice]");
+    if (!button) {
+      return;
     }
-    img.setAttribute("src", src);
-    const link = img.closest("a");
-    if (link) {
-      link.setAttribute("href", src);
+    const { choice, value } = button.dataset;
+    if (state[choice] === value) {
+      return;
     }
-  }
-  for (const button of document.querySelectorAll(".look-switch button")) {
-    button.setAttribute("aria-pressed", String(button.dataset.look === look));
-  }
-  for (const label of document.querySelectorAll("[data-look-label]")) {
-    label.textContent = look === "modus" ? "Modus" : "Aero";
-  }
-}
-
-function setUpLook() {
-  const switches = document.querySelectorAll(".look-switch");
-  for (const group of switches) {
-    group.hidden = false;
-    group.addEventListener("click", (event) => {
-      const button = event.target.closest("button[data-look]");
-      if (button && LOOKS.includes(button.dataset.look)) {
-        applyLook(button.dataset.look);
+    state[choice] = value;
+    const theme = THEMES[state.theme];
+    const layout = LAYOUTS[state.layout];
+    label.textContent = `${theme} / ${layout}`;
+    const tiling = state.layout === "tiling";
+    layoutNote.hidden = !tiling || state.theme === "i3";
+    for (const item of choices) {
+      item.setAttribute("aria-pressed", String(state[item.dataset.choice] === item.dataset.value));
+    }
+    for (const image of images) {
+      const isLayout = image.dataset.shot === "layout";
+      const shot = isLayout ? state.layout : image.dataset.shot;
+      const source = `/shots/current/${state.theme}-${shot}.webp`;
+      if (image.getAttribute("src") === source) {
+        continue;
       }
-    });
-  }
-  applyLook(currentLook());
+      const [description, tiledDescription] = image.dataset.alt.split("|");
+      image.alt = `${theme}: ${isLayout && tiling ? tiledDescription : description}`;
+      image.src = source;
+      image.closest("a").href = source;
+    }
+  });
+  toolbar.hidden = false;
 }
 
 /* ----- the lightbox ------------------------------------------------------------------------- */
@@ -144,7 +139,7 @@ function createLightbox() {
   // The file the page has loaded for a link's picture (the AVIF where the browser reads it),
   // else the link's own file (WebP): the same picture at full size.
   function sourceOf(link) {
-    return link.querySelector("img")?.currentSrc || link.href;
+    return link.querySelector("picture img")?.currentSrc || link.href;
   }
 
   function preload(i) {
@@ -289,11 +284,14 @@ function setUpGallery() {
   const cards = [...document.querySelectorAll(".gallery .shot")];
   const sections = [...document.querySelectorAll(".gallery section")];
   const count = filters.querySelector(".count");
-  const params = new URLSearchParams(location.search);
-  const state = {
-    theme: params.get("theme") || "both",
-    area: params.get("area") || "all",
-  };
+  const address = new URL(location.href);
+  const buttons = [...filters.querySelectorAll("button[data-filter]")];
+  const state = { theme: "all", area: "all" };
+  for (const { dataset: { filter, value } } of buttons) {
+    if (address.searchParams.get(filter) === value) {
+      state[filter] = value;
+    }
+  }
 
   function apply() {
     let shown = 0;
@@ -301,7 +299,7 @@ function setUpGallery() {
       const theme = card.dataset.theme;
       const area = card.dataset.area;
       const visible =
-        (state.theme === "both" || theme === state.theme) &&
+        (state.theme === "all" || theme === state.theme) &&
         (state.area === "all" || area === state.area);
       card.hidden = !visible;
       if (visible) {
@@ -311,20 +309,21 @@ function setUpGallery() {
     for (const section of sections) {
       section.hidden = !section.querySelector(".shot:not([hidden])");
     }
-    for (const button of filters.querySelectorAll("button")) {
+    for (const button of buttons) {
       const on = state[button.dataset.filter] === button.dataset.value;
       button.setAttribute("aria-pressed", String(on));
     }
-    count.textContent = `${shown} ${shown === 1 ? "picture" : "pictures"}`;
-    const query = new URLSearchParams();
-    if (state.theme !== "both") {
-      query.set("theme", state.theme);
+    count.textContent = shown === 0 ? "No pictures match these filters." : `${shown} ${shown === 1 ? "picture" : "pictures"}`;
+    for (const [filter, value] of Object.entries(state)) {
+      if (value === "all") {
+        address.searchParams.delete(filter);
+      } else {
+        address.searchParams.set(filter, value);
+      }
     }
-    if (state.area !== "all") {
-      query.set("area", state.area);
+    if (location.href !== address.href) {
+      history.replaceState(history.state, "", address);
     }
-    const search = query.toString();
-    history.replaceState(null, "", search ? `?${search}` : location.pathname);
   }
 
   filters.addEventListener("click", (event) => {
@@ -563,7 +562,7 @@ async function setUpChangelog() {
 }
 
 setUpMenu();
-setUpLook();
+setUpPreview();
 setUpGallery();
 setUpToc();
 setUpChangelog();

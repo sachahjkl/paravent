@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Ruban de verre</title>
+  <defs>
+    <radialGradient id="bg" cx="0.24" cy="0.75" r="0.86">
+      <stop offset="0" stop-color="#35658a"/>
+      <stop offset="0.5" stop-color="#162f4b"/>
+      <stop offset="1" stop-color="#0b1425"/>
+    </radialGradient>
+    <linearGradient id="ink" x2="1" y2="0">
+      <stop offset="0" stop-color="#5997d6"/>
+      <stop offset="0.33" stop-color="#aad4ff"/>
+      <stop offset="0.67" stop-color="#60b4dc"/>
+      <stop offset="1" stop-color="#859fe6"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <defs>
+    <radialGradient id="c">
+      <stop stop-color="#135db6" stop-opacity="0.19"/>
+      <stop offset="1" stop-color="#135db6" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="1470" cy="434" rx="760" ry="370" fill="url(#c)"/>
+  <path d="M-40 145 C550 1150 1240 140 1980 760 V810 C1350 230 530 1160 -40 145Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 152 C550 1137 1240 133 1980 768 V816 C1350 221 530 1148 -40 152Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 159 C550 1124 1240 126 1980 776 V822 C1350 212 530 1136 -40 159Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 166 C550 1111 1240 119 1980 784 V828 C1350 203 530 1124 -40 166Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 173 C550 1098 1240 112 1980 792 V834 C1350 194 530 1112 -40 173Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 180 C550 1085 1240 105 1980 800 V840 C1350 185 530 1100 -40 180Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 187 C550 1072 1240 98 1980 808 V846 C1350 176 530 1088 -40 187Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 194 C550 1059 1240 91 1980 816 V852 C1350 167 530 1076 -40 194Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 201 C550 1046 1240 84 1980 824 V858 C1350 158 530 1064 -40 201Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 208 C550 1033 1240 77 1980 832 V864 C1350 149 530 1052 -40 208Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 215 C550 1020 1240 70 1980 840 V870 C1350 140 530 1040 -40 215Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 222 C550 1007 1240 63 1980 848 V876 C1350 131 530 1028 -40 222Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 229 C550 994 1240 56 1980 856 V882 C1350 122 530 1016 -40 229Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 236 C550 981 1240 49 1980 864 V888 C1350 113 530 1004 -40 236Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 243 C550 968 1240 42 1980 872 V894 C1350 104 530 992 -40 243Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 250 C550 955 1240 35 1980 880 V900 C1350 95 530 980 -40 250Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 257 C550 942 1240 28 1980 888 V906 C1350 86 530 968 -40 257Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 264 C550 929 1240 21 1980 896 V912 C1350 77 530 956 -40 264Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 271 C550 916 1240 14 1980 904 V918 C1350 68 530 944 -40 271Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 278 C550 903 1240 7 1980 912 V924 C1350 59 530 932 -40 278Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 285 C550 890 1240 0 1980 920 V930 C1350 50 530 920 -40 285Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 292 C550 877 1240 -7 1980 928 V936 C1350 41 530 908 -40 292Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 299 C550 864 1240 -14 1980 936 V942 C1350 32 530 896 -40 299Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 306 C550 851 1240 -21 1980 944 V948 C1350 23 530 884 -40 306Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 313 C550 838 1240 -28 1980 952 V954 C1350 14 530 872 -40 313Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 320 C550 825 1240 -35 1980 960 V960 C1350 5 530 860 -40 320Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 327 C550 812 1240 -42 1980 968 V966 C1350 -4 530 848 -40 327Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 334 C550 799 1240 -49 1980 976 V972 C1350 -13 530 836 -40 334Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 341 C550 786 1240 -56 1980 984 V978 C1350 -22 530 824 -40 341Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 348 C550 773 1240 -63 1980 992 V984 C1350 -31 530 812 -40 348Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 355 C550 760 1240 -70 1980 1000 V990 C1350 -40 530 800 -40 355Z" fill="url(#ink)" opacity=".032"/>
+  <path d="M-40 362 C550 747 1240 -77 1980 1008 V996 C1350 -49 530 788 -40 362Z" fill="url(#ink)" opacity=".032"/>
+  <g stroke="url(#ink)" fill="none" stroke-width="2" opacity="0.64">
+    <path d="M-40 145C550 1150 1240 140 1980 760M-40 362C550 747 1240 -77 1980 1008"/>
+  </g>
+</svg>

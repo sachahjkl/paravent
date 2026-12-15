@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <title>Graphite</title>
+  <defs>
+    <radialGradient id="desk" cx=".71" cy=".58" r=".74">
+      <stop stop-color="#303941"/>
+      <stop offset="1" stop-color="#14171c"/>
+    </radialGradient>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path stroke="#fff" opacity=".034" d="M0 .5H4"/>
+    </pattern>
+    <linearGradient id="fade" x2="1" y2="0">
+      <stop stop-color="#111419"/>
+      <stop offset=".54" stop-color="#161b21" stop-opacity="0"/>
+      <stop offset=".82" stop-color="#161b21" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#14191f" stop-opacity=".57"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#desk)"/>
+  <g fill="none" stroke-width="24">
+    <path stroke="#6793c9" d="M0 690H1000Q1080 690 1136 634L1840 -70"/>
+    <path stroke="#507e91" d="M0 720H1013Q1093 720 1149 664L1883 -70"/>
+    <path stroke="#385f79" d="M0 750H1026Q1106 750 1162 694L1926 -70"/>
+    <path stroke="#264257" d="M0 780H1039Q1119 780 1175 724L1969 -70"/>
+    <path stroke="#b8cdea" stroke-width="8" d="M0 802H1049Q1129 802 1185 746L2001 -70"/>
+  </g>
+  <rect width="1920" height="1080" fill="url(#fade)"/>
+  <rect width="1920" height="1080" fill="url(#lines)"/>
+</svg>
