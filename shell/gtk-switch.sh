@@ -4,10 +4,10 @@
 #
 #   gtk-switch.sh DCONF KEY dark|light [LOOK]
 #
-# With the desktop's themes (PARAVENT_GTK_THEMES, by default Kernel,
-# Kernel-dark, Aero, Aero-dark, Paravent-i3 and Paravent-i3-dark), the theme becomes the light or dark one
+# With the desktop's themes (PARAVENT_GTK_THEMES, by default Modus,
+# Modus-dark, Aero, Aero-dark, Paravent-i3 and Paravent-i3-dark), the theme becomes the light or dark one
 # of the desktop's look: LOOK, else the "theme" of the
-# shell's settings.json, else kernel. A change of look then changes the GTK
+# shell's settings.json, else modus. A change of look then changes the GTK
 # theme too. PARAVENT_GTK_THEMES lists "look:light:dark" triples
 # separated by spaces; "none" lists none.
 #
@@ -27,7 +27,7 @@ installed() {
   return 1
 }
 
-pairs="${PARAVENT_GTK_THEMES-kernel:Kernel:Kernel-dark aero:Aero:Aero-dark i3:Paravent-i3:Paravent-i3-dark}"
+pairs="${PARAVENT_GTK_THEMES-modus:Modus:Modus-dark aero:Aero:Aero-dark i3:Paravent-i3:Paravent-i3-dark}"
 [ "$pairs" = none ] && pairs=
 look=$4
 if [ -z "$look" ]; then
@@ -35,7 +35,7 @@ if [ -z "$look" ]; then
   # The file is written pretty-printed, one key a line.
   look=$(sed -n 's/^[[:space:]]*"theme"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$settings" 2>/dev/null | head -n 1)
 fi
-look=${look:-kernel}
+look=${look:-modus}
 target=
 for pair in $pairs; do
   name=${pair%%:*}

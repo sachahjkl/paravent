@@ -1,4 +1,4 @@
-// The site's behaviour: the Aero / Kernel switch, the lightbox, the gallery's filters, the
+// The site's behaviour: the Aero / Modus switch, the lightbox, the gallery's filters, the
 // documentation's table of contents and the changelog page. Every part works on the HTML as it is: without this
 // script, a screenshot is a link to its file and every gallery picture shows.
 
@@ -33,17 +33,17 @@ function setUpMenu() {
   });
 }
 
-/* ----- the look: Aero or Kernel ------------------------------------------------------------- */
+/* ----- the look: Aero or Modus ------------------------------------------------------------- */
 
 // The head sets data-look before the first paint (see the inline script of each page).
-const LOOKS = ["kernel", "aero"];
+const LOOKS = ["modus", "aero"];
 
-// Kernel is the default theme, so the default look.
+// Modus is the default theme, so the default look.
 function currentLook() {
-  return document.documentElement.dataset.look === "aero" ? "aero" : "kernel";
+  return document.documentElement.dataset.look === "aero" ? "aero" : "modus";
 }
 
-// Swaps every picture that has a Kernel version (data-kernel) to the look chosen. The AVIF
+// Swaps every picture that has a Modus version (data-modus) to the look chosen. The AVIF
 // source of its <picture> goes first in the browser's choice, so it changes with it.
 function applyLook(look) {
   document.documentElement.dataset.look = look;
@@ -52,8 +52,8 @@ function applyLook(look) {
   } catch {
     // Storage refused: the choice lasts for this page only.
   }
-  for (const img of document.querySelectorAll("img[data-kernel]")) {
-    const src = look === "kernel" ? img.dataset.kernel : img.dataset.aero;
+  for (const img of document.querySelectorAll("img[data-modus]")) {
+    const src = look === "modus" ? img.dataset.modus : img.dataset.aero;
     const avif = img.parentElement?.querySelector('source[type="image/avif"]');
     if (avif) {
       avif.setAttribute("srcset", src.replace(/\.webp$/, ".avif"));
@@ -68,7 +68,7 @@ function applyLook(look) {
     button.setAttribute("aria-pressed", String(button.dataset.look === look));
   }
   for (const label of document.querySelectorAll("[data-look-label]")) {
-    label.textContent = look === "kernel" ? "Kernel" : "Aero";
+    label.textContent = look === "modus" ? "Modus" : "Aero";
   }
 }
 

@@ -35,17 +35,17 @@ pub use text::{label_text, section_title, section_title_with, shadow_text, soft_
 pub use volume::{VolumeControl, balance_bar, mute_button, volume_bar, volume_slider, wheel_steps};
 
 use crate::settings::dark;
-use crate::theme::{is_kernel, theme};
+use crate::theme::{is_modus, theme};
 use anti_webui::core::view::TextSource;
 use anti_webui::prelude::*;
 use std::path::PathBuf;
 use std::rc::Rc;
 
-/// The colours are dark: Kernel always, Aero when the system prefers dark. The QML shell's
-/// `Scheme.dark` read the system alone, which gave Kernel light hover colours and dark ink on
+/// The colours are dark: Modus always, Aero when the system prefers dark. The QML shell's
+/// `Scheme.dark` read the system alone, which gave Modus light hover colours and dark ink on
 /// its dark panels when the system preferred light.
 pub fn dark_look() -> bool {
-    is_kernel() || dark()
+    is_modus() || dark()
 }
 
 /// The face of the text, with its fallback, as a font list.
@@ -54,7 +54,7 @@ pub fn font() -> FontFamily {
     FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
 }
 
-/// The face of the section titles (monospaced in Kernel), with the text's face as fallback.
+/// The face of the section titles (monospaced in Modus), with the text's face as fallback.
 pub fn heading_font() -> FontFamily {
     let t = theme();
     FontFamily(
@@ -66,7 +66,7 @@ pub fn heading_font() -> FontFamily {
     )
 }
 
-/// The face of the clock and its tooltip (monospaced in Kernel).
+/// The face of the clock and its tooltip (monospaced in Modus).
 pub fn clock_font() -> FontFamily {
     let t = theme();
     FontFamily(format!("{}, {}, {}", t.clock_family, t.font_family, t.font_fallback).into())

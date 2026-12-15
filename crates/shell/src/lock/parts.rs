@@ -327,9 +327,9 @@ const ROW_HOT_BORDER: Color = rgba(0xcfe9ffb3);
 /// The height of a row.
 const ROW_HEIGHT: f32 = 26.0;
 
-/// The text of the menu: dark on Aero's pale glass, the theme's on Kernel's menus.
+/// The text of the menu: dark on Aero's pale glass, the theme's on Modus's menus.
 pub fn logon_menu_text() -> Color {
-    if crate::theme::is_kernel() {
+    if crate::theme::is_modus() {
         scheme().text
     } else {
         MENU_TEXT
@@ -337,9 +337,9 @@ pub fn logon_menu_text() -> Color {
 }
 
 /// The box of the menu: pale glass with a dark outline in Aero, as Windows 7's log-on screen
-/// draws it; the theme's menus' in Kernel. A column; add the rows.
+/// draws it; the theme's menus' in Modus. A column; add the rows.
 pub fn logon_menu() -> Div {
-    if untrack(crate::theme::is_kernel) {
+    if untrack(crate::theme::is_modus) {
         return crate::ui::popup_frame().p(4.0_f32);
     }
     div()
@@ -381,8 +381,8 @@ pub fn logon_menu_row(
         .on_click(move |_| on_click())
         .dyn_style(move |s| {
             let hot = ui.hovered();
-            // Kernel: the theme's menu rows; Aero: Windows 7's light blue.
-            let (fill, border) = if crate::theme::is_kernel() {
+            // Modus: the theme's menu rows; Aero: Windows 7's light blue.
+            let (fill, border) = if crate::theme::is_modus() {
                 let c = scheme();
                 (c.hover, c.selection_border)
             } else {

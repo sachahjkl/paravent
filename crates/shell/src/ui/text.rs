@@ -20,14 +20,14 @@ pub fn label_text(label: impl IntoTextSource) -> Text {
     })
 }
 
-/// The title of a part of a popup or a page, in `menu_heading`; in Kernel, after a bar in the
+/// The title of a part of a popup or a page, in `menu_heading`; in Modus, after a bar in the
 /// accent colour. See [`section_title_with`].
 pub fn section_title(label: impl IntoTextSource) -> Div {
     section_title_with(label, || scheme().menu_heading, || theme().calendar_today)
 }
 
 /// The title of a part of a popup or a page, as the theme draws it. Aero: the words alone.
-/// Kernel: a short bar in `accent`, then the words in spaced, monospaced capitals. The words
+/// Modus: a short bar in `accent`, then the words in spaced, monospaced capitals. The words
 /// are `color`, in the small size; to change the size, add a later `dyn_style` that sets
 /// `text_size`.
 pub fn section_title_with(

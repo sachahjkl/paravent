@@ -11,7 +11,7 @@ use super::parts::{logon_button, logon_menu, logon_menu_row, power_split_button,
 use crate::paths::asset;
 use crate::power::{power_button_action, run_power};
 use crate::settings::{dark, settings};
-use crate::theme::{is_kernel, theme};
+use crate::theme::{is_modus, theme};
 use crate::ui::{dark_look, font, shadow_text, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -123,8 +123,8 @@ pub struct Account {
 
 /// The built-in wallpaper of the theme in use (Settings.qml `builtInWallpaper`).
 fn built_in_wallpaper() -> PathBuf {
-    if is_kernel() {
-        asset("kernel/wallpaper.svg")
+    if is_modus() {
+        asset("modus/wallpaper.svg")
     } else if dark() {
         asset("wallpaper-dark.svg")
     } else {

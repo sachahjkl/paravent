@@ -21,11 +21,11 @@
 # Everything but Nix is fetched by the script.
 #
 #   tools/screenshots.sh            # all of them, Aero, into assets/site
-#   THEME=all tools/screenshots.sh  # Aero, then Kernel (into assets/site/kernel): one session
+#   THEME=all tools/screenshots.sh  # Aero, then Modus (into assets/site/modus): one session
 #                                   # at a time
 #   KEEP=1 tools/screenshots.sh     # keep the session running at the end (THEME=all: the
-#                                   # Kernel one)
-#   THEME=kernel OUT=/tmp/k UNTIL=desktop tools/screenshots.sh
+#                                   # Modus one)
+#   THEME=modus OUT=/tmp/k UNTIL=desktop tools/screenshots.sh
 #                                   # another theme, into another folder, up to one picture
 #   SIDE=top tools/screenshots.sh   # the taskbar at the top (default: bottom)
 #
@@ -59,13 +59,13 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 theme="${THEME:-aero}"
-# The site takes the Kernel captures from assets/site/kernel.
+# The site takes the Modus captures from assets/site/modus.
 case "$theme" in
   aero) out="${OUT:-$repo/assets/site}" ;;
-  kernel) out="${OUT:-$repo/assets/site/kernel}" ;;
+  modus) out="${OUT:-$repo/assets/site/modus}" ;;
   all) ;;
   *)
-    printf 'THEME is aero, kernel or all, not %s\n' "$theme" >&2
+    printf 'THEME is aero, modus or all, not %s\n' "$theme" >&2
     exit 1
     ;;
 esac
@@ -93,8 +93,8 @@ if [ "$theme" = all ]; then
   # One session after the other: each takes room in /tmp, which is a small tmpfs. Only the
   # last one may stay up, or the two would run side by side.
   KEEP='' THEME=aero OUT="$base" bash "${BASH_SOURCE[0]}"
-  THEME=kernel OUT="$base/kernel" bash "${BASH_SOURCE[0]}"
-  sizes "$base" "$base/kernel"
+  THEME=modus OUT="$base/modus" bash "${BASH_SOURCE[0]}"
+  sizes "$base" "$base/modus"
   exit 0
 fi
 
@@ -736,9 +736,9 @@ geometry="$(xdotool getwindowgeometry --shell "$window")"
 eval "$geometry"
 say "nested window $window (${WIDTH}x${HEIGHT})"
 
-# The bar: 40 px in Aero, 32 in Kernel, at the bottom unless SIDE=top. bar_y is its middle;
+# The bar: 40 px in Aero, 32 in Modus, at the bottom unless SIDE=top. bar_y is its middle;
 # under a bar at the top, the windows open lower by its height (bar_above).
-if [ "$theme" = kernel ]; then bar_h=32; else bar_h=40; fi
+if [ "$theme" = modus ]; then bar_h=32; else bar_h=40; fi
 if [ "${SIDE:-bottom}" = top ]; then
   bar_y=$((bar_h / 2))
   bar_above=$bar_h
@@ -1024,7 +1024,7 @@ alive "menu open"
 
 say "a place under the pointer, in the user's tile"
 # The Start menu, 490 x 476 in both looks (measured on 16 Nov 2026), 2 px from the bar: under it
-# in Aero, over it in Kernel. Its places are counted from its bottom, where its list ends.
+# in Aero, over it in Modus. Its places are counted from its bottom, where its list ends.
 menu_h=476
 if [ "$bar_above" -gt 0 ]; then glass_top=$((bar_h + 2)); else glass_top=$((HEIGHT - bar_h - 2 - menu_h)); fi
 menu_left=2
@@ -1132,7 +1132,7 @@ alive "tray-overflow"
 say "the notification area menu"
 # A right click on the icon in the popover; the pointer then rests on the
 # menu, as a hand would.
-# The icon stands about 50 px above the bar in both looks (49 in Aero, 53 in Kernel).
+# The icon stands about 50 px above the bar in both looks (49 in Aero, 53 in Modus).
 if [ "$bar_above" -gt 0 ]; then icon_y=$((bar_h + 51)); else icon_y=$((HEIGHT - bar_h - 51)); fi
 xdotool mousemove --window "$window" $((arrow_x - 6)) $((icon_y + 6))
 settle 200 0
@@ -1283,7 +1283,7 @@ if box="$(red_box "$work/group-tabs-full.png")"; then
   # The frame's right edge and the middle of its caption, from the close button; the first
   # tab starts at the frame's left (the group has the size of the window it was dropped on:
   # 600 px of client) and is 220 px wide. groups.ts, themes/*/metrics.ts.
-  if [ "$theme" = kernel ]; then
+  if [ "$theme" = modus ]; then
     right=$((x1 + 2))
     caption_y=$(((y0 + y1) / 2))
     tab_x=$((right - 604 + 9 + 110))
@@ -1374,7 +1374,7 @@ say "GTK programs in the desktop's look"
 # GTK 4's GL renderer on a software GPU is slow and gains nothing here. No session bus: GTK 3
 # waited on it (portals, accessibility, its application name) past the step's bound, and the
 # factories need nothing from it.
-if [ "$theme" = kernel ]; then gtk_name=Kernel; else gtk_name=Aero; fi
+if [ "$theme" = modus ]; then gtk_name=Modus; else gtk_name=Aero; fi
 for program in "$gtk3_dev/bin/gtk3-widget-factory" "$gtk4_dev/bin/gtk4-widget-factory"; do
   env -u DBUS_SESSION_BUS_ADDRESS GTK_THEME="$gtk_name" GDK_BACKEND=wayland GSK_RENDERER=cairo \
     GDK_PIXBUF_MODULE_FILE="$pixbuf_loaders" GST_PLUGIN_SYSTEM_PATH_1_0="$gst_plugins" \

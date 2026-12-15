@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-look="kernel">
+<html lang="en" data-look="modus">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,8 +12,8 @@
 <meta property="og:title" content="Documentation: Paravent">
 <meta property="og:description" content="How to install, use, configure and develop Paravent, the desktop for the ShojiWM Wayland compositor.">
 <meta property="og:url" content="https://paravent.froment.software/docs/">
-<meta property="og:image" content="https://paravent.froment.software/shots/kernel/desktop.webp">
-<meta property="og:image:alt" content="The Paravent desktop in the Kernel theme">
+<meta property="og:image" content="https://paravent.froment.software/shots/modus/desktop.webp">
+<meta property="og:image:alt" content="The Paravent desktop in the Modus theme">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/logo.png">
@@ -105,7 +105,7 @@
   registered as a session. The branch carries what upstream does not have yet: the <code>ext-data-control-v1</code>
   global (clipboard history) and labels' <code>textShadow</code> (the caption titles).</li>
 <li><strong>A GPU driver with Vulkan or OpenGL.</strong> AntiWebUI renders with wgpu.</li>
-<li><strong>Fonts:</strong> Inter, else Noto Sans. The Kernel theme also uses JetBrainsMono Nerd Font
+<li><strong>Fonts:</strong> Inter, else Noto Sans. The Modus theme also uses JetBrainsMono Nerd Font
   (<code>JetBrainsMono NF</code>) for its titles and clock.</li>
 <li><strong>An icon theme</strong> with an <code>application-x-executable</code> icon, such as Adwaita or Papirus.</li>
 <li><strong>fd</strong>, for the files that the Start menu and the launcher find.</li>
@@ -278,7 +278,7 @@ Enable Flip 3D and virtual desktops in Window Placement to use their shortcuts.<
 <section aria-labelledby="themes">
 <h2 id="themes">Themes</h2>
 <p>Choose the theme in Control Panel › Appearance and Personalization › Light, dark and glass. The shell and the window frames change at once. The choice is
-  the <code>theme</code> key of <a href="#settings">settings.json</a>: <code>"aero"</code> or <code>"kernel"</code>.</p>
+  the <code>theme</code> key of <a href="#settings">settings.json</a>: <code>"aero"</code> or <code>"modus"</code>.</p>
 <h3>Aero</h3>
 <ul>
 <li>Windows 7's glass. The frame, the caption buttons and the title were measured pixel by pixel from Windows 7
@@ -291,7 +291,7 @@ Enable Flip 3D and virtual desktops in Window Placement to use their shortcuts.<
   fields.</li>
 <li>The taskbar is at the bottom of the screen, with the round orb.</li>
 </ul>
-<h3>Kernel</h3>
+<h3>Modus</h3>
 <ul>
 <li>A deep blue-black desk under a dotted grid.</li>
 <li>Steel-blue caption plates with a line of light and darkened edges, a dark outline, a red close button and vector
@@ -341,7 +341,7 @@ paravent-shell msg appearance toggle</code></pre>
 <h3 id="surfaces">Surfaces</h3>
 <dl class="terms">
 <dt>Taskbar</dt>
-<dd>The orb (Aero) or the launcher plate (Kernel), the program buttons, the notification area, the clock and the
+<dd>The orb (Aero) or the launcher plate (Modus), the program buttons, the notification area, the clock and the
   show-desktop strip. Every window of one program sits behind one button (<code>combineWindows</code>). Buttons show the
   icon alone by default (<code>taskbarCompact</code>). Pinned programs keep their button while closed. A middle click,
   <kbd>Ctrl</kbd>+click or <kbd>Shift</kbd>+click starts another instance. Progress, counts and urgency come from the
@@ -436,7 +436,7 @@ paravent-shell msg lock lock</code></pre>
 <div class="table-box"><table>
 <thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>theme</code></td><td><code>"aero"</code></td><td class="wrap-ok"><code>"aero"</code> or <code>"kernel"</code>.</td></tr>
+<tr><td><code>theme</code></td><td><code>"aero"</code></td><td class="wrap-ok"><code>"aero"</code> or <code>"modus"</code>.</td></tr>
 <tr><td><code>wallpaper</code></td><td><code>""</code></td><td class="wrap-ok">Absolute path of the desktop picture. <code>""</code>: the built-in picture.</td></tr>
 <tr><td><code>wallpaperPosition</code></td><td><code>"fill"</code></td><td class="wrap-ok"><code>fill</code>, <code>fit</code>, <code>stretch</code>, <code>tile</code> or <code>center</code>.</td></tr>
 <tr><td><code>slideshowFolder</code></td><td><code>""</code></td><td class="wrap-ok">Folder of the background slide show.</td></tr>
@@ -630,12 +630,12 @@ PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
 <tr><td><code>src/index.tsx</code></td><td class="wrap-ok">The entry point: environment, keys, the shell process, the blur, the snap preview, the composition of every window.</td></tr>
 <tr><td><code>src/window-manager.ts</code></td><td class="wrap-ok">The floating window manager and Aero Snap.</td></tr>
 <tr><td><code>src/groups.ts</code>, <code>src/themes/tabs.tsx</code></td><td class="wrap-ok">Window groups and their tab strip.</td></tr>
-<tr><td><code>src/themes/aero/</code>, <code>src/themes/kernel/</code></td><td class="wrap-ok">Each theme's frame: <code>metrics.ts</code> and <code>frame.tsx</code>.</td></tr>
+<tr><td><code>src/themes/aero/</code>, <code>src/themes/modus/</code></td><td class="wrap-ok">Each theme's frame: <code>metrics.ts</code> and <code>frame.tsx</code>.</td></tr>
 <tr><td><code>src/alt-tab.tsx</code>, <code>src/peek.tsx</code>, <code>src/zoom.tsx</code></td><td class="wrap-ok">Alt+Tab, Aero Peek and the socket, screen zoom.</td></tr>
 <tr><td><code>src/display.ts</code>, <code>src/programs.ts</code>, <code>src/shortcuts.ts</code></td><td class="wrap-ok">Screens, default programs, portal shortcuts.</td></tr>
 <tr><td><code>crates/shell/</code></td><td class="wrap-ok">The shell: <code>taskbar/</code>, <code>start_menu/</code>, <code>status/</code> (notification area), <code>desktop/</code>, <code>dialogs/</code>, <code>control_panel/</code>, <code>lock/</code>, <code>greeter/</code>, <code>ui/</code>, <code>settings.rs</code>, <code>ipc.rs</code>, <code>compositor.rs</code>, <code>fuzzy.rs</code>, <code>theme_values.rs</code>.</td></tr>
 <tr><td><code>shell/</code></td><td class="wrap-ok">The shell's pictures (<code>shell/assets</code>) and <code>gtk-switch.sh</code>, which moves GTK 3 to the light or dark variant of its theme.</td></tr>
-<tr><td><code>assets/</code></td><td class="wrap-ok">Frame shaders, caption buttons, the Kernel caption icons, the logo, the Hokum theme, the screenshots (<code>assets/site/</code>).</td></tr>
+<tr><td><code>assets/</code></td><td class="wrap-ok">Frame shaders, caption buttons, the Modus caption icons, the logo, the Hokum theme, the screenshots (<code>assets/site/</code>).</td></tr>
 <tr><td><code>portal/</code></td><td class="wrap-ok">The GlobalShortcuts portal, with its D-Bus and systemd files.</td></tr>
 <tr><td><code>nix/greeter.nix</code>, <code>tests/greeter.nix</code></td><td class="wrap-ok">The log-on screen module and its VM test.</td></tr>
 <tr><td><code>docs/aero-measurements.md</code></td><td class="wrap-ok">Every measured number of the Aero frame and its source.</td></tr>
@@ -676,15 +676,15 @@ PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
 <div class="table-box"><table>
 <thead><tr><th>Variable</th><th>Effect</th></tr></thead>
 <tbody>
-<tr><td><code>THEME</code></td><td class="wrap-ok">The theme of the session: <code>aero</code> (default), <code>kernel</code>, or <code>all</code> for one, then the other.</td></tr>
-<tr><td><code>OUT</code></td><td class="wrap-ok">The folder of the pictures. Default: <code>assets/site</code>, and <code>assets/site/kernel</code> for Kernel.</td></tr>
+<tr><td><code>THEME</code></td><td class="wrap-ok">The theme of the session: <code>aero</code> (default), <code>modus</code>, or <code>all</code> for one, then the other.</td></tr>
+<tr><td><code>OUT</code></td><td class="wrap-ok">The folder of the pictures. Default: <code>assets/site</code>, and <code>assets/site/modus</code> for Modus.</td></tr>
 <tr><td><code>UNTIL</code></td><td class="wrap-ok">Stop after the picture of that name, for example <code>desktop</code>.</td></tr>
 <tr><td><code>KEEP</code></td><td class="wrap-ok">If set, keep the session running at the end.</td></tr>
 <tr><td><code>SHOJIWM_FLAKE</code></td><td class="wrap-ok">Another ShojiWM flake, for example <code>path:/src/ShojiWM#default</code>.</td></tr>
 </tbody>
 </table></div>
 <pre><code>THEME=all tools/screenshots.sh
-THEME=kernel OUT=/tmp/k UNTIL=desktop tools/screenshots.sh</code></pre>
+THEME=modus OUT=/tmp/k UNTIL=desktop tools/screenshots.sh</code></pre>
 <p><code>tools/details.py</code> cuts the enlarged close-ups in <code>assets/site/details/</code>.
   <code>tools/compare.py</code> puts a reference next to a capture and prints the error per part of the frame; its output
   stays in <code>/tmp</code>. <code>tools/make-caption-svgs.py</code> draws the caption buttons from the measurements.</p>

@@ -160,23 +160,23 @@
             package = lib.mkOption {
               type = lib.types.nullOr lib.types.package;
               default = packages.gtk-theme;
-              defaultText = lib.literalMD "Paravent's `packages.gtk-theme` (Kernel, Aero and i3, light and dark)";
+              defaultText = lib.literalMD "Paravent's `packages.gtk-theme` (Modus, Aero and i3, light and dark)";
               description = "The package of the GTK themes, installed with the session; null for none, for themes installed otherwise.";
             };
 
             name = lib.mkOption {
               type = themeName;
-              default = cfg.gtkTheme.kernel.darkName;
-              defaultText = lib.literalExpression "config.services.paravent.gtkTheme.kernel.darkName";
+              default = cfg.gtkTheme.modus.darkName;
+              defaultText = lib.literalExpression "config.services.paravent.gtkTheme.modus.darkName";
               description = ''
                 The GTK theme the session's dconf profile chooses (the
-                desktop starts in the Kernel look). A value in the user's
+                desktop starts in the Modus look). A value in the user's
                 dconf database comes first; the shell writes one there when
                 the look or light and dark change.
               '';
             };
 
-            kernel = look "Kernel" "Kernel" "Kernel-dark";
+            modus = look "Modus" "Modus" "Modus-dark";
             aero = look "Aero" "Aero" "Aero-dark";
             i3 = look "i3" "Paravent-i3" "Paravent-i3-dark";
           };
@@ -283,7 +283,7 @@
                 if cfg.gtkTheme.enable
                 then
                   lib.concatMapStringsSep " " (look: "${look}:${cfg.gtkTheme.${look}.lightName}:${cfg.gtkTheme.${look}.darkName}")
-                  ["kernel" "aero" "i3"]
+                  ["modus" "aero" "i3"]
                 else "none";
               # ShojiWM's ScreenCast portal asks the shell's own dialog what
               # to share, instead of its built-in picker. A full path: the

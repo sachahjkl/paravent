@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-look="kernel">
+<html lang="en" data-look="modus">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,10 +12,10 @@
 <meta property="og:title" content="Paravent: A complete desktop environment">
 <meta property="og:description" content="A complete desktop environment">
 <meta property="og:url" content="https://paravent.froment.software/">
-<meta property="og:image" content="https://paravent.froment.software/shots/kernel/desktop.webp">
-<meta property="og:image:alt" content="The Paravent desktop in the Kernel theme">
+<meta property="og:image" content="https://paravent.froment.software/shots/modus/desktop.webp">
+<meta property="og:image:alt" content="The Paravent desktop in the Modus theme">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Paravent","applicationCategory":"OperatingSystem","operatingSystem":"Linux","url":"https://paravent.froment.software/","description":"A complete desktop environment","image":"https://paravent.froment.software/shots/kernel/desktop.webp","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Sacha Froment","url":"https://sacha.house/"},"publisher":{"@type":"Organization","name":"Froment Software","url":"https://froment.software/"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Paravent","applicationCategory":"OperatingSystem","operatingSystem":"Linux","url":"https://paravent.froment.software/","description":"A complete desktop environment","image":"https://paravent.froment.software/shots/modus/desktop.webp","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"author":{"@type":"Person","name":"Sacha Froment","url":"https://sacha.house/"},"publisher":{"@type":"Organization","name":"Froment Software","url":"https://froment.software/"}}</script>
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/logo.png">
 <link rel="apple-touch-icon" href="/logo.png">
@@ -45,8 +45,7 @@
 <section class="hero" aria-labelledby="title">
 <div class="hero-text">
 <h1 id="title">A complete desktop environment</h1>
-<p class="lead">Built on the <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> compositor, in two themes:
-  Kernel and Aero.</p>
+<p class="lead">Built on the <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> compositor, with Modus, Aero and i3 themes.</p>
 <div class="actions">
 <a class="button primary" href="/docs/#install">Install</a>
 <a class="button" href="/gallery/">See every screenshot</a>
@@ -56,14 +55,14 @@
 
 <div class="look-row">
 <div class="look-switch" role="group" aria-label="Theme of the screenshots" hidden>
-<button type="button" data-look="kernel" aria-pressed="true">Kernel</button>
+<button type="button" data-look="modus" aria-pressed="true">Modus</button>
 <button type="button" data-look="aero" aria-pressed="false">Aero</button>
 </div>
-<span>The screenshots on this page show the <strong data-look-label>Kernel</strong> theme.</span>
+<span>The screenshots on this page show the <strong data-look-label>Modus</strong> theme.</span>
 </div>
 
 <figure class="shot">
-<a href="/shots/kernel/desktop.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/desktop.avif"><img src="/shots/kernel/desktop.webp" data-kernel="/shots/kernel/desktop.webp" data-aero="/shots/desktop.webp" alt="The desktop: desktop icons, two windows in their frames, the CPU meter and clock gadgets, and the taskbar with the notification area and the clock" width="1280" height="800" fetchpriority="high"></picture></a>
+<a href="/shots/modus/desktop.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/desktop.avif"><img src="/shots/modus/desktop.webp" data-modus="/shots/modus/desktop.webp" data-aero="/shots/desktop.webp" alt="The desktop: desktop icons, two windows in their frames, the CPU meter and clock gadgets, and the taskbar with the notification area and the clock" width="1280" height="800" fetchpriority="high"></picture></a>
 <figcaption>The desktop, captured from a real session. Every picture on this site comes from
   <code>tools/screenshots.sh</code>, which runs the whole desktop on a machine with no display.</figcaption>
 </figure>
@@ -76,7 +75,7 @@
 <div class="feature-text">
 <h3 id="f-frames">Window frames and Aero Snap</h3>
 <p>The compositor draws every window's frame: a caption with its title and the minimise, maximise and close
-  buttons. In Aero, the caption is blurred glass; in Kernel, a steel-blue plate.</p>
+  buttons. In Aero, the caption is blurred glass; in Modus, a steel-blue plate.</p>
 <ul>
 <li>Every window floats. Drag one against an edge, or press <kbd>Super</kbd>+arrow, to snap it.</li>
 <li><kbd>Alt</kbd>+<kbd>Tab</kbd> shows live thumbnails of the windows.</li>
@@ -86,13 +85,13 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/snap.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/snap.avif"><img src="/shots/kernel/snap.webp" data-kernel="/shots/kernel/snap.webp" data-aero="/shots/snap.webp" alt="Aero Snap: a window dragged to the left edge, and the rectangle it will take" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/snap.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/snap.avif"><img src="/shots/modus/snap.webp" data-modus="/shots/modus/snap.webp" data-aero="/shots/snap.webp" alt="Aero Snap: a window dragged to the left edge, and the rectangle it will take" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>Aero Snap: the rectangle the window will take at the left edge.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/frames.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/frames.avif"><img src="/shots/kernel/frames.webp" data-kernel="/shots/kernel/frames.webp" data-aero="/shots/frames.webp" alt="Two window frames, the focused one in front" width="900" height="620" loading="lazy" decoding="async"></picture></a><figcaption>Frames</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/alt-tab.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/alt-tab.avif"><img src="/shots/kernel/alt-tab.webp" data-kernel="/shots/kernel/alt-tab.webp" data-aero="/shots/alt-tab.webp" alt="The Alt+Tab panel with live thumbnails" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Alt+Tab</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/peek.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/peek.avif"><img src="/shots/kernel/peek.webp" data-kernel="/shots/kernel/peek.webp" data-aero="/shots/peek.webp" alt="Aero Peek: the windows as outlines over the desktop" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Aero Peek</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/frames.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/frames.avif"><img src="/shots/modus/frames.webp" data-modus="/shots/modus/frames.webp" data-aero="/shots/frames.webp" alt="Two window frames, the focused one in front" width="900" height="620" loading="lazy" decoding="async"></picture></a><figcaption>Frames</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/alt-tab.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/alt-tab.avif"><img src="/shots/modus/alt-tab.webp" data-modus="/shots/modus/alt-tab.webp" data-aero="/shots/alt-tab.webp" alt="The Alt+Tab panel with live thumbnails" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Alt+Tab</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/peek.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/peek.avif"><img src="/shots/modus/peek.webp" data-modus="/shots/modus/peek.webp" data-aero="/shots/peek.webp" alt="Aero Peek: the windows as outlines over the desktop" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Aero Peek</figcaption></figure>
 </div>
 </div>
 </article>
@@ -110,11 +109,11 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/group-tabs.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/group-tabs.avif"><img src="/shots/kernel/group-tabs.webp" data-kernel="/shots/kernel/group-tabs.webp" data-aero="/shots/group-tabs.webp" alt="Two windows in one frame, as two tabs in the caption" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/group-tabs.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/group-tabs.avif"><img src="/shots/modus/group-tabs.webp" data-modus="/shots/modus/group-tabs.webp" data-aero="/shots/group-tabs.webp" alt="Two windows in one frame, as two tabs in the caption" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>Two windows in one frame, as tabs.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/group-ghost.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/group-ghost.avif"><img src="/shots/kernel/group-ghost.webp" data-kernel="/shots/kernel/group-ghost.webp" data-aero="/shots/group-ghost.webp" alt="A see-through window held over another window's caption, and the ghost tab that shows where it will go" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>The ghost tab</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/group-ghost.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/group-ghost.avif"><img src="/shots/modus/group-ghost.webp" data-modus="/shots/modus/group-ghost.webp" data-aero="/shots/group-ghost.webp" alt="A see-through window held over another window's caption, and the ghost tab that shows where it will go" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>The ghost tab</figcaption></figure>
 </div>
 </div>
 </article>
@@ -131,13 +130,13 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/start-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/start-menu.avif"><img src="/shots/kernel/start-menu.webp" data-kernel="/shots/kernel/start-menu.webp" data-aero="/shots/start-menu.webp" alt="The Start menu: pinned programs, the folders, the search box and the power button" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/start-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/start-menu.avif"><img src="/shots/modus/start-menu.webp" data-modus="/shots/modus/start-menu.webp" data-aero="/shots/start-menu.webp" alt="The Start menu: pinned programs, the folders, the search box and the power button" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>The Start menu.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/launcher-search.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/launcher-search.avif"><img src="/shots/kernel/launcher-search.webp" data-kernel="/shots/kernel/launcher-search.webp" data-aero="/shots/launcher-search.webp" alt="The launcher while typing, with the matched letters highlighted" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>The launcher</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/jump-list.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/jump-list.avif"><img src="/shots/kernel/jump-list.webp" data-kernel="/shots/kernel/jump-list.webp" data-aero="/shots/jump-list.webp" alt="A jump list with recent files" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>A jump list</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/taskbar-thumbnail.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/taskbar-thumbnail.avif"><img src="/shots/kernel/taskbar-thumbnail.webp" data-kernel="/shots/kernel/taskbar-thumbnail.webp" data-aero="/shots/taskbar-thumbnail.webp" alt="The windows behind a taskbar button, as cards" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Thumbnails</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/launcher-search.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/launcher-search.avif"><img src="/shots/modus/launcher-search.webp" data-modus="/shots/modus/launcher-search.webp" data-aero="/shots/launcher-search.webp" alt="The launcher while typing, with the matched letters highlighted" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>The launcher</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/jump-list.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/jump-list.avif"><img src="/shots/modus/jump-list.webp" data-modus="/shots/modus/jump-list.webp" data-aero="/shots/jump-list.webp" alt="A jump list with recent files" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>A jump list</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/taskbar-thumbnail.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/taskbar-thumbnail.avif"><img src="/shots/modus/taskbar-thumbnail.webp" data-modus="/shots/modus/taskbar-thumbnail.webp" data-aero="/shots/taskbar-thumbnail.webp" alt="The windows behind a taskbar button, as cards" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Thumbnails</figcaption></figure>
 </div>
 </div>
 </article>
@@ -156,16 +155,16 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/calendar.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/calendar.avif"><img src="/shots/kernel/calendar.webp" data-kernel="/shots/kernel/calendar.webp" data-aero="/shots/calendar.webp" alt="The calendar over the clock" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/calendar.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/calendar.avif"><img src="/shots/modus/calendar.webp" data-modus="/shots/modus/calendar.webp" data-aero="/shots/calendar.webp" alt="The calendar over the clock" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>The calendar over the clock.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/tray-network.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-network.avif"><img src="/shots/kernel/tray-network.webp" data-kernel="/shots/kernel/tray-network.webp" data-aero="/shots/tray-network.webp" alt="The network panel: the connection in use and the wireless networks in reach" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Network</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/tray-volume.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-volume.avif"><img src="/shots/kernel/tray-volume.webp" data-kernel="/shots/kernel/tray-volume.webp" data-aero="/shots/tray-volume.webp" alt="The volume panel: the output, its level and the mute button" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Volume</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/tray-bluetooth.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-bluetooth.avif"><img src="/shots/kernel/tray-bluetooth.webp" data-kernel="/shots/kernel/tray-bluetooth.webp" data-aero="/shots/tray-bluetooth.webp" alt="The Bluetooth panel: paired devices with their batteries, then the ones in reach" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Bluetooth</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/tray-notifications.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-notifications.avif"><img src="/shots/kernel/tray-notifications.webp" data-kernel="/shots/kernel/tray-notifications.webp" data-aero="/shots/tray-notifications.webp" alt="The notifications panel with three notifications" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Notifications</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/tray-action-center.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-action-center.avif"><img src="/shots/kernel/tray-action-center.webp" data-kernel="/shots/kernel/tray-action-center.webp" data-aero="/shots/tray-action-center.webp" alt="The Action Center: a service that failed and a disk almost full" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Action Center</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/tray-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/tray-menu.avif"><img src="/shots/kernel/tray-menu.webp" data-kernel="/shots/kernel/tray-menu.webp" data-aero="/shots/tray-menu.webp" alt="The menu of a notification-area item" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>A tray menu</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-network.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-network.avif"><img src="/shots/modus/tray-network.webp" data-modus="/shots/modus/tray-network.webp" data-aero="/shots/tray-network.webp" alt="The network panel: the connection in use and the wireless networks in reach" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Network</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-volume.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-volume.avif"><img src="/shots/modus/tray-volume.webp" data-modus="/shots/modus/tray-volume.webp" data-aero="/shots/tray-volume.webp" alt="The volume panel: the output, its level and the mute button" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Volume</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-bluetooth.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-bluetooth.avif"><img src="/shots/modus/tray-bluetooth.webp" data-modus="/shots/modus/tray-bluetooth.webp" data-aero="/shots/tray-bluetooth.webp" alt="The Bluetooth panel: paired devices with their batteries, then the ones in reach" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Bluetooth</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-notifications.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-notifications.avif"><img src="/shots/modus/tray-notifications.webp" data-modus="/shots/modus/tray-notifications.webp" data-aero="/shots/tray-notifications.webp" alt="The notifications panel with three notifications" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Notifications</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-action-center.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-action-center.avif"><img src="/shots/modus/tray-action-center.webp" data-modus="/shots/modus/tray-action-center.webp" data-aero="/shots/tray-action-center.webp" alt="The Action Center: a service that failed and a disk almost full" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Action Center</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/tray-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/tray-menu.avif"><img src="/shots/modus/tray-menu.webp" data-modus="/shots/modus/tray-menu.webp" data-aero="/shots/tray-menu.webp" alt="The menu of a notification-area item" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>A tray menu</figcaption></figure>
 </div>
 </div>
 </article>
@@ -183,7 +182,7 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/desktop-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/desktop-menu.avif"><img src="/shots/kernel/desktop-menu.webp" data-kernel="/shots/kernel/desktop-menu.webp" data-aero="/shots/desktop-menu.webp" alt="The desktop's menu with View open, and the desktop icons" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/desktop-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/desktop-menu.avif"><img src="/shots/modus/desktop-menu.webp" data-modus="/shots/modus/desktop-menu.webp" data-aero="/shots/desktop-menu.webp" alt="The desktop's menu with View open, and the desktop icons" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>The desktop's menu, with View open.</figcaption>
 </figure>
 </div>
@@ -202,13 +201,13 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/control-panel.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/control-panel.avif"><img src="/shots/kernel/control-panel.webp" data-kernel="/shots/kernel/control-panel.webp" data-aero="/shots/control-panel.webp" alt="The Control Panel's home page with its categories" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/control-panel.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel.avif"><img src="/shots/modus/control-panel.webp" data-modus="/shots/modus/control-panel.webp" data-aero="/shots/control-panel.webp" alt="The Control Panel's home page with its categories" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>The Control Panel's home page.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/control-panel-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/control-panel-dark.avif"><img src="/shots/kernel/control-panel-dark.webp" data-kernel="/shots/kernel/control-panel-dark.webp" data-aero="/shots/control-panel-dark.webp" alt="The Control Panel in dark" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Dark</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/control-panel-scroll.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/control-panel-scroll.avif"><img src="/shots/kernel/control-panel-scroll.webp" data-kernel="/shots/kernel/control-panel-scroll.webp" data-aero="/shots/control-panel-scroll.webp" alt="The Desktop Background page with its scroll bar" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Background</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/control-panel-lock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/control-panel-lock.avif"><img src="/shots/kernel/control-panel-lock.webp" data-kernel="/shots/kernel/control-panel-lock.webp" data-aero="/shots/control-panel-lock.webp" alt="The lock screen page of the Control Panel" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Lock screen</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/control-panel-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-dark.avif"><img src="/shots/modus/control-panel-dark.webp" data-modus="/shots/modus/control-panel-dark.webp" data-aero="/shots/control-panel-dark.webp" alt="The Control Panel in dark" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Dark</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/control-panel-scroll.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-scroll.avif"><img src="/shots/modus/control-panel-scroll.webp" data-modus="/shots/modus/control-panel-scroll.webp" data-aero="/shots/control-panel-scroll.webp" alt="The Desktop Background page with its scroll bar" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Background</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/control-panel-lock.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/control-panel-lock.avif"><img src="/shots/modus/control-panel-lock.webp" data-modus="/shots/modus/control-panel-lock.webp" data-aero="/shots/control-panel-lock.webp" alt="The lock screen page of the Control Panel" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Lock screen</figcaption></figure>
 </div>
 </div>
 </article>
@@ -224,20 +223,20 @@
 </div>
 <div>
 <figure class="shot">
-<a href="/shots/kernel/lock-screen.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/lock-screen.avif"><img src="/shots/kernel/lock-screen.webp" data-kernel="/shots/kernel/lock-screen.webp" data-aero="/shots/lock-screen.webp" alt="The lock screen: the clock, the account picture, the name and the password field" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<a href="/shots/modus/lock-screen.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/lock-screen.avif"><img src="/shots/modus/lock-screen.webp" data-modus="/shots/modus/lock-screen.webp" data-aero="/shots/lock-screen.webp" alt="The lock screen: the clock, the account picture, the name and the password field" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 <figcaption>The lock screen.</figcaption>
 </figure>
 <div class="more">
-<figure class="shot"><a href="/shots/kernel/lock-screen-wrong.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/lock-screen-wrong.avif"><img src="/shots/kernel/lock-screen-wrong.webp" data-kernel="/shots/kernel/lock-screen-wrong.webp" data-aero="/shots/lock-screen-wrong.webp" alt="The lock screen after a wrong password" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Wrong password</figcaption></figure>
-<figure class="shot"><a href="/shots/kernel/lock-screen-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/lock-screen-dark.avif"><img src="/shots/kernel/lock-screen-dark.webp" data-kernel="/shots/kernel/lock-screen-dark.webp" data-aero="/shots/lock-screen-dark.webp" alt="The lock screen in dark" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Dark</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/lock-screen-wrong.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/lock-screen-wrong.avif"><img src="/shots/modus/lock-screen-wrong.webp" data-modus="/shots/modus/lock-screen-wrong.webp" data-aero="/shots/lock-screen-wrong.webp" alt="The lock screen after a wrong password" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Wrong password</figcaption></figure>
+<figure class="shot"><a href="/shots/modus/lock-screen-dark.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/lock-screen-dark.avif"><img src="/shots/modus/lock-screen-dark.webp" data-modus="/shots/modus/lock-screen-dark.webp" data-aero="/shots/lock-screen-dark.webp" alt="The lock screen in dark" width="1280" height="800" loading="lazy" decoding="async"></picture></a><figcaption>Dark</figcaption></figure>
 </div>
 </div>
 </article>
 
 </div>
 
-<h2 id="themes">Two themes</h2>
-<p>Choose the theme in Control Panel › Appearance and Personalization. The change applies at once, window frames included.</p>
+<h2 id="themes">Appearance</h2>
+<p>Choose Modus, Aero or i3 in Control Panel › Appearance and Personalization. Mix styles for the frames, taskbar, Start menu, launcher, controls and applications.</p>
 <div class="compare">
 <div>
 <figure class="shot">
@@ -252,12 +251,12 @@
 <li>Light or dark, and a variant with square corners.</li>
 </ul>
 </div>
-<div class="kernel-col">
+<div class="modus-col">
 <figure class="shot">
-<a href="/shots/kernel/start-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/kernel/start-menu.avif"><img src="/shots/kernel/start-menu.webp" alt="The Start menu in the Kernel theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
-<figcaption><span class="tag kernel">Kernel</span>The Start menu.</figcaption>
+<a href="/shots/modus/start-menu.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/start-menu.avif"><img src="/shots/modus/start-menu.webp" alt="The Start menu in the Modus theme" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
+<figcaption><span class="tag modus">Modus</span>The Start menu.</figcaption>
 </figure>
-<h3>Kernel</h3>
+<h3>Modus</h3>
 <ul>
 <li>A deep blue-black desk under a dotted grid.</li>
 <li>Steel-blue caption plates with a line of light and darkened edges, a red close button, vector icons.</li>

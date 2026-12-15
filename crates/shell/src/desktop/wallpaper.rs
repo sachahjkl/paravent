@@ -2,13 +2,13 @@
 //! Desktop Background (QML `Slideshow`).
 //!
 //! The picture is the one chosen in the Control Panel, else the theme's built-in one (Settings.qml
-//! `builtInWallpaper`): Aero's, lighter or darker with the system, or Kernel's dark desk under a
+//! `builtInWallpaper`): Aero's, lighter or darker with the system, or Modus's dark desk under a
 //! grid of dots. It is placed as the "Picture position" says: fill, fit, stretch, tile or center.
 
 use crate::background::off_thread_in;
 use crate::paths::asset;
 use crate::settings::{change, dark, settings};
-use crate::theme::is_kernel;
+use crate::theme::is_modus;
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::path::PathBuf;
@@ -23,8 +23,8 @@ const SLIDE_SUFFIXES: &[&str] = &["jpg", "jpeg", "png", "webp"];
 
 /// The theme's own picture.
 pub fn built_in() -> PathBuf {
-    if is_kernel() {
-        asset("kernel/wallpaper.svg")
+    if is_modus() {
+        asset("modus/wallpaper.svg")
     } else if dark() {
         asset("wallpaper-dark.svg")
     } else {

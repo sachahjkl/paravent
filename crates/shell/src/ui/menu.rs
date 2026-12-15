@@ -624,7 +624,7 @@ pub struct RowLook {
 const DESCRIPTION_GAP: f32 = 10.0;
 
 /// The highlight behind the letters a search matched: a warm yellow, and dark letters on it, so
-/// that it reads on the light rows of Aero and on the dark ones of Kernel alike.
+/// that it reads on the light rows of Aero and on the dark ones of Modus alike.
 pub const MATCH: Color = rgb(0xffd54a);
 pub const MATCH_TEXT: Color = rgb(0x1f1a05);
 

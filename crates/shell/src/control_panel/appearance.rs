@@ -4,7 +4,7 @@ use crate::theme::{corner, scheme};
 use crate::ui::{cp_button, cp_combo, label_text, vertical_gradient};
 use anti_webui::prelude::*;
 
-const LOOKS: [Look; 3] = [Look::Aero, Look::Kernel, Look::I3];
+const LOOKS: [Look; 3] = [Look::Aero, Look::Modus, Look::I3];
 const PARTS: [(Part, &str); 6] = [
     (Part::Frames, "Window frames"),
     (Part::Bar, "Taskbar"),
@@ -157,7 +157,7 @@ fn preview(look: Look) -> Div {
                     .child(div().size(7.0).rounded(3.5_f32).bg(rgb(0x78bcea)))
                     .child(div().w(14.0).h(5.0).rounded(1.0_f32).bg(rgb(0x608bb2))),
             ),
-        Look::Kernel => desktop
+        Look::Modus => desktop
             .bg(rgb(0x0d1521))
             .child(
                 preview_window(54.0, 32.0, 0x59748d, 0x172433, 0.0)

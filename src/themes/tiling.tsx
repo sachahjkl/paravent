@@ -15,7 +15,7 @@ import { stripLayout } from "../groups";
 import { highlightShadow } from "../highlight";
 import { WIN_MAXIMIZED, WIN_RECT, WIN_TILED } from "../window-manager";
 import { I3_METRICS, tilingColors, type TilingState } from "./choice";
-import { KFONT_TITLE } from "./kernel/metrics";
+import { KFONT_TITLE } from "./modus/metrics";
 import type { TabOptions } from "./tabs";
 
 export const WIN_URGENT = createWindowState<boolean>("paravent.tiling.urgent", {

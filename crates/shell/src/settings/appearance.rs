@@ -5,7 +5,7 @@ use serde_json::Value;
 pub enum Look {
     Aero,
     #[default]
-    Kernel,
+    Modus,
     I3,
 }
 
@@ -13,7 +13,7 @@ impl Look {
     pub fn label(self) -> &'static str {
         match self {
             Self::Aero => "Aero",
-            Self::Kernel => "Kernel",
+            Self::Modus => "Modus",
             Self::I3 => "i3",
         }
     }
@@ -21,13 +21,13 @@ impl Look {
     pub fn key(self) -> &'static str {
         match self {
             Self::Aero => "aero",
-            Self::Kernel => "kernel",
+            Self::Modus => "modus",
             Self::I3 => "i3",
         }
     }
 
     pub(super) fn parse(value: &Value) -> Option<Self> {
-        [Self::Aero, Self::Kernel, Self::I3]
+        [Self::Aero, Self::Modus, Self::I3]
             .into_iter()
             .find(|look| value == look.key())
     }
@@ -128,16 +128,16 @@ mod tests {
     fn mode_defaults_do_not_replace_explicit_styles() {
         let mut s = Settings::from_json(&json!({
             "theme": "aero", "tiling": true,
-            "appearance": {"frames": "kernel", "launcher": "i3", "bar": "unknown"}
+            "appearance": {"frames": "modus", "launcher": "i3", "bar": "unknown"}
         }));
-        assert_eq!(s.look(Part::Frames), Look::Kernel);
+        assert_eq!(s.look(Part::Frames), Look::Modus);
         assert_eq!(s.look(Part::Bar), Look::I3);
         assert_eq!(s.look(Part::Start), Look::Aero);
         s.tiling = false;
         let restored = Settings::from_json(&s.to_json());
         assert_eq!(restored.look(Part::Bar), Look::Aero);
         assert_eq!(restored.look(Part::Launcher), Look::I3);
-        assert_eq!(restored.look(Part::Frames), Look::Kernel);
+        assert_eq!(restored.look(Part::Frames), Look::Modus);
     }
 
     #[test]

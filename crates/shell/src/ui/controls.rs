@@ -7,7 +7,7 @@
 
 use super::gradient::vertical_gradient;
 use super::{dark_look, font, ink_asset, label_text, lighter};
-use crate::theme::{button_radius, corner, field_radius, is_kernel, scheme, theme};
+use crate::theme::{button_radius, corner, field_radius, is_modus, scheme, theme};
 use crate::ui::glyph;
 use anti_webui::prelude::*;
 use std::cell::Cell;
@@ -403,7 +403,7 @@ fn link_with(
             let rest = tint();
             let colour = if !ui.hovered() {
                 rest
-            } else if is_kernel() {
+            } else if is_modus() {
                 lighter(rest, 1.35)
             } else if dark_look() {
                 LINK_HOT_DARK

@@ -317,7 +317,7 @@ pub const TASKS: &[Task] = &[
     Task {
         text: "Choose a look",
         page: "appearance",
-        words: "appearance preset theme aero kernel i3 frames taskbar start launcher controls applications colors",
+        words: "appearance preset theme aero modus i3 frames taskbar start launcher controls applications colors",
     },
     Task {
         text: "Choose light or dark",

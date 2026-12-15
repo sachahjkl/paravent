@@ -1,8 +1,8 @@
 /**
- * The window frame of the Kernel theme (metrics.ts says what it is).
+ * The window frame of the Modus theme (metrics.ts says what it is).
  *
- * `assets/kernel/frame.frag` paints the frame: the outer line, the tinted line,
- * the caption plate. The caption buttons are plates of `assets/kernel/plate.frag`
+ * `assets/modus/frame.frag` paints the frame: the outer line, the tinted line,
+ * the caption plate. The caption buttons are plates of `assets/modus/plate.frag`
  * with vector icons over them: the close button always red, the others clear
  * until the pointer is on them. An unfocused window takes the same drawing in
  * slate, its title and its icons dimmed.
@@ -64,7 +64,7 @@ export const KTAB: TabStyle = {
   fontFamily: KFONT_TITLE,
   fontSize: 12,
   radius: 0,
-  closeIcon: "./assets/kernel/caption/close.svg",
+  closeIcon: "./assets/modus/caption/close.svg",
   closeHover: KCOLOR.closeBottom,
   closePlate: (hover, pressed) => closePlate(hover, pressed),
   tooltip: (text) => <Tooltip text={text} />,
@@ -90,7 +90,7 @@ function closePlate(
       ? clear
       : colour(pressed() ? KCOLOR.closeTop : KCOLOR.closeBottomHover),
   );
-  return paintShader("./assets/kernel/plate.frag", {
+  return paintShader("./assets/modus/plate.frag", {
     uniforms: {
       top: [0, 1, 2, 3].map((i) =>
         computed(() => top()[i]),
@@ -182,7 +182,7 @@ const CaptionButton = ({
   const live = computed(() => usable() && focused());
   const src = computed(
     () =>
-      `./assets/kernel/caption/${typeof kind === "string" ? kind : kind()}.svg`,
+      `./assets/modus/caption/${typeof kind === "string" ? kind : kind()}.svg`,
   );
   // close: red, lighter under the pointer, its gradient upside down when held; inactive: a muted red.
   // the others: clear, a pale plate under the pointer, a dark one when held.
@@ -222,7 +222,7 @@ const CaptionButton = ({
     }
     return colour(hover() ? "#ffffff0a" : "#00000000");
   });
-  const plate = paintShader("./assets/kernel/plate.frag", {
+  const plate = paintShader("./assets/modus/plate.frag", {
     uniforms: {
       top: [0, 1, 2, 3].map((i) =>
         computed(() => top()[i]),
@@ -294,7 +294,7 @@ const CaptionButton = ({
   );
 };
 
-export function kernelFrame(
+export function modusFrame(
   window: WaylandWindow,
   options: FrameOptions,
 ): CompositionRenderable {
@@ -313,7 +313,7 @@ export function kernelFrame(
   const outer = computed(() => (maximized() ? 0 : 1));
   const buttonHeight = computed(() => caption() - outer() - 1);
 
-  const paint = paintShader("./assets/kernel/frame.frag", {
+  const paint = paintShader("./assets/modus/frame.frag", {
     uniforms: {
       radius: computed(() => (maximized() ? 0 : KFRAME.radius)),
       caption_h: caption,

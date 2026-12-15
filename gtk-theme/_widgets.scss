@@ -3,7 +3,7 @@
 // replaces, so the later one wins. Everything not here stays Adwaita's.
 //
 // $gtk (3 or 4), $variant and the palette ($look and the plate, caption, tab and scroll
-// tokens) come from the entry file and _kernel.scss or _aero.scss.
+// tokens) come from the entry file and _modus.scss or _aero.scss.
 
 // ----- scroll bars ---------------------------------------------------------------------------
 //
@@ -148,7 +148,7 @@ scrollbar {
 
 // ----- header bars ---------------------------------------------------------------------------
 //
-// The caption plate of the look's window frame (Kernel: assets/kernel/frame.frag).
+// The caption plate of the look's window frame (Modus: assets/modus/frame.frag).
 
 headerbar,
 .titlebar:not(headerbar) {
@@ -235,7 +235,7 @@ headerbar,
 
 // ----- notebook tabs -------------------------------------------------------------------------
 //
-// Kernel: flat tabs, the shown one a plate of the page's colour outlined on its top and sides
+// Modus: flat tabs, the shown one a plate of the page's colour outlined on its top and sides
 // (src/themes/tabs.tsx, KCOLOR.tabShown). Aero: Windows 7 property-sheet tabs. Both open
 // towards the page, so the shown tab joins it.
 

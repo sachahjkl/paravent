@@ -18,7 +18,7 @@ use super::frame::{button_band, dialog_frame, dialog_page};
 use super::screen_or_primary;
 use crate::apps::{entry_for, icon_for};
 use crate::ipc::Reply;
-use crate::theme::{corner, is_kernel, scheme, theme};
+use crate::theme::{corner, is_modus, scheme, theme};
 use crate::ui::{
     aero_scroll, cp_button, cp_default_button, dark_look, font, shell_icon, shell_tooltip,
     vertical_gradient,
@@ -71,12 +71,12 @@ const PICTURE_BACK_LIGHT: Color = rgba(0x0000001f);
 /// The line inside the card that has the keyboard, as a button's.
 const FOCUS_LINE_DARK: Color = rgba(0xffffff99);
 const FOCUS_LINE_LIGHT: Color = rgba(0x00000099);
-/// The tabs: the strip's height, an Aero tab's height when chosen and when not, Kernel's bar
+/// The tabs: the strip's height, an Aero tab's height when chosen and when not, Modus's bar
 /// under the chosen tab.
 const TAB_STRIP_HEIGHT: f32 = 26.0;
 const TAB_HEIGHT: f32 = 24.0;
 const TAB_HEIGHT_BACK: f32 = 21.0;
-const KERNEL_TAB_BAR: f32 = 2.0;
+const MODUS_TAB_BAR: f32 = 2.0;
 /// The band of buttons and the line along its top, as "Shut Down Windows" has them.
 const BAND_DARK: Color = rgb(0x1a232c);
 const BAND_LIGHT: Color = rgb(0xf0f0f0);
@@ -549,7 +549,7 @@ fn header(app_id: String) -> Div {
 
 // ----- the tabs ----------------------------------------------------------------------------------
 
-/// The two tabs over the panel. Kernel's are flat, the chosen one marked by a bar under it;
+/// The two tabs over the panel. Modus's are flat, the chosen one marked by a bar under it;
 /// Aero's are a property sheet's, the chosen one taller and joined to the panel.
 fn tab_strip(state: State, keys: NodeRef) -> Div {
     div()
@@ -560,7 +560,7 @@ fn tab_strip(state: State, keys: NodeRef) -> Div {
         .flex_row()
         .items_end()
         .h(TAB_STRIP_HEIGHT)
-        .dyn_style(|s| s.pl(if is_kernel() { 0.0 } else { 4.0_f32 }))
+        .dyn_style(|s| s.pl(if is_modus() { 0.0 } else { 4.0_f32 }))
         .child(tab_button(state, Tab::Screens, "Screens", keys))
         .child(tab_button(state, Tab::Windows, "Windows", keys))
 }
@@ -585,15 +585,15 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
                 s.hidden()
             }
         });
-    let kernel_bar = div()
+    let modus_bar = div()
         .absolute()
         .left(0.0)
         .right(0.0)
         .bottom(0.0)
-        .h(KERNEL_TAB_BAR)
+        .h(MODUS_TAB_BAR)
         .dyn_style(move |s| {
             let s = s.bg(scheme().selection_border);
-            if is_kernel() && on() { s } else { s.hidden() }
+            if is_modus() && on() { s } else { s.hidden() }
         });
     div()
         .relative()
@@ -618,7 +618,7 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
         })
         .fill(move || {
             let c = scheme();
-            let [top, bottom] = if is_kernel() {
+            let [top, bottom] = if is_modus() {
                 let flat = if on() {
                     c.page
                 } else if ui.hovered() {
@@ -639,7 +639,7 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
         .dyn_style(move |s| {
             let c = scheme();
             let chosen = on();
-            if is_kernel() {
+            if is_modus() {
                 s.h(TAB_STRIP_HEIGHT)
                     .mb(0.0)
                     .border_color(Color::TRANSPARENT)
@@ -656,7 +656,7 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
             }
         })
         .child(text(label))
-        .child(kernel_bar)
+        .child(modus_bar)
         .child(focus_line)
 }
 

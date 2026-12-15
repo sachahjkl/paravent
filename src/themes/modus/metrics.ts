@@ -1,5 +1,5 @@
 /**
- * The Kernel theme: a dark desk of deep blue-black, frames with a caption
+ * The Modus theme: a dark desk of deep blue-black, frames with a caption
  * plate in a gradient from steel blue to night blue, a dark outer line and a
  * line of the caption's tint inside it, crisp vector icons, a monospaced title.
  * Every size and colour of its frame.
@@ -13,7 +13,7 @@ export const KFRAME = {
   /** Left, right and bottom: the dark outer line and the tinted line inside it. */
   border: 2,
   borderMaximized: 0,
-  /** Square corners, top and bottom: Kernel draws no rounded frame. */
+  /** Square corners, top and bottom: Modus draws no rounded frame. */
   radius: 0,
   /** A caption button: as tall as the plate under the frame's line, this wide. */
   buttonWidth: 40,
@@ -26,7 +26,7 @@ export const KFRAME = {
   fontSize: 12.5,
 } as const;
 
-export const KERNEL_METRICS = {
+export const MODUS_METRICS = {
   caption: KFRAME.caption,
   captionMaximized: KFRAME.captionMaximized,
   border: KFRAME.border,

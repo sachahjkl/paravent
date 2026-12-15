@@ -26,14 +26,14 @@ a real GPU by these passes.
   white. The navy and cyan in the author's screenshot are those alphas seen
   over a blue wallpaper; never copy them as opaque colours.
 - **No "modern" flat style.** The owner rejected it twice. A square variant
-  of Aero exists (`squareCorners`); Kernel is a separate theme with its own
+  of Aero exists (`squareCorners`); Modus is a separate theme with its own
   identity, not a flattened Aero.
 
 ## What remains, in priority order
 
 1. **Look at all of it on a real GPU.** Colours, blur, animation speed and
    input have never been seen outside llvmpipe, in either theme.
-2. **The Kernel screenshots.** `THEME=kernel OUT=assets/site/kernel
+2. **The Modus screenshots.** `THEME=modus OUT=assets/site/modus
 tools/screenshots.sh`; the site and the README use them.
 3. **Live taskbar thumbnails.** The shell asks for a capture of each window
    (`crates/shell/src/taskbar/thumbnails.rs`). In the headless session no
@@ -93,9 +93,9 @@ built-in look, so grep for `shader` after a change to `assets/*.frag`.
 ## Taking captures, and comparing
 
 ```sh
-# the whole headless session, Aero then Kernel
+# the whole headless session, Aero then Modus
 tools/screenshots.sh
-THEME=kernel OUT=assets/site/kernel tools/screenshots.sh
+THEME=modus OUT=assets/site/modus tools/screenshots.sh
 
 # the zoomed crops of one capture
 python3 -I tools/details.py assets/site/desktop.webp assets/site/details \

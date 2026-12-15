@@ -1,4 +1,4 @@
-// A caption button's plate in the Kernel theme: a gradient from top to bottom, a
+// A caption button's plate in the Modus theme: a gradient from top to bottom, a
 // fine line of light along its top, and a dark seam on its left that parts it
 // from what is before it.
 

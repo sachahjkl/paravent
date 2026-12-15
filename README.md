@@ -9,8 +9,7 @@ A complete desktop environment
 Paravent is built on [ShojiWM](https://github.com/bea4dev/ShojiWM). It gives the
 compositor window frames and window groups, a taskbar, a Start
 menu, a notification area, a Control Panel, a lock screen and a log-on screen,
-in two themes: **Kernel** (the default) and **Aero** (pale glass that blurs
-what is behind it).
+in three themes: **Modus** (the default), **Aero** and **i3**.
 
 It has three parts:
 
@@ -35,7 +34,7 @@ the NixOS snowflake (see "Licence").
 
 |                           |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Two themes**            | Control Panel, Appearance and Personalization: **Aero**, Windows 7's glass, or **Kernel**: a deep blue-black desk under a dotted grid, steel-blue caption plates with a line of light and darkened edges, a red close button and vector caption icons, titles in JetBrains Mono, a thin bar at the top of the screen with a launcher plate, flat buttons and a monospaced clock, section titles in monospaced spaced capitals after an accent bar, and the Control Panel's categories each in its own colour. The change applies at once, frames included.                                                                                                                                                                                                                                                        |
+| **Appearance**            | Choose Modus, Aero or i3 in the Control Panel. Set the style of window frames, taskbar, Start menu, launcher, controls and applications separately. Tiling uses the i3 bar and frames by default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Glass window frames**   | In Aero, the compositor blurs what is behind the caption bar, the taskbar and the menus, at the strength the Control Panel sets (Clear to Frosted), and tints the caption bar blue-grey. A drawn sheen lies over the blur. The focused window has a stronger tint, a lighter outline and a deeper shadow. All four corners are rounded, 8 px (square in the square variant, which squares the menus, buttons and fields too). The lines round it are translucent black and white, so they take the colour of what is behind. The glass takes a colour from a palette of fifteen, at an intensity you set, as Windows 7's Window Color does.                                                                                                                                                                       |
 | **Window groups**         | Drop a window's caption on another window's caption: it becomes a tab of that window's frame, as in a browser. While you drag, the window turns see-through and a ghost tab shows where it will go. Click a tab to show its window; drag it along the strip to move it, out of the strip to take the window out; its × closes it. `Super`+`Ctrl`+`Left`/`Right` changes tab, `Super`+`Ctrl`+`Down` takes the shown one out. The taskbar still lists every window, and choosing one shows its tab. Ghostty gets our frame, and its new-tab key (`Ctrl`+`Shift`+`T`, set to a new window) opens a tab of the window it was pressed in.                                                                                                                                                                              |
 | **Caption buttons**       | Minimise, maximise or restore, and a wider close button. Each one lights up under the pointer; the close button glows red. A label appears when the pointer rests on one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -44,7 +43,7 @@ the NixOS snowflake (see "Licence").
 | **Alt+Tab**               | A panel of live thumbnails over the desktop, each with its window's title. Tab, the arrow keys and the pointer pick a window.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Aero Snap**             | Drag a window against the top, left or right edge, or hold `Super` and press an arrow key. While you drag, a rectangle shows the place the window will take.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Double click**          | On the caption bar: maximise, and again to restore.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **Taskbar**               | The orb (Aero) or the launcher plate (Kernel), buttons that fill its height (icons alone by default, as Windows 7 does; labels in the Control Panel), the notification area, the clock over the full date, and the show-desktop button at the far end. Aero puts it at the bottom, Kernel at the top. Auto-hide slides it away to a 2 px line that brings it back, and keeps it up while one of its menus is open.                                                                                                                                                                                                                                                                                                                                                                                                |
+| **Taskbar**               | The orb (Aero) or the launcher plate (Modus), buttons that fill its height (icons alone by default, as Windows 7 does; labels in the Control Panel), the notification area, the clock over the full date, and the show-desktop button at the far end. Aero puts it at the bottom, Modus at the top. Auto-hide slides it away to a 2 px line that brings it back, and keeps it up while one of its menus is open.                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Sticky notes**          | Desktop menu, New, Sticky Note: a yellow note on the desktop to type in, moved by its band, sized by its corner, with + for another and × to remove it. Each note is a text file in `~/Notes`. The layout is kept in `~/.local/state/paravent/notes-layout`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Gadgets**               | Choose CPU Meter, Clock, Calendar, Disk space, Network, Now playing, Photos, Countdown, Weather or Headlines in Desktop Gadgets. Drag each gadget to place it. Weather uses Open-Meteo with coordinates you enter. Headlines reads an HTTPS RSS or Atom feed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Desktop icons**         | The Recycle Bin and everything in the desktop folder. Drag an icon anywhere, on any screen; View → Align icons to grid snaps it to a cell, Auto arrange icons fills each screen's columns in sort order. The icons of a screen that is not connected show on the main one and go back when it returns. Click to pick, Ctrl+click or drag a box for several, double click to open; a `.desktop` file is a shortcut with the arrow. Right click an icon to open, delete or rename it; right click the desktop for View, Sort by, Refresh, New folder or text document, a terminal there, and Personalize. Computer, your files and the Control Panel can stand beside the Recycle Bin; Computer does by default.                                                                                                    |
@@ -101,8 +100,8 @@ Every picture here is a capture of this configuration running. None is drawn
 or mocked up. `tools/screenshots.sh` makes them on a machine with no display:
 ShojiWM's nested backend inside an X server with no screen, Mesa rendering in
 software, and the keys and the pointer driven by xdotool. The Aero captures
-are in `assets/site/`, the Kernel captures under the same names in
-`assets/site/kernel/`. The [gallery](https://paravent.froment.software/gallery/)
+are in `assets/site/`, the Modus captures under the same names in
+`assets/site/modus/`. The [gallery](https://paravent.froment.software/gallery/)
 shows them all.
 
 The pictures are not in the history of `main`: they are the branch `site-shots`, one commit
@@ -117,9 +116,9 @@ combined button for the two `foot` windows, the pinned `footclient` as an
 icon alone since none of its windows is open, the notification area and the
 clock.
 
-![The desktop in the Kernel theme](https://paravent.froment.software/shots/kernel/desktop.webp)
+![The desktop in the Modus theme](https://paravent.froment.software/shots/modus/desktop.webp)
 
-The same session in the Kernel theme: the bar at the top, the steel-blue
+The same session in the Modus theme: the bar at the top, the steel-blue
 caption plates, the dotted desk.
 
 ![Two window frames](https://paravent.froment.software/shots/frames.webp)
@@ -197,9 +196,9 @@ Alt+Tab: a panel of live thumbnails, the selected window lit.
 
 The Control Panel's home page.
 
-![The Control Panel in the Kernel theme](https://paravent.froment.software/shots/kernel/control-panel.webp)
+![The Control Panel in the Modus theme](https://paravent.froment.software/shots/modus/control-panel.webp)
 
-The same page in Kernel: each category in its own colour.
+The same page in Modus: each category in its own colour.
 
 ![The Control Panel in dark](https://paravent.froment.software/shots/control-panel-dark.webp)
 
@@ -262,7 +261,7 @@ the resting gradient.
   configuration starts it.
 - **A GPU driver with Vulkan or OpenGL**: AntiWebUI renders with wgpu.
 - **Fonts.** The text is set in **Inter**, and falls back to Noto Sans. The
-  Kernel theme sets its titles and clock in **JetBrainsMono Nerd Font**
+  Modus theme sets its titles and clock in **JetBrainsMono Nerd Font**
   (`JetBrainsMono NF`).
 - **An icon theme** with an `application-x-executable` icon, such as
   **Adwaita** or **Papirus**. Window and taskbar icons come from it.
@@ -348,7 +347,7 @@ The log-on screen repeats held keys at 50 keys per second after 200 ms.
 Set `keyboard.repeatRate` and `keyboard.repeatDelay` to change those values.
 The lock screen uses the active session's key repeat settings.
 
-After login, a cat chases a paper plane across the Kernel background beside
+After login, a cat chases a paper plane across the Modus background beside
 a short fact in French. The animation uses the Linux console framebuffer
 (`/dev/fb0`, XRGB8888). It stops when the desktop takes the display, you
 switch terminals, or 30 seconds pass. The session starts independently.
@@ -546,8 +545,8 @@ The Control Panel's pages are `appearance`, `background`, `display`,
 | File                                            | What it holds                                                                                                                                               |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/index.tsx`                                 | The entry point: environment, keys, the shell process, the blur, the snap preview, and the composition of every window.                                     |
-| `src/themes/choice.ts`, `src/themes/frames.tsx` | The theme chosen in the Control Panel (Aero or Kernel), the room each theme's frame takes, and the frame each window gets.                                  |
-| `src/themes/aero/`, `src/themes/kernel/`        | Each theme's frame: `metrics.ts` (every size and colour), `frame.tsx` (the caption, its buttons and labels).                                                |
+| `src/themes/choice.ts`, `src/themes/frames.tsx` | Select the window frame and measure the space it needs for Modus, Aero and i3.                                                                              |
+| `src/themes/aero/`, `src/themes/modus/`         | Each theme's frame: `metrics.ts` (every size and colour), `frame.tsx` (the caption, its buttons and labels).                                                |
 | `src/themes/tabs.tsx`                           | The tab strip of a group's caption, in the theme's style, with the ghost tab of a drop.                                                                     |
 | `src/groups.ts`                                 | Window groups: the windows of each group, the one shown, the tab layout, the programs whose new windows open as tabs.                                       |
 | `src/window-manager.ts`                         | The floating window manager: placement, move, resize, maximise, minimise, fullscreen, double click, and Aero Snap.                                          |
@@ -572,7 +571,7 @@ The Control Panel's pages are `appearance`, `background`, `display`,
 | `shell/assets/`                                 | The shell's pictures: the orb, the place icons, the account tile, the wallpapers, and the colour icons (Oxygen, LGPL-3.0, built by `tools/fetch-icons.sh`). |
 | `shell/gtk-switch.sh`                           | Moves GTK 3 to the light or dark variant of the theme in use.                                                                                               |
 | `portal/`                                       | The GlobalShortcuts portal service (Rust), with its D-Bus and systemd files in `portal/data`.                                                               |
-| `assets/frame.frag`, `assets/kernel/`           | The paint shaders that draw the Aero frame and the Kernel plate, and Kernel's caption icons.                                                                |
+| `assets/frame.frag`, `assets/modus/`            | The paint shaders that draw the Aero frame and the Modus plate, and Modus's caption icons.                                                                  |
 | `assets/caption/*.svg`                          | The Aero caption buttons, one file per state, drawn at their exact pixel size.                                                                              |
 | `assets/layer-mask.frag`                        | Clips the blur behind a panel to the shape the panel draws.                                                                                                 |
 | `docs/aero-measurements.md`                     | Every measured number, and the reference screenshot each came from.                                                                                         |
@@ -619,11 +618,11 @@ The Control Panel's pages are `appearance`, `background`, `display`,
   `~/.config/hokum/config.kdl` with
   `theme "~/.config/shojiwm/assets/hokum/aero.kdl"`, and put the cards over
   the notification area with `behaviour { position "bottom-right" }`.
-- **GTK theme:** the themes Kernel, Kernel-dark, Aero and Aero-dark
+- **GTK theme:** Modus, Modus-dark, Aero, Aero-dark, Paravent-i3 and Paravent-i3-dark
   (`packages.gtk-theme`, from `gtk-theme/`) match the looks. The light or
   dark switch moves a GTK theme of the desktop to the one of the current
   look. `PARAVENT_GTK_THEMES` gives the names as `look:light:dark`
-  words, for example `kernel:Kernel:Kernel-dark aero:Aero:Aero-dark`;
+  words, for example `modus:Modus:Modus-dark aero:Aero:Aero-dark i3:Paravent-i3:Paravent-i3-dark`;
   `none` turns this off. On NixOS, set `services.paravent.gtkTheme`.
 - **Frame colours and sizes:** `src/themes/<theme>/metrics.ts`.
 - **Shell colours and sizes:** `crates/shell/src/theme_values.rs`.
@@ -650,15 +649,15 @@ linked to the checkout.
 
 `tools/screenshots.sh` takes every picture, as AVIF and as WebP, with sample
 data only (mock network, Bluetooth and sound devices, a made-up account and
-host name). `THEME=kernel` runs the session in Kernel and `THEME=all` runs
-Aero, then Kernel. `OUT` names the folder (`assets/site` by default,
-`assets/site/kernel` for Kernel), `UNTIL` stops after the picture of that
+host name). `THEME=modus` runs the session in Modus and `THEME=all` runs
+Aero, then Modus. `OUT` names the folder (`assets/site` by default,
+`assets/site/modus` for Modus), `UNTIL` stops after the picture of that
 name, `KEEP=1` keeps the session up at the end, and `SHOJIWM_FLAKE` points at
 another ShojiWM:
 
 ```sh
 THEME=all tools/screenshots.sh
-THEME=kernel UNTIL=desktop tools/screenshots.sh
+THEME=modus UNTIL=desktop tools/screenshots.sh
 ```
 
 ## Checks
@@ -711,7 +710,7 @@ Run, on a server with no display and no GPU:
 - `nix flake check` — the shell and the portal with their lints, the
   TypeScript against the ShojiWM package pinned in `flake.lock`, the log-on
   screen in VMs, and the formatters.
-- `tools/screenshots.sh` — the whole session (Kernel with `THEME=kernel`): the compositor
+- `tools/screenshots.sh` — the whole session (Modus with `THEME=modus`): the compositor
   in its nested backend inside Xvfb with Mesa's software renderer, the shell,
   two `foot` windows and a tray item. Every picture above comes from that
   run.

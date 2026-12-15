@@ -2,7 +2,7 @@
 
    The page is paper and ink, with a band of light along the top of the header as a window caption
    has. The accent follows the look chosen in the overview's hero (html[data-look]): Aero's sky
-   blue, or Kernel's steel blue with its red and its monospaced, spaced-capital labels. Light and
+   blue, or Modus's steel blue with its red and its monospaced, spaced-capital labels. Light and
    dark follow prefers-color-scheme. No web font is fetched: the stacks name local fonts only. */
 
 /* ----- tokens ------------------------------------------------------------------------------- */
@@ -59,8 +59,8 @@
   }
 }
 
-/* Kernel: steel blue, a red signal, monospaced spaced-capital labels. */
-:root[data-look="kernel"] {
+/* Modus: steel blue, a red signal, monospaced spaced-capital labels. */
+:root[data-look="modus"] {
   --accent: #2c5d93;
   --accent-soft: #e2e9f2;
   --accent-top: #3f7fcd;
@@ -75,7 +75,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-look="kernel"] {
+  :root[data-look="modus"] {
     --paper: #0b0f15;
     --surface: #121821;
     --accent: #6aa0de;
@@ -102,7 +102,7 @@ html {
   scroll-padding-top: 5rem;
 }
 
-/* The desktop's Kernel scroll bar (crates/shell/src/ui/scroll.rs, flat as in the Kernel GTK
+/* The desktop's Modus scroll bar (crates/shell/src/ui/scroll.rs, flat as in the Modus GTK
    theme): a trough with a border, a square thumb with a border and three grip lines in its
    middle, which turn blue under the pointer, and an arrow button at each end. In both looks and
    in every scrolled box of the page. */
@@ -340,15 +340,15 @@ h3 {
   margin: 1.8rem 0 0.5rem;
 }
 
-:root[data-look="kernel"] h2,
-:root[data-look="kernel"] h3 {
+:root[data-look="modus"] h2,
+:root[data-look="modus"] h3 {
   text-transform: var(--head-case);
   font-size: 1.05rem;
   font-weight: 700;
 }
 
-/* Kernel's section titles: an accent bar before the spaced capitals. */
-:root[data-look="kernel"] h2::before {
+/* Modus's section titles: an accent bar before the spaced capitals. */
+:root[data-look="modus"] h2::before {
   content: "";
   display: inline-block;
   width: 4px;
@@ -637,7 +637,7 @@ li + li {
   color: #1c63ae;
 }
 
-.tag.kernel {
+.tag.modus {
   border-color: #3f7fcd;
   background: #121921;
   color: #dbe6f2;
@@ -697,7 +697,7 @@ li + li {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35);
 }
 
-/* The Aero / Kernel switch: two halves of one control. */
+/* The Aero / Modus switch: two halves of one control. */
 .look-switch {
   display: inline-flex;
   padding: 3px;
@@ -724,7 +724,7 @@ li + li {
   color: #ffffff;
 }
 
-.look-switch button[data-look="kernel"] {
+.look-switch button[data-look="modus"] {
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -767,7 +767,7 @@ li + li {
   font-size: 1.3rem;
 }
 
-:root[data-look="kernel"] .feature h3 {
+:root[data-look="modus"] .feature h3 {
   font-size: 1rem;
 }
 
@@ -806,7 +806,7 @@ li + li {
   margin-top: 0;
 }
 
-.compare .kernel-col h3 {
+.compare .modus-col h3 {
   font-family: var(--font-mono);
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -960,7 +960,7 @@ li + li {
   letter-spacing: 0.08em;
 }
 
-:root[data-look="kernel"] .toc h2::before {
+:root[data-look="modus"] .toc h2::before {
   display: none;
 }
 
@@ -1286,8 +1286,8 @@ html.lightbox-open {
   margin: 0 0 0.6rem;
 }
 
-/* Kernel's accent bar is a flex item here: the gap already spaces it. */
-:root[data-look="kernel"] .changelog-body .cl-version h2::before {
+/* Modus's accent bar is a flex item here: the gap already spaces it. */
+:root[data-look="modus"] .changelog-body .cl-version h2::before {
   margin-right: -0.2rem;
   align-self: center;
 }
@@ -1349,8 +1349,8 @@ html.lightbox-open {
   --kind: var(--kind-removed);
 }
 
-/* Kernel: square tags in the monospace face, as the rest of its titles. */
-:root[data-look="kernel"] .changelog-body .cl-version h3 {
+/* Modus: square tags in the monospace face, as the rest of its titles. */
+:root[data-look="modus"] .changelog-body .cl-version h3 {
   border-radius: var(--radius-small);
   font-family: var(--font-mono);
   font-size: 0.75rem;

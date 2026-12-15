@@ -5,7 +5,7 @@
 
 use crate::paths::asset;
 use crate::settings::{dark, home};
-use crate::theme::{field_radius, is_kernel, item_radius, scheme, theme};
+use crate::theme::{field_radius, is_modus, item_radius, scheme, theme};
 use crate::ui::{cp_button, font};
 use anti_webui::prelude::*;
 use std::cell::OnceCell;
@@ -24,10 +24,10 @@ const MOST_PICTURES: usize = 120;
 const DEPTH: usize = 3;
 
 /// The desktop's built-in picture: the theme's own. Aero's has a night version while the
-/// system prefers dark; Kernel's is a dark desk under a grid of dots. Reading it tracks both.
+/// system prefers dark; Modus's is a dark desk under a grid of dots. Reading it tracks both.
 pub fn built_in_wallpaper() -> PathBuf {
-    if is_kernel() {
-        asset("kernel/wallpaper.svg")
+    if is_modus() {
+        asset("modus/wallpaper.svg")
     } else if dark() {
         asset("wallpaper-dark.svg")
     } else {

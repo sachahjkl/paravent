@@ -275,7 +275,7 @@ pub(super) fn buttons(bar: Bar) -> Div {
         ))
 }
 
-/// One flat layer of a Kernel button: `colour` over the whole button, shown while `shown` says
+/// One flat layer of a Modus button: `colour` over the whole button, shown while `shown` says
 /// so, fading in quickly and out slowly as the glass plates do.
 fn flat_layer(colour: fn() -> Color, shown: impl Fn() -> bool + 'static) -> Div {
     div().absolute().inset(0.0).dyn_style(move |s| {
@@ -501,7 +501,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .child(plate(Plate::Active, move || current.get()))
         .child(plate(Plate::Hover, hovered))
         .child(plate(Plate::Pressed, move || ui.pressed()));
-    // Kernel's flat button: nothing at rest, a lighter layer under the pointer and for the
+    // Modus's flat button: nothing at rest, a lighter layer under the pointer and for the
     // active window, a darker one while pressed. Each fills the whole height of the bar.
     let flat = div()
         .absolute()
@@ -523,7 +523,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         ))
         // Along the bar's outer edge: short and soft for a program with a window open, across
         // the button and bright for the one in front. A pinned program with none has no mark.
-        // Square, as Kernel's plates are, lit in its middle and glowing into the button.
+        // Square, as Modus's plates are, lit in its middle and glowing into the button.
         .child(
             div()
                 .absolute()

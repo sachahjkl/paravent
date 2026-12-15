@@ -10,9 +10,9 @@ use crate::settings::{dark, settings};
 use crate::theme_values::{I3, I3_SCHEME};
 use anti_webui::prelude::*;
 
-pub use crate::theme_values::{AERO, AERO_DARK, AERO_LIGHT, KERNEL, KERNEL_SCHEME, Scheme, Theme};
+pub use crate::theme_values::{AERO, AERO_DARK, AERO_LIGHT, MODUS, MODUS_SCHEME, Scheme, Theme};
 
-pub fn is_kernel() -> bool {
+pub fn is_modus() -> bool {
     resolved(Part::Controls) != Look::Aero
 }
 
@@ -30,7 +30,7 @@ fn part_theme(part: Part) -> Theme {
         },
         Look::I3 => I3,
         Look::Aero => AERO,
-        Look::Kernel => KERNEL,
+        Look::Modus => MODUS,
     }
 }
 
@@ -48,7 +48,7 @@ fn part_scheme(part: Part) -> Scheme {
             ..I3_SCHEME
         },
         Look::I3 => I3_SCHEME,
-        Look::Kernel => KERNEL_SCHEME,
+        Look::Modus => MODUS_SCHEME,
         Look::Aero if dark() => AERO_DARK,
         Look::Aero => AERO_LIGHT,
     }
@@ -63,8 +63,8 @@ pub fn bar_scheme() -> Scheme {
 pub fn bar_is_i3() -> bool {
     resolved(Part::Bar) == Look::I3
 }
-pub fn bar_is_kernel() -> bool {
-    resolved(Part::Bar) == Look::Kernel
+pub fn bar_is_modus() -> bool {
+    resolved(Part::Bar) == Look::Modus
 }
 pub fn start_theme() -> Theme {
     part_theme(Part::Start)
@@ -75,8 +75,8 @@ pub fn start_scheme() -> Scheme {
 pub fn start_is_i3() -> bool {
     resolved(Part::Start) == Look::I3
 }
-pub fn start_is_kernel() -> bool {
-    resolved(Part::Start) == Look::Kernel
+pub fn start_is_modus() -> bool {
+    resolved(Part::Start) == Look::Modus
 }
 pub fn launcher_theme() -> Theme {
     part_theme(Part::Launcher)
@@ -87,14 +87,14 @@ pub fn launcher_scheme() -> Scheme {
 pub fn launcher_is_i3() -> bool {
     resolved(Part::Launcher) == Look::I3
 }
-pub fn launcher_is_kernel() -> bool {
-    resolved(Part::Launcher) == Look::Kernel
+pub fn launcher_is_modus() -> bool {
+    resolved(Part::Launcher) == Look::Modus
 }
 
-/// A corner's radius: `radius` in Aero, 0 in its square variant, 0 in Kernel (square everywhere). Every
+/// A corner's radius: `radius` in Aero, 0 in its square variant, 0 in Modus (square everywhere). Every
 /// rounded corner goes through it; a circle does not.
 pub fn corner(radius: f32) -> f32 {
-    if is_kernel() || settings().with(|s| s.square_corners) {
+    if is_modus() || settings().with(|s| s.square_corners) {
         0.0
     } else {
         radius

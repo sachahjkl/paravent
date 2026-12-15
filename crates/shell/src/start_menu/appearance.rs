@@ -1,5 +1,5 @@
 use crate::settings::settings;
-use crate::theme::{Theme, launcher_is_i3, launcher_is_kernel, start_is_i3, start_is_kernel};
+use crate::theme::{Theme, launcher_is_i3, launcher_is_modus, start_is_i3, start_is_modus};
 use crate::ui::{MenuRowStyle, aero_scroll};
 use anti_webui::prelude::*;
 
@@ -90,7 +90,7 @@ pub(super) mod launcher {
     }
 
     pub fn corner(value: f32) -> f32 {
-        radius(value, launcher_is_i3() || launcher_is_kernel())
+        radius(value, launcher_is_i3() || launcher_is_modus())
     }
 }
 
@@ -125,7 +125,7 @@ pub(super) mod start {
     }
 
     pub fn corner(value: f32) -> f32 {
-        radius(value, start_is_i3() || start_is_kernel())
+        radius(value, start_is_i3() || start_is_modus())
     }
 
     pub fn row(

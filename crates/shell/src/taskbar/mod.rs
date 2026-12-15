@@ -1,7 +1,7 @@
 //! The taskbar (QML `Taskbar.qml` and its layer in `shell.qml`): the Start button, the pinned
 //! programs and one button per running program, the notification area, the clock, and the
 //! show-desktop strip at the far end. One per screen, on the theme's side of it (Aero at the
-//! bottom, Kernel at the top).
+//! bottom, Modus at the top).
 //!
 //! The bar owns the popups its buttons ask for (the thumbnails, the jump lists, its own menus,
 //! the tray's menus and its popover), so that one of each is open at a time. The menus are
@@ -30,7 +30,7 @@ pub(crate) use tray::{items as tray_items, set_tray_visible, tray_visible};
 use crate::apps::WindowGroup;
 use crate::settings::{change, motion, settings};
 use crate::theme::{
-    Align, away_from_bar, bar_at_top, bar_is_i3, bar_is_kernel, bar_theme, parse_hex, theme,
+    Align, away_from_bar, bar_at_top, bar_is_i3, bar_is_modus, bar_theme, parse_hex, theme,
 };
 use crate::ui::{MenuLine, popup_menu, vertical_gradient};
 use anti_webui::core::images::Bitmap;
@@ -326,7 +326,7 @@ pub(crate) fn bar_item_radius() -> f32 {
 }
 
 fn bar_corner(radius: f32) -> f32 {
-    if bar_is_i3() || bar_is_kernel() || settings().with(|s| s.square_corners) {
+    if bar_is_i3() || bar_is_modus() || settings().with(|s| s.square_corners) {
         0.0
     } else {
         radius
@@ -349,7 +349,7 @@ pub(crate) fn set_network_popup_keyboard(open: bool) {
 pub fn open(output: Output) {
     install();
     let bar = Bar::new(output.clone(), memo(crate::apps::window_groups));
-    let presentation = memo(|| (bar_is_i3(), bar_is_kernel(), bar_at_top()));
+    let presentation = memo(|| (bar_is_i3(), bar_is_modus(), bar_at_top()));
     BARS.with(|bars| bars.borrow_mut().push(bar.clone()));
     {
         let name = bar.name.clone();

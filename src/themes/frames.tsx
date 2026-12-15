@@ -14,8 +14,8 @@ import {
 } from "shoji_wm";
 import type { CompositionRenderable } from "shoji_wm/types";
 import { ATAB, aeroFrame } from "./aero/frame";
-import { KTAB, kernelFrame } from "./kernel/frame";
-import { KCOLOR } from "./kernel/metrics";
+import { KTAB, modusFrame } from "./modus/frame";
+import { KCOLOR } from "./modus/metrics";
 import { frameMetrics, frameTheme, type ThemeName } from "./choice";
 import { captionTabs, type TabOptions } from "./tabs";
 import { tilingFrame } from "./tiling";
@@ -40,7 +40,7 @@ const FRAMES: Record<
   (window: WaylandWindow, options: FrameOptions) => CompositionRenderable
 > = {
   aero: aeroFrame,
-  kernel: kernelFrame,
+  modus: modusFrame,
   i3: (window, options) => tilingFrame(window, options.tabs),
 };
 
@@ -78,10 +78,10 @@ export function tabStrip(
   if (theme === "i3") {
     return tilingFrame(window, options, true);
   }
-  const kernel = theme === "kernel";
-  const style = kernel ? KTAB : ATAB;
+  const modus = theme === "modus";
+  const style = modus ? KTAB : ATAB;
   const band = window.isFocused((on: boolean) =>
-    kernel
+    modus
       ? on
         ? KCOLOR.captionRightActive
         : KCOLOR.captionRightInactive
@@ -107,8 +107,8 @@ export function tabStrip(
             background: band,
           }}
         >
-          {/* Kernel: the dark line under a caption, which the shown tab covers */}
-          {kernel ? (
+          {/* Modus: the dark line under a caption, which the shown tab covers */}
+          {modus ? (
             <Box
               style={{
                 position: "absolute",
@@ -123,7 +123,7 @@ export function tabStrip(
           ) : null}
           {captionTabs(
             window,
-            computed(() => (kernel ? height : height - 3)),
+            computed(() => (modus ? height : height - 3)),
             style,
             options,
             4,

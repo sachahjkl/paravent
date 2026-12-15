@@ -1,11 +1,11 @@
 //! The Start button at the left end of the bar, in the theme's own look: Aero's orb (QML
-//! `StartOrb`) or Kernel's launcher plate (QML `KernelLauncher`). A click toggles the Start
+//! `StartOrb`) or Modus's launcher plate (QML `ModusLauncher`). A click toggles the Start
 //! menu; a right click the power user's menu (`AdminMenu`).
 
 use super::Bar;
 use crate::paths::asset;
 use crate::settings::motion;
-use crate::theme::{bar_is_i3, bar_is_kernel, bar_scheme, bar_theme};
+use crate::theme::{bar_is_i3, bar_is_modus, bar_scheme, bar_theme};
 use crate::ui::{lighter, vertical_gradient};
 use anti_webui::prelude::*;
 
@@ -18,25 +18,25 @@ const GLOW_OPEN: (f32, f32) = (1.0, 1.3);
 const GLOW_BLUR: f32 = 4.0;
 /// The share of the orb the snowflake takes.
 const LOGO_SHARE: f32 = 0.6;
-/// The share of the Kernel plate's height the snowflake takes.
+/// The share of the Modus plate's height the snowflake takes.
 const PLATE_LOGO_SHARE: f32 = 0.56;
 /// The shade over a pressed orb, as if pushed in.
 const PRESSED_SHADE: Color = rgba(0x0000002e);
-/// How much lighter Kernel's plate is under the pointer.
+/// How much lighter Modus's plate is under the pointer.
 const PLATE_HOT: f32 = 1.15;
 
 /// The Start button of the theme in use.
 pub(super) fn start_button(bar: Bar) -> View {
-    let style = memo(|| (bar_is_i3(), bar_is_kernel()));
+    let style = memo(|| (bar_is_i3(), bar_is_modus()));
     dyn_view(move || {
         let bar = bar.clone();
-        let (compact, kernel) = style.get();
+        let (compact, modus) = style.get();
         // Built again for a change of theme only, not for every setting it reads.
         untrack(move || {
             if compact {
                 compact_button(bar)
-            } else if kernel {
-                kernel_plate(bar)
+            } else if modus {
+                modus_plate(bar)
             } else {
                 aero_orb(bar)
             }
@@ -163,10 +163,10 @@ fn aero_orb(bar: Bar) -> Div {
     with_clicks(orb, bar)
 }
 
-/// Kernel's Start button: a plate in the steel blue of the window captions, as tall as the bar,
+/// Modus's Start button: a plate in the steel blue of the window captions, as tall as the bar,
 /// with the snowflake in white. Lighter under the pointer, darker while the menu is open or the
 /// button held.
-fn kernel_plate(bar: Bar) -> Div {
+fn modus_plate(bar: Bar) -> Div {
     let ui = Interaction::new();
     let name = bar.name.clone();
     let open = memo(move || crate::start_menu::is_open_on(&name));

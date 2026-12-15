@@ -8,9 +8,9 @@
 import { computed, signal } from "shoji_wm";
 import type { TabMetrics } from "../groups";
 import { AERO_METRICS } from "./aero/metrics";
-import { KERNEL_METRICS } from "./kernel/metrics";
+import { MODUS_METRICS } from "./modus/metrics";
 
-export type ThemeName = "aero" | "kernel" | "i3";
+export type ThemeName = "aero" | "modus" | "i3";
 export type ShellSurface = "bar" | "start" | "launcher" | "controls";
 
 /**
@@ -97,16 +97,16 @@ export function setTilingColors(value: unknown): void {
 
 const METRICS: Record<ThemeName, FrameMetrics> = {
   aero: AERO_METRICS,
-  kernel: KERNEL_METRICS,
+  modus: MODUS_METRICS,
   i3: I3_METRICS,
 };
 
 const chosen = signal<Record<"name" | ShellSurface, ThemeName>>({
-  name: "kernel",
-  bar: "kernel",
-  start: "kernel",
-  launcher: "kernel",
-  controls: "kernel",
+  name: "modus",
+  bar: "modus",
+  start: "modus",
+  launcher: "modus",
+  controls: "modus",
 });
 
 export const frameTheme = computed(() => chosen().name);
@@ -116,7 +116,7 @@ export function surfaceTheme(surface: ShellSurface): ThemeName {
 }
 
 function themeName(value: unknown): ThemeName {
-  return value === "aero" || value === "i3" ? value : "kernel";
+  return value === "aero" || value === "i3" ? value : "modus";
 }
 
 /** Apply the shell's resolved appearance in one update. */

@@ -1,6 +1,6 @@
 //! The sizes and colours of each theme, and the colour tokens of the shell.
 //!
-//! Generated from the QML shell's `shell/themes/aero.js`, `shell/themes/kernel.js` and
+//! Generated from the QML shell's `shell/themes/aero.js`, `shell/themes/modus.js` and
 //! `shell/Scheme.qml`, once, when the shell left QML: the same names in snake_case, the same
 //! values. From now on this file is the source.
 //! Qt's `#AARRGGBB` is written here as `rgba(0xRRGGBBAA)`.
@@ -93,7 +93,7 @@ pub struct Theme {
     pub button_pressed_bottom: Color,
     pub button_stack: Color,
     pub button_stack_border: Color,
-    /// Task buttons drawn flat (Kernel) instead of as glass plates: no plate at rest, the
+    /// Task buttons drawn flat (Modus) instead of as glass plates: no plate at rest, the
     /// `task_*` colours for the pointer, the active window, a press and more windows.
     pub task_flat: bool,
     pub task_hover: Color,
@@ -267,7 +267,7 @@ pub const AERO: Theme = Theme {
     hover_out: 350.0,
 };
 
-pub const KERNEL: Theme = Theme {
+pub const MODUS: Theme = Theme {
     taskbar_height: 32.0,
     taskbar_padding: 2.0,
     orb_size: 40.0,
@@ -430,7 +430,7 @@ pub const I3: Theme = Theme {
     menu_fade: 0.0,
     hover_in: 0.0,
     hover_out: 0.0,
-    ..KERNEL
+    ..MODUS
 };
 
 /// Colours for controls and popups.
@@ -570,7 +570,7 @@ pub const AERO_DARK: Scheme = Scheme {
     link2: rgb(0x7fbfff),
 };
 
-pub const KERNEL_SCHEME: Scheme = Scheme {
+pub const MODUS_SCHEME: Scheme = Scheme {
     popup_top: rgba(0x18212bfa),
     popup_bottom: rgba(0x131a22fa),
     popup_outline: rgba(0x03060aff),
@@ -653,5 +653,5 @@ pub const I3_SCHEME: Scheme = Scheme {
     page_heading: rgb(0x9cc8eb),
     link: rgb(0x9cc8eb),
     link2: rgb(0x9cc8eb),
-    ..KERNEL_SCHEME
+    ..MODUS_SCHEME
 };

@@ -1,14 +1,14 @@
-// The Kernel look: flat dark plates, the blue accent, square corners.
+// The Modus look: flat dark plates, the blue accent, square corners.
 //
 // Imported before Adwaita's _colors.scss and _common.scss, whose top-level variables the build
 // makes !default: what is set here wins, and every colour Adwaita derives (insensitive,
 // backdrop, borders of coloured buttons...) follows from it.
 //
-// The dark values are the shell's (crates/shell/src/theme_values.rs, KERNEL and KERNEL_SCHEME)
-// and the frame's (src/themes/kernel/metrics.ts, KCOLOR). The shell has no light Kernel: the
+// The dark values are the shell's (crates/shell/src/theme_values.rs, MODUS and MODUS_SCHEME)
+// and the frame's (src/themes/modus/metrics.ts, KCOLOR). The shell has no light Modus: the
 // light values keep its accent and its hue on pale plates.
 
-$look: 'kernel';
+$look: 'modus';
 
 @import 'scroll-bar-colours';
 
@@ -29,14 +29,14 @@ $headerbar_color: #1d3858;
 $headerbar_bg_color: $headerbar_color;
 $osd_bg_color: rgba(15, 22, 32, 0.95);
 
-// Square, as Kernel's frames; 2px keeps Adwaita's focus outline (radius - 2) at zero, not
+// Square, as Modus's frames; 2px keeps Adwaita's focus outline (radius - 2) at zero, not
 // negative.
 $button_radius: 2px;
 $menu_radius: 0px;
 $window_radius: 0px;
 $popover_radius: 0px;
 
-// A plate: a button at rest, under the pointer, and pressed or checked (the accent). Kernel is
+// A plate: a button at rest, under the pointer, and pressed or checked (the accent). Modus is
 // flat: each face is one colour (an image of one colour, as the plate mixin lays an image).
 @function flat($c) {
   @return linear-gradient($c, $c);

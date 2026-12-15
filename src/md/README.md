@@ -1,6 +1,6 @@
 # Paravent: intent
 
-A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the ShojiWM compositor.
+Paravent offers Modus by default, Aero and i3 on the ShojiWM compositor.
 
 ## Name
 
@@ -34,7 +34,7 @@ directory that the system already keeps across boots.
 - **The gap after login.** greetd cannot run the user session until the login
   compositor exits. Keeping the password screen alive would deadlock the handoff.
   Once greetd accepts a session, let an independent worker draw on the console
-  framebuffer between the two graphics sessions. Reuse the Kernel wallpaper, never
+  framebuffer between the two graphics sessions. Reuse the Modus wallpaper, never
   a screenshot of the password screen. Show a short local fact and an animation,
   not a progress estimate. The worker must not hold DRM master, change the VT mode,
   wait for input, or delay login. Stop on graphics takeover, VT switch or timeout.
@@ -56,7 +56,7 @@ directory that the system already keeps across boots.
 - **The asset root depends on installation.** ShojiWM uses the directory that contains
   `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.
   The relative link `src/assets` covers both layouts. The renderer caches failed image
-  loads by path and size across reloads. The Kernel caption icons have their own directory
+  loads by path and size across reloads. The Modus caption icons have their own directory
   so sessions started with missing assets can load them on the next reload.
 
 - **Region capture.** In the Cliché session, Super+Shift+S calls `cliche --region`.

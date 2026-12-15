@@ -1,7 +1,7 @@
 //! paravent-shell: the desktop shell of paravent on AntiWebUI. It replaces the Quickshell
 //! shell (`shell/`), surface by surface: the taskbar, the Start menu and the launcher, the
 //! notification area and its panels, the desktop and its gadgets, the dialogs, the Control
-//! Panel and the lock screen, in the theme chosen in the Control Panel (Aero or Kernel).
+//! Panel and the lock screen, using the styles selected in Appearance.
 //!
 //! `paravent-shell` runs the shell; `paravent-shell msg <target> <function> [args]` sends it a
 //! command (see `ipc.rs`); `paravent-shell pick-source` is the screen-cast portal's picker.

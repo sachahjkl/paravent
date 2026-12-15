@@ -6,7 +6,7 @@ pkgs.stdenv.mkDerivation {
   nativeBuildInputs = [pkgs.pkg-config pkgs.librsvg];
   buildInputs = [pkgs.cairo pkgs.pango pkgs.systemd];
   buildPhase = ''
-    rsvg-convert ${../shell/assets/kernel/wallpaper.svg} -o wallpaper.png
+    rsvg-convert ${../shell/assets/modus/wallpaper.svg} -o wallpaper.png
     $CC -std=gnu11 -Wall -Wextra -Werror login_linux.c art.c \
       $(pkg-config --cflags --libs pangocairo libsystemd) -lm -o paravent-login
   '';

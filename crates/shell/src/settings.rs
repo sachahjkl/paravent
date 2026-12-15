@@ -282,7 +282,7 @@ impl Default for Settings {
             restore_session: false,
             saved_session: Vec::new(),
             move_between_screens: true,
-            theme: Look::Kernel,
+            theme: Look::Modus,
             choices: Choices::default(),
             programs: Map::new(),
             input: Map::new(),

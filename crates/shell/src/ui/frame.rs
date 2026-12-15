@@ -3,7 +3,7 @@
 
 use super::gradient::vertical_gradient;
 use super::{clock_font, font};
-use crate::theme::{is_kernel, item_radius, popup_radius, scheme, theme};
+use crate::theme::{is_modus, item_radius, popup_radius, scheme, theme};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::rc::Rc;
@@ -60,7 +60,7 @@ pub fn popup_frame() -> Div {
 }
 
 /// The look of a tooltip: the popup's gradient with `item_radius` corners, outlined with the
-/// accent in Kernel and with `popup_outline` in Aero, small text in the clock's face.
+/// accent in Modus and with `popup_outline` in Aero, small text in the clock's face.
 fn tooltip_box() -> Div {
     div()
         .flex()
@@ -73,7 +73,7 @@ fn tooltip_box() -> Div {
         })
         .dyn_style(|s| {
             let c = scheme();
-            let outline = if is_kernel() {
+            let outline = if is_modus() {
                 c.selection_border
             } else {
                 c.popup_outline

@@ -1,4 +1,4 @@
-// The window frame of the Kernel theme.
+// The window frame of the Modus theme.
 //
 // Outside in: a dark line round the whole window, then on the left, right and
 // bottom a line of the caption's tint, then the client. The caption is a plate:
