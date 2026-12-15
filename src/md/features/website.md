@@ -1,7 +1,9 @@
 # Website
 
 Let the screenshots show the differences. Give each section one heading.
-Reserve the light blue accent for actions and the selected preview.
+Use the logo and title once. Keep the desktop preview next to its controls.
+Let real window details identify each theme. Group related text by alignment
+and spacing. Never use decorative lines, accent borders or outlined cards.
 Keep scrollbars visible against both page palettes, including code blocks,
 tables and the contents list. System contrast settings take priority.
 

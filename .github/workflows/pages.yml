@@ -42,6 +42,7 @@ jobs:
           cp -R site/. _site/
           cp CHANGELOG.md _site/changelog.md
           cp assets/logo.svg _site/logo.svg
+          cp shell/assets/wallpapers/aurore.svg _site/aurore.svg
           cp .project/image.png _site/logo.png
           cp assets/site/*.webp assets/site/*.avif _site/shots/
           cp assets/site/modus/*.webp assets/site/modus/*.avif _site/shots/modus/

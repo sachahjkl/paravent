@@ -24,10 +24,8 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top">
+<header class="top overview">
 <div class="wrap">
-<a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">Paravent</a>
-<button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" hidden><span></span><span></span><span></span></button>
 <nav class="nav" id="site-nav" aria-label="Site">
 <a href="/" aria-current="page">Overview</a>
 <a href="/gallery/">Gallery</a>
@@ -42,15 +40,12 @@
 <section class="hero" aria-labelledby="title" data-preview>
 <div class="wrap">
 <div class="hero-copy">
-<h1 id="title">Paravent</h1>
+<h1 id="title"><img src="/logo.svg" alt="" width="72" height="72">Paravent</h1>
 <p class="lead">A desktop with floating and tiled windows.</p>
 <div class="actions">
 <a class="button primary" href="/docs/#install">Install</a>
 <a class="button" href="/gallery/">Screenshots</a>
 </div>
-</div>
-
-<div class="preview">
 <div class="preview-toolbar" hidden>
 <fieldset class="switch" aria-label="Screenshot theme">
 <legend>Theme</legend>
@@ -64,6 +59,8 @@
 <button type="button" data-choice="layout" data-value="tiling" aria-pressed="false">Tiling</button>
 </fieldset>
 </div>
+</div>
+<div class="preview">
 <figure class="shot hero-shot">
 <a href="/shots/current/modus-desktop.webp" data-lightbox>
 <img src="/shots/current/modus-desktop.webp" alt="The Modus desktop" width="1600" height="900" fetchpriority="high" data-shot="layout" data-alt="the desktop in floating mode|windows arranged in a split layout">
@@ -84,18 +81,9 @@
 <p>Mix frames, menus and controls in Control Panel › Appearance.</p>
 </div>
 <div class="theme-grid">
-<article class="theme-card" data-theme="aero">
-<div class="theme-sample" aria-hidden="true"><span><i></i><i></i><i></i></span></div>
-<h3><a href="/gallery/?theme=aero">Aero <span aria-hidden="true">→</span></a></h3>
-</article>
-<article class="theme-card" data-theme="modus">
-<div class="theme-sample" aria-hidden="true"><span><i></i><i></i><i></i></span></div>
-<h3><a href="/gallery/?theme=modus">Modus <span aria-hidden="true">→</span></a></h3>
-</article>
-<article class="theme-card" data-theme="i3">
-<div class="theme-sample" aria-hidden="true"><span><i></i><i></i><i></i></span></div>
-<h3><a href="/gallery/?theme=i3">i3 <span aria-hidden="true">→</span></a></h3>
-</article>
+<a href="/gallery/?theme=aero"><span class="window-detail"><img loading="lazy" src="/shots/current/aero-settings.webp" alt="" width="1600" height="900"></span>Aero <span aria-hidden="true">→</span></a>
+<a href="/gallery/?theme=modus"><span class="window-detail"><img loading="lazy" src="/shots/current/modus-settings.webp" alt="" width="1600" height="900"></span>Modus <span aria-hidden="true">→</span></a>
+<a href="/gallery/?theme=i3"><span class="window-detail"><img loading="lazy" src="/shots/current/i3-settings.webp" alt="" width="1600" height="900"></span>i3 <span aria-hidden="true">→</span></a>
 </div>
 </section>
 
@@ -104,22 +92,16 @@
 <h2 id="windows-title">Windows</h2>
 <p>Switch layouts from the taskbar without closing your apps.</p>
 </div>
-<div class="split">
-<article class="layout-card" id="f-frames">
-<h3>Desktop</h3>
-<p>Drag a window to an edge to snap it.</p>
-</article>
-<article class="layout-card">
-<h3>Tiling</h3>
-<p>Windows share the space. Drag a divider to resize them.</p>
-</article>
-</div>
-<div class="feature-pair" id="f-groups">
+<div class="feature-pair">
 <figure class="shot feature-shot">
 <a href="/shots/modus/group-tabs.webp" data-lightbox><picture><source type="image/avif" srcset="/shots/modus/group-tabs.avif"><img src="/shots/modus/group-tabs.webp" alt="Two windows share a Modus title bar with two tabs" width="1280" height="800" loading="lazy" decoding="async"></picture></a>
 </figure>
 <div>
-<h3>Tabs</h3>
+<h3 id="f-frames">Desktop</h3>
+<p>Drag a window to an edge to snap it.</p>
+<h3>Tiling</h3>
+<p>Windows share the space. Drag a divider to resize them.</p>
+<h3 id="f-groups">Tabs</h3>
 <p>Drop one title bar onto another to group windows. Drag a tab out to separate it.</p>
 <a class="arrow-link" href="/docs/#keys">See the shortcuts <span aria-hidden="true">→</span></a>
 </div>
