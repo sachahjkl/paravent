@@ -1808,6 +1808,12 @@ pub fn notifications_page() -> Div {
         ))
         .child(option(
             "computer",
+            "Show battery percentage on the taskbar",
+            setting(|s| s.show_battery_percentage, |s, v| s.show_battery_percentage = v),
+            "Hide the number to save space. The gauge stays visible.",
+        ))
+        .child(option(
+            "computer",
             "Show USB drives when connected",
             setting(|s| s.usb_panel, |s, v| s.usb_panel = v),
             "Mount, unmount and safely remove USB storage.",

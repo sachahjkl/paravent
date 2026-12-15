@@ -108,6 +108,8 @@ directory that the system already keeps across boots.
 - [features/notifications.md](features/notifications.md): opening the right item from notification history.
 
 - [features/placement.md](features/placement.md): drag targets, shake and monitor shortcuts.
+- [features/tiling.md](features/tiling.md): proposed layout modes, workspace controls and motion profiles.
+- [features/power.md](features/power.md): how the power button follows the system battery.
 
 - [features/files-tools.md](features/files-tools.md): desktop previews, recovery and Start search.
 

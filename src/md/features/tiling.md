@@ -1,0 +1,119 @@
+# Desktop and Tiling
+
+The mode sets the placement policy for the session. A workspace selects a
+set of windows. Changing either must preserve the other. The window manager
+owns both. The shell displays the accepted state and sends requests.
+
+## Switch without losing a layout
+
+One notification area button shows overlapping windows for Desktop and a
+split rectangle for Tiling. Its menu selects Desktop or Tiling, lists the
+workspaces and opens layout and motion settings. Mark the current mode.
+Show the active workspace number beside the split icon while tiling.
+
+Desktop starts with the existing floating policy, snap targets and large
+pointer grips. On entry to Tiling, keep each window's last floating bounds
+relative to its output work area. Keep maximized and snapped states too.
+On return, restore those bounds, clamped to the available work area. Give
+windows first opened in Tiling the usual Desktop placement on return.
+Never write a tile rectangle into the floating placement history.
+
+Keep the inactive tree while Desktop is active. Remove closed windows.
+Reconcile moves between workspaces and insert new windows on re-entry.
+Keep focus, minimized state, fullscreen and tab membership across switches.
+Do not relaunch applications. A reload restores both layouts from the
+manager snapshot. Persist the chosen mode separately from live window IDs.
+
+## Workspaces and splits
+
+Reuse the four global desktops and WIN_DESKTOP from [placement](placement.md).
+Enable workspaces on first entry. Returning to Desktop leaves them enabled:
+disabling them merges their contents. Keep the existing global taskbar.
+Selecting a task on another workspace visits it and focuses its window.
+
+Each workspace has a split tree per output. A leaf holds a window or an
+existing tab group. A branch holds a direction and child weights. Split
+the focused leaf for a new window. Default to the longer axis. An explicit
+direction applies to the next split once. Collapse single-child branches.
+Resize siblings within their minimum sizes. If a split cannot fit, keep
+the new window floating rather than clipping its controls.
+
+Dialogs float over their parent. A floating exception remembers its slot.
+Fullscreen covers the tree without removing the leaf. Recompute affected
+trees on layout changes, never during paint. On unplug, move the missing
+output's tree to a remaining output on the same workspace.
+
+Tiles meet edge to edge. Draw a compact title strip across the full width.
+Use one physical pixel above and below the title, none on its sides. Snap
+the two rules to device pixels even at fractional scale. Start the client
+frame below the strip. Its two-pixel sides and bottom never wrap the title.
+No shadow, rounding or caption buttons. Tabs share one strip. Respect client
+decorations. Floating windows keep their full pointer grips in both modes.
+
+Keep the Tiling palette independent of the Desktop theme. The user can set
+the title background, rules, title text and client frame separately for each
+state. The selected tab in an inactive container needs its own state so that
+the user can predict which window will receive focus.
+
+| State                          | Title   | Rules   | Text    | Client frame |
+| ------------------------------ | ------- | ------- | ------- | ------------ |
+| Focused                        | #285577 | #4c7899 | #ffffff | #285577      |
+| Selected in inactive container | #5f676a | #333333 | #ffffff | #5f676a      |
+| Inactive                       | #222222 | #333333 | #888888 | #222222      |
+| Urgent                         | #900000 | #2f343a | #ffffff | #900000      |
+
+## Keyboard
+
+In Tiling, Super+1 through Super+4 select a workspace. Shift moves the
+focused group there without following it. Desktop keeps the taskbar number
+bindings. Switch these bindings together with the mode.
+
+- Super+arrows focuses a neighbour. Shift moves the focused group.
+- Super+H splits side by side. Super+B places the next window below.
+  Keep Super+V for clipboard history.
+- Super+Shift+Space toggles floating. Super+F toggles fullscreen.
+- Super+R enters resize mode. Arrows adjust the split. Enter accepts and
+  Escape restores the original weights. Cancel on mode change or lock.
+
+Keep Super+L for locking. Never intercept a shortcut in a locked session.
+
+## Motion
+
+Extend the existing Ease of Access page in
+`crates/shell/src/control_panel/b/ease.rs`. Keep the system checkbox,
+the single speed slider (0.25× to 3× in 0.25× steps) and its Reset link.
+Add a Desktop / Tiling selector and the preset beside the slider. The
+selector edits a profile without moving windows. Default to the active mode.
+Expand Custom controls and the preview in place. The tray link opens this
+section of the same page. Do not add a separate animation page, dialog,
+tray slider or editor per mode.
+
+Give each mode a separate profile. Desktop starts with its current timing.
+Tiling starts with **Off**. Switching modes must never write the system
+animation preference. If the system disables motion, both profiles resolve
+to zero duration, including shell transitions. Apply focus and input routing
+immediately, independent of the visual transition.
+
+Offer named presets: **Off** (instant), **Quick** (short fade), **Classic**
+(current Desktop transitions), **Glide** (slide and fade). Editing a preset
+creates **Custom**. Keep the last custom settings when choosing a preset.
+Use one speed multiplier for the whole profile. At 2×, halve each duration.
+
+For each event (open, close, minimize, restore, rearrange, workspace change),
+edit the duration, starting opacity, scale, translation and transform origin.
+The destination is the actual layout. For exits, reverse the visual states.
+Offer a cubic Bézier editor with draggable handles, numeric values and a
+preview on a sample window. Constrain both time coordinates to [0, 1].
+Reject non-finite values. Reset one event or the whole profile.
+
+Resolve the profile once per settings change. Share the result with shell,
+decorations and window manager. If a transition is interrupted, start from
+the current visible geometry. At zero duration, finish synchronously without
+waiting for an animation callback.
+
+## First acceptance case
+
+Open two windows and a dialog on one workspace. Minimize a window on another.
+Tile, split, move a group, unplug an output, then return to Desktop. Verify
+focus, membership, visible bounds and the minimized window. Repeat after a
+reload with motion off. No window can disappear or open twice.

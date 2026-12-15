@@ -66,6 +66,7 @@ pub struct Settings {
     pub bluetooth_files: bool,
     pub usb_panel: bool,
     pub power_panel: bool,
+    pub show_battery_percentage: bool,
     pub network_rates: bool,
     pub indicators: bool,
     pub locate_pointer: bool,
@@ -190,6 +191,7 @@ impl Default for Settings {
             bluetooth_files: false,
             usb_panel: true,
             power_panel: true,
+            show_battery_percentage: true,
             network_rates: true,
             indicators: true,
             locate_pointer: false,
@@ -302,6 +304,7 @@ const KEYS: &[&str] = &[
     "bluetoothFiles",
     "usbPanel",
     "powerPanel",
+    "showBatteryPercentage",
     "networkRates",
     "indicators",
     "locatePointer",
@@ -435,6 +438,7 @@ impl Settings {
         set!(bluetooth_files, b("bluetoothFiles"));
         set!(usb_panel, b("usbPanel"));
         set!(power_panel, b("powerPanel"));
+        set!(show_battery_percentage, b("showBatteryPercentage"));
         set!(network_rates, b("networkRates"));
         set!(indicators, b("indicators"));
         set!(locate_pointer, b("locatePointer"));
@@ -565,6 +569,7 @@ impl Settings {
             "bluetoothFiles": self.bluetooth_files,
             "usbPanel": self.usb_panel,
             "powerPanel": self.power_panel,
+            "showBatteryPercentage": self.show_battery_percentage,
             "networkRates": self.network_rates,
             "indicators": self.indicators,
             "locatePointer": self.locate_pointer,
@@ -1127,6 +1132,19 @@ mod tests {
     fn the_file_reads_back_what_was_written() {
         let s = with_wallpaper("/tmp/a.png");
         assert_eq!(Settings::from_json(&s.to_json()), s);
+    }
+
+    #[test]
+    fn battery_percentage_is_visible_by_default_and_stays_hidden_if_saved() {
+        assert!(Settings::from_json(&json!({})).show_battery_percentage);
+        assert!(
+            Settings::from_json(&json!({"showBatteryPercentage": null})).show_battery_percentage
+        );
+
+        let hidden = Settings::from_json(&json!({"showBatteryPercentage": false}));
+        let saved = hidden.to_json();
+        assert_eq!(saved["showBatteryPercentage"], false);
+        assert!(!Settings::from_json(&saved).show_battery_percentage);
     }
 
     #[test]

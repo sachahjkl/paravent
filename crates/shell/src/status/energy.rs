@@ -1,26 +1,134 @@
 use super::*;
 use crate::paths::asset;
+use crate::settings::settings as shell_settings;
 use crate::ui::{cp_button, popup_frame, section_title, shell_tooltip};
 
-fn summary() -> String {
-    let b = battery();
-    if !b.available() {
-        return "Power options".into();
+#[derive(Clone, Copy, PartialEq)]
+struct Charge {
+    percentage: f64,
+    status: ChargeStatus,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ChargeStatus {
+    OnBattery,
+    Charging,
+    PluggedIn,
+}
+
+impl Charge {
+    fn new(
+        available: bool,
+        percentage: f64,
+        on_battery: bool,
+        state: BatteryState,
+    ) -> Option<Self> {
+        if !available || !percentage.is_finite() {
+            return None;
+        }
+        let status = if on_battery {
+            ChargeStatus::OnBattery
+        } else if state == BatteryState::Charging {
+            ChargeStatus::Charging
+        } else {
+            ChargeStatus::PluggedIn
+        };
+        Some(Self {
+            percentage: percentage.clamp(0.0, 100.0),
+            status,
+        })
     }
-    let status = if b.on_battery() {
-        "On battery"
-    } else if b.charging() && b.percentage() < 100.0 {
-        "Charging"
-    } else {
-        "Plugged in"
+
+    fn percentage_label(self) -> String {
+        format!("{:.0}%", self.percentage)
+    }
+}
+
+fn charge() -> Option<Charge> {
+    let b = battery();
+    Charge::new(b.available(), b.percentage(), b.on_battery(), b.state())
+}
+
+fn summary(charge: Option<Charge>) -> String {
+    let Some(charge) = charge else {
+        return "Power options".into();
     };
-    format!("{status} · {:.0}%", b.percentage())
+    let status = match charge.status {
+        ChargeStatus::OnBattery => "On battery",
+        ChargeStatus::Charging => "Charging",
+        ChargeStatus::PluggedIn => "Plugged in",
+    };
+    format!("{status} · {}", charge.percentage_label())
+}
+
+fn gauge(
+    charge: Memo<Option<Charge>>,
+    width: f32,
+    height: f32,
+    ink: impl Fn() -> Color + Copy + 'static,
+) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .flex_none()
+        .pointer_events_none()
+        .child(
+            div()
+                .relative()
+                .flex()
+                .justify_center()
+                .items_center()
+                .w(width)
+                .h(height)
+                .border(1.0_f32)
+                .dyn_style(move |s| {
+                    s.rounded(corner(2.0))
+                        .border_color(ink())
+                        .bg(ink().with_alpha(0.15))
+                })
+                .child(
+                    div()
+                        .absolute()
+                        .left(1.0)
+                        .top(1.0)
+                        .bottom(1.0)
+                        .dyn_style(move |s| {
+                            let fraction = charge.get().map_or(0.0, |c| c.percentage / 100.0);
+                            s.w((width - 4.0) * fraction as f32).bg(ink())
+                        }),
+                )
+                .child(show(
+                    move || {
+                        charge
+                            .get()
+                            .is_some_and(|c| c.status == ChargeStatus::Charging)
+                    },
+                    move || {
+                        // The outline keeps the bolt visible over both parts of the gauge.
+                        svg()
+                            .view_box(0.0, 0.0, 10.0, 12.0)
+                            .w(height - 2.0)
+                            .h(height - 2.0)
+                            .child(
+                                svg::path("M5.5 0.8 L2 6.7 H4.6 L3.8 11.2 L8 4.9 H5.2 Z")
+                                    .fill_current()
+                                    .stroke(SvgPaint::Color(rgb(0x171717)))
+                                    .stroke_width(1.2_f32)
+                                    .line_join(LineJoin::Round),
+                            )
+                            .text_color(rgb(0xffde76))
+                    },
+                )),
+        )
+        .child(div().w(2.0).h(5.0).dyn_style(move |s| s.bg(ink())))
 }
 
 pub(super) fn icon(output: &str) -> Div {
     let opener = output.to_owned();
     let name = opener.clone();
-    let enabled = memo(|| crate::settings::settings().with(|s| s.power_panel));
+    let enabled = memo(|| shell_settings().with(|s| s.power_panel));
+    let show_percentage = memo(|| shell_settings().with(|s| s.show_battery_percentage));
+    let charge = memo(charge);
     effect(move || {
         if !enabled.get() {
             super::close(Panel::Energy)
@@ -28,15 +136,52 @@ pub(super) fn icon(output: &str) -> Div {
     });
     let cell = bar_cell(icon_width, 2.0, move || is_open(&name, Panel::Energy))
         .dyn_style(move |s| if enabled.get() { s } else { s.hidden() })
-        .child(bar_picture(|| asset("power-white.svg"), 3.0))
+        .child(show(
+            move || charge.get().is_none(),
+            || bar_picture(|| asset("power-white.svg"), 3.0),
+        ))
+        .child(show(
+            move || charge.get().is_some(),
+            move || {
+                let ink = || theme().text_on_glass;
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(4.0_f32)
+                    .px(4.0_f32)
+                    .pointer_events_none()
+                    .child(gauge(charge, 24.0, 12.0, ink))
+                    .child(show(
+                        move || show_percentage.get(),
+                        move || {
+                            div().whitespace_nowrap().child(small_text(
+                                move || {
+                                    charge
+                                        .get()
+                                        .map(Charge::percentage_label)
+                                        .unwrap_or_default()
+                                },
+                                ink,
+                            ))
+                        },
+                    ))
+            },
+        ))
         .on_click(move |_| toggle(&opener, Panel::Energy))
         .on_aux_click(|e| {
             if e.button == Some(PointerButton::Secondary) {
                 settings();
             }
         })
-        .child(panel_popup(output, Panel::Energy, Align::Center, panel));
-    shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), summary)
+        .child(panel_popup(
+            output,
+            Panel::Energy,
+            Align::Center,
+            move || panel(charge),
+        ));
+    shell_tooltip(cell, untrack(|| away_from_bar(Align::Center)), move || {
+        summary(charge.get())
+    })
 }
 
 fn settings() {
@@ -91,7 +236,7 @@ fn profiles() -> Div {
         ))
 }
 
-fn panel() -> Div {
+fn panel(charge: Memo<Option<Charge>>) -> Div {
     popup_frame()
         .w(274.0)
         .child(
@@ -102,13 +247,23 @@ fn panel() -> Div {
                 .gap(8.0_f32)
                 .child(section_title("Power options"))
                 .child(show(
-                    || battery().available(),
-                    || {
+                    move || charge.get().is_some(),
+                    move || {
                         div()
                             .flex()
                             .flex_col()
                             .gap(6.0_f32)
-                            .child(body_text(summary, || scheme().text))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(8.0_f32)
+                                    .child(gauge(charge, 34.0, 15.0, || scheme().text))
+                                    .child(body_text(
+                                        move || summary(charge.get()),
+                                        || scheme().text,
+                                    )),
+                            )
                             .child(crate::control_panel::note_text(|| {
                                 let b = battery();
                                 let time = if b.on_battery() {
@@ -153,4 +308,30 @@ fn panel() -> Div {
             true,
             panel_link("Notification area settings", false, settings),
         ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_battery_is_distinct_from_an_empty_battery() {
+        let missing = Charge::new(false, 0.0, false, BatteryState::Unknown);
+        assert!(missing.is_none());
+        assert_eq!(summary(missing), "Power options");
+
+        let empty = Charge::new(true, 0.0, true, BatteryState::Empty);
+        assert_eq!(summary(empty), "On battery · 0%");
+        assert!(Charge::new(true, f64::NAN, false, BatteryState::Unknown).is_none());
+    }
+
+    #[test]
+    fn charging_status_and_rounded_percentage_share_the_reading() {
+        let charging = Charge::new(true, 49.7, false, BatteryState::Charging);
+        assert_eq!(charging.unwrap().percentage_label(), "50%");
+        assert_eq!(summary(charging), "Charging · 50%");
+
+        let pending = Charge::new(true, 80.0, false, BatteryState::PendingCharge);
+        assert_eq!(summary(pending), "Plugged in · 80%");
+    }
 }
