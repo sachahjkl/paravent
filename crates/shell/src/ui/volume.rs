@@ -145,7 +145,7 @@ pub fn volume_slider(control: VolumeControl, height: f32) -> Div {
         .bottom(TRACK_MARGIN)
         .left(12.5)
         .w(5.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.rounded(corner(2.0))
@@ -173,7 +173,7 @@ pub fn volume_slider(control: VolumeControl, height: f32) -> Div {
         .left(4.0)
         .w(22.0)
         .h(10.0)
-        .border(1.0)
+        .border(1.0_f32)
         .pointer_events_none()
         .fill(move || {
             let c = scheme();
@@ -314,7 +314,7 @@ fn horizontal_slider(
         .right(TRACK_MARGIN)
         .top(12.5)
         .h(5.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.rounded(corner(2.0))
@@ -344,7 +344,7 @@ fn horizontal_slider(
         .top(4.0)
         .w(10.0)
         .h(22.0)
-        .border(1.0)
+        .border(1.0_f32)
         .pointer_events_none()
         .fill(move || {
             let c = scheme();
@@ -392,7 +392,7 @@ pub fn mute_button(control: VolumeControl) -> Div {
         .justify_center()
         .w(CONTROL_WIDTH)
         .h(26.0)
-        .border(1.0)
+        .border(1.0_f32)
         .interaction(ui)
         .access(|a| a.role(Role::Button).label("Mute"))
         .on_click(move |_| control.toggle_mute())

@@ -6,7 +6,7 @@
 //! Everything here is kept in the settings, except the light or dark choice, which is the
 //! system's own and is read by every program.
 //!
-//! `shojiwm-shell msg controlpanel open`, `openPage <page>` and `close` drive it.
+//! `paravent-shell msg controlpanel open`, `openPage <page>` and `close` drive it.
 
 pub mod home;
 pub mod pages_a;
@@ -160,7 +160,7 @@ pub fn sub_heading(label: impl Into<String>) -> Div {
         || scheme().page_heading,
         || theme().calendar_today,
     )
-    .pt(10.0)
+    .pt(10.0_f32)
     .dyn_style(|s| s.text_size(theme().font_size + 2.0))
 }
 
@@ -196,7 +196,7 @@ pub fn path_steps(steps: &[&str], lead: bool) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .children(views.collect::<Vec<_>>())
 }
 
@@ -316,9 +316,9 @@ fn address_bar() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
-        .px(8.0)
-        .border_b(1.0)
+        .gap(8.0_f32)
+        .px(8.0_f32)
+        .border_b(1.0_f32)
         .fill(side_fill)
         .dyn_style(|s| s.border_color(scheme().menu_divider))
         .child(back_button())
@@ -332,8 +332,8 @@ fn back_button() -> Div {
     div()
         .flex_none()
         .size(26.0)
-        .rounded(13.0)
-        .border(1.0)
+        .rounded(13.0_f32)
+        .border(1.0_f32)
         .border_color(BACK_BORDER)
         .flex()
         .items_center()
@@ -358,7 +358,7 @@ fn back_button() -> Div {
         .child(
             img(asset("arrow-right.svg"))
                 .size(14.0)
-                .rotate(180.0)
+                .rotate(180.0_f32)
                 .object_fit(ObjectFit::Contain),
         )
 }
@@ -370,7 +370,7 @@ fn field_box() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .border(1.0)
+        .border(1.0_f32)
         .overflow_clip()
 }
 
@@ -379,8 +379,8 @@ fn path_box() -> Div {
     field_box()
         .flex_1()
         .min_w(0.0)
-        .gap(6.0)
-        .pl(6.0)
+        .gap(6.0_f32)
+        .pl(6.0_f32)
         .whitespace_nowrap()
         .dyn_style(|s| {
             let c = scheme();
@@ -442,9 +442,9 @@ fn search_box() -> Div {
     field_box()
         .flex_none()
         .w(SEARCH_WIDTH)
-        .gap(4.0)
-        .pl(6.0)
-        .pr(6.0)
+        .gap(4.0_f32)
+        .pl(6.0_f32)
+        .pr(6.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             s.rounded(field_radius())
@@ -480,8 +480,8 @@ fn side_pane() -> Div {
     let links = div()
         .flex()
         .flex_col()
-        .gap(9.0)
-        .p(12.0)
+        .gap(9.0_f32)
+        .p(12.0_f32)
         .child(link("home", "Control Panel Home"))
         .child(div().flex_none().h(6.0))
         .children(
@@ -493,7 +493,7 @@ fn side_pane() -> Div {
         .flex_none()
         .w(SIDE_WIDTH)
         .min_h(0.0)
-        .border_r(1.0)
+        .border_r(1.0_f32)
         .fill(side_fill)
         .dyn_style(|s| s.border_color(scheme().menu_divider))
 }

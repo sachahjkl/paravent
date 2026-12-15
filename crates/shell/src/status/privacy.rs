@@ -257,11 +257,11 @@ fn panel() -> Div {
             div()
                 .flex()
                 .flex_col()
-                .p(12.0)
-                .gap(8.0)
+                .p(12.0_f32)
+                .gap(8.0_f32)
                 .child(section_title("Microphone and camera"))
                 .child(dyn_view(move || {
-                    let mut list = div().flex().flex_col().gap(8.0);
+                    let mut list = div().flex().flex_col().gap(8.0_f32);
                     for c in streams().get() {
                         list = list
                             .child(crate::control_panel::note(format!(

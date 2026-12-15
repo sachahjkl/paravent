@@ -843,7 +843,7 @@ fn program_details(app: &Application, detail: &DetailMarks) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(shell_icon(app_icon(app), TOOLTIP_ICON))
         .child(
             div()
@@ -851,7 +851,7 @@ fn program_details(app: &Application, detail: &DetailMarks) -> Div {
                 .min_w(0.0)
                 .flex()
                 .flex_col()
-                .gap(3.0)
+                .gap(3.0_f32)
                 .child(
                     div()
                         .dyn_style(|s| {
@@ -898,7 +898,7 @@ fn program_details(app: &Application, detail: &DetailMarks) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(head)
         .child(chips(&categories, true))
         .child(chips(&keywords, false))
@@ -917,13 +917,13 @@ fn chips(words: &[(&str, &[usize])], filled: bool) -> Option<Div> {
     if words.is_empty() {
         return None;
     }
-    let row = div().flex().flex_row().flex_wrap().gap(4.0);
+    let row = div().flex().flex_row().flex_wrap().gap(4.0_f32);
     Some(words.iter().fold(row, |row, (word, marks)| {
         row.child(
             div()
-                .px(5.0)
-                .py(1.0)
-                .border(1.0)
+                .px(5.0_f32)
+                .py(1.0_f32)
+                .border(1.0_f32)
                 .whitespace_nowrap()
                 .dyn_style(move |s| {
                     let c = scheme();

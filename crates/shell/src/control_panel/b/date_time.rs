@@ -120,7 +120,7 @@ fn extra_clock(index: usize, zones: Signal<Vec<String>>) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .dyn_style(move |s| if index <= count.get() { s } else { s.hidden() })
         .child(cp_check("Show this clock", shown))
         .child(show(
@@ -219,7 +219,7 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
     let offered = div()
         .flex()
         .flex_col()
-        .gap(2.0)
+        .gap(2.0_f32)
         .on_hover(move |on| pointing.set(on))
         .child(for_each(matches, String::clone, move |name: String| {
             let shown = name.replace('_', " ");
@@ -233,8 +233,8 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
-        .pl(24.0)
+        .gap(6.0_f32)
+        .pl(24.0_f32)
         .child(
             control_row(12.0)
                 .child(form_label("Display name:", LABEL_WIDTH))
@@ -245,13 +245,13 @@ fn clock_fields(index: usize, clock: Memo<Option<ExtraClock>>, zones: Signal<Vec
                 .flex()
                 .flex_row()
                 .items_start()
-                .gap(12.0)
+                .gap(12.0_f32)
                 .child(form_label("Time zone:", LABEL_WIDTH))
                 .child(
                     div()
                         .flex()
                         .flex_col()
-                        .gap(2.0)
+                        .gap(2.0_f32)
                         .child(zone_field)
                         .child(offered),
                 ),
@@ -279,7 +279,7 @@ fn time_facts() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(tinted_text(
             move || {
                 format!(

@@ -68,8 +68,8 @@ pub(super) fn frame(space: bool) -> Div {
         .size_full()
         .flex()
         .flex_col()
-        .p(14.0)
-        .gap(12.0)
+        .p(14.0_f32)
+        .gap(12.0_f32)
         .focusable()
         .node_ref(root)
         .on_key_down(move |e| {
@@ -132,7 +132,7 @@ pub(super) fn open(item: &Item) {
                     .flex()
                     .flex_row()
                     .justify_end()
-                    .gap(8.0)
+                    .gap(8.0_f32)
                     .child(cp_button("Open", move || {
                         files::open(&item);
                         close_window();

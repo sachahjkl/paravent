@@ -7,7 +7,7 @@
 {lib, ...}: {
   perSystem = {pkgs, ...}: {
     packages.gtk-theme =
-      pkgs.runCommand "shojiwm-desktop-gtk-theme" {
+      pkgs.runCommand "paravent-gtk-theme" {
         src = lib.fileset.toSource {
           root = ../gtk-theme;
           fileset = ../gtk-theme;
@@ -16,7 +16,7 @@
         gtk4Source = pkgs.gtk4.src;
         nativeBuildInputs = [pkgs.sassc];
         meta = {
-          description = "The GTK 3 and GTK 4 themes of shojiwm-desktop's Kernel and Aero looks, light and dark";
+          description = "Paravent's Kernel and Aero themes for GTK 3 and GTK 4";
           # Adwaita's sources and assets, which the themes are built from.
           license = lib.licenses.lgpl21Plus;
           platforms = lib.platforms.linux;
@@ -75,7 +75,7 @@
               # beside it.
               cp -r "gtk$gtk/assets" "$dir/assets"
             done
-            printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\nComment=shojiwm-desktop: the %s look\nEncoding=UTF-8\n\n[X-GNOME-Metatheme]\nGtkTheme=%s\n' \
+            printf '[Desktop Entry]\nType=X-GNOME-Metatheme\nName=%s\nComment=Paravent: the %s look\nEncoding=UTF-8\n\n[X-GNOME-Metatheme]\nGtkTheme=%s\n' \
               "$theme" "$name" "$theme" > "$out/share/themes/$theme/index.theme"
           done
         done

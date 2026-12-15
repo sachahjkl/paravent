@@ -474,15 +474,15 @@ fn view() -> Div {
                 .flex_none()
                 .flex()
                 .flex_col()
-                .gap(14.0)
-                .pt(16.0)
-                .px(14.0)
-                .pb(14.0)
+                .gap(14.0_f32)
+                .pt(16.0_f32)
+                .px(14.0_f32)
+                .pb(14.0_f32)
                 .child(
                     div()
                         .flex()
                         .flex_row()
-                        .gap(14.0)
+                        .gap(14.0_f32)
                         .child(
                             img(asset("icons/run.png"))
                                 .flex_none()
@@ -663,7 +663,7 @@ fn open_row(state: State, last_length: Rc<Cell<usize>>, accept: Rc<dyn Fn()>) ->
         .flex_row()
         .items_center()
         .size_full()
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             s.bg(c.field).border_color(if field_ui.focused() {
@@ -679,7 +679,7 @@ fn open_row(state: State, last_length: Rc<Cell<usize>>, accept: Rc<dyn Fn()>) ->
         .flex()
         .flex_row()
         .items_center()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(
             div()
                 .flex_none()
@@ -723,16 +723,19 @@ fn suggestion_list(state: State, run: Rc<dyn Fn(usize)>) -> Show {
         move || state.suggesting(),
         move || {
             let run = run.clone();
-            let rows = popup_frame().px(1.0).py(2.0).child(dyn_view(move || {
-                let rows: Vec<Div> = state
-                    .suggestions
-                    .get()
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, s)| suggestion_row(state, i, s, run.clone()))
-                    .collect();
-                div().flex().flex_col().children(rows)
-            }));
+            let rows = popup_frame()
+                .px(1.0_f32)
+                .py(2.0_f32)
+                .child(dyn_view(move || {
+                    let rows: Vec<Div> = state
+                        .suggestions
+                        .get()
+                        .into_iter()
+                        .enumerate()
+                        .map(|(i, s)| suggestion_row(state, i, s, run.clone()))
+                        .collect();
+                    div().flex().flex_col().children(rows)
+                }));
             list_popup(state, rows)
         },
     )
@@ -759,10 +762,10 @@ fn suggestion_row(state: State, index: usize, s: Suggestion, run: Rc<dyn Fn(usiz
         .flex()
         .flex_row()
         .items_center()
-        .gap(7.0)
+        .gap(7.0_f32)
         .mx(1.0)
-        .px(4.0)
-        .border(1.0)
+        .px(4.0_f32)
+        .border(1.0_f32)
         .on_hover(move |on| {
             if on {
                 state.chosen.set(Some(index));
@@ -818,8 +821,8 @@ fn history_list(state: State, last_length: Rc<Cell<usize>>) -> Show {
             let rows = div()
                 .flex()
                 .flex_col()
-                .p(1.0)
-                .border(1.0)
+                .p(1.0_f32)
+                .border(1.0_f32)
                 .dyn_style(|s| {
                     let c = scheme();
                     s.bg(c.field)
@@ -849,7 +852,7 @@ fn history_row(state: State, index: usize, entry: String, last_length: Rc<Cell<u
         .flex()
         .items_center()
         .h(HISTORY_ROW_HEIGHT)
-        .pl(5.0)
+        .pl(5.0_f32)
         .overflow_clip()
         .whitespace_nowrap()
         .on_hover(move |on| {
@@ -874,7 +877,7 @@ fn history_row(state: State, index: usize, entry: String, last_length: Rc<Cell<u
 /// "Cannot find …", while the line that could not be found is still in the field.
 fn not_found_line(state: State) -> Div {
     div()
-        .pl(50.0)
+        .pl(50.0_f32)
         .dyn_style(move |s| {
             let shown = state.not_found.with(|missing| {
                 !missing.is_empty() && state.typed.with(|typed| typed.trim() == missing.as_str())

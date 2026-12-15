@@ -240,7 +240,7 @@ fn fade_in(state: MenuState) -> Animated<f32> {
 fn menu_surface(state: MenuState, lines: Rc<Vec<MenuLine>>, shown: Animated<f32>) -> Div {
     let gutter = lines.iter().any(MenuLine::wants_gutter);
     popup_frame()
-        .px(1.0)
+        .px(1.0_f32)
         .dyn_style(move |s| {
             let t = theme();
             s.min_w(t.popup_min_width)
@@ -384,9 +384,9 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
         .flex()
         .flex_row()
         .items_center()
-        .gap(7.0)
+        .gap(7.0_f32)
         .mx(2.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let t = theme();
             let c = scheme();
@@ -493,7 +493,7 @@ fn pin_button(pinned: bool, toggle: Rc<dyn Fn()>, shown: impl Fn() -> bool + 'st
         .top(2.0)
         .bottom(2.0)
         .w(22.0)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
@@ -576,7 +576,7 @@ fn marked_spans(label: &str, marks: &[usize]) -> Vec<Span> {
         }
         let text = std::mem::take(run);
         spans.push(if marked {
-            span(text).bg(MATCH).text_color(MATCH_TEXT).rounded(2.0)
+            span(text).bg(MATCH).text_color(MATCH_TEXT).rounded(2.0_f32)
         } else {
             span(text)
         });
@@ -627,7 +627,7 @@ pub fn menu_row(
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .children(arrow_before.map(|d| glyph::arrow(d, ARROW_SIZE)))
         .dyn_style(move |s| {
             let t = theme();
@@ -682,10 +682,10 @@ pub fn menu_row(
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
-        .border(1.0)
+        .gap(8.0_f32)
+        .border(1.0_f32)
         .pl(5.0 + look.indent)
-        .pr(5.0)
+        .pr(5.0_f32)
         .select_none()
         .interaction(ui)
         .dyn_style(move |s| {

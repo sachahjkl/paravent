@@ -527,7 +527,7 @@ fn program_row(
     div()
         .flex()
         .flex_col()
-        .gap(4.0)
+        .gap(4.0_f32)
         .child(
             control_row(12.0)
                 .child(

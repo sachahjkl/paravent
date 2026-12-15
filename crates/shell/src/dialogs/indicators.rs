@@ -149,7 +149,7 @@ pub(super) fn view(current: Display) -> Div {
         .flex_col()
         .items_center()
         .justify_end()
-        .pb(90.0)
+        .pb(90.0_f32)
         .child(dyn_view(move || {
             let Some(r) = current.get() else { return div() };
             let label = match r.percent {
@@ -159,15 +159,15 @@ pub(super) fn view(current: Display) -> Div {
             let mut card = div()
                 .flex()
                 .flex_col()
-                .gap(10.0)
-                .p(16.0)
+                .gap(10.0_f32)
+                .p(16.0_f32)
                 .min_w(240.0)
                 .max_w(480.0)
-                .rounded(9.0)
+                .rounded(9.0_f32)
                 .bg(rgba(0x102c44ed))
                 .text_color(Color::WHITE)
                 .font_family(crate::ui::font())
-                .text_size(16.0)
+                .text_size(16.0_f32)
                 .child(label);
             if let Some(p) = r.percent {
                 card = card.child(

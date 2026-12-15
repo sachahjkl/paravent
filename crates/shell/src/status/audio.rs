@@ -195,13 +195,13 @@ fn panel() -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap(8.0)
-                .pt(10.0)
-                .pb(10.0)
+                .gap(8.0_f32)
+                .pt(10.0_f32)
+                .pb(10.0_f32)
                 .child(
                     div()
                         .self_stretch()
-                        .px(10.0)
+                        .px(10.0_f32)
                         .dyn_style(move |s| if has_player.get() { s } else { s.hidden() })
                         .child(show(
                             move || has_player.get(),
@@ -267,7 +267,7 @@ fn device_line() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(text(device_name))
         .child(dyn_view(move || {
             several.get().then(|| {
@@ -288,7 +288,7 @@ fn device_list() -> Div {
         .mx(6.0)
         .flex()
         .flex_col()
-        .gap(1.0)
+        .gap(1.0_f32)
         .child(for_each(
             outputs,
             |d: &AudioDevice| d.id,
@@ -302,7 +302,7 @@ fn device_list() -> Div {
                     .flex_row()
                     .items_center()
                     .h(24.0)
-                    .px(6.0)
+                    .px(6.0_f32)
                     .interaction(ui)
                     .on_click(move |_| {
                         let _ = audio().set_default(&device);

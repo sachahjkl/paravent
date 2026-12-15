@@ -1,7 +1,7 @@
 package desktoptool
 
 // CHANGELOG.md is made of fragments (changelog.d/README.md), never edited by hand: the toolkit's changelog package does the work,
-// this file says what shojiwm-desktop is to it and writes the version where the project keeps it.
+// this file says what paravent is to it and writes the version where the project keeps it.
 //   desktoptool changelog new <type> <text>   one fragment, named from the text's bold summary
 //   desktoptool changelog check               every fragment well formed, the version the last released, the same in its three files
 //   desktoptool changelog preview             what the next version brings
@@ -13,9 +13,9 @@ import "core:strings"
 import tk_changelog "gt:changelog"
 
 // No GitHub release is made: a version's link is the tree of its tag v<version>, pushed after prepare.
-CHANGELOG_LINK :: "https://github.com/sachahjkl/shojiwm-desktop/tree/v%s"
+CHANGELOG_LINK :: "https://github.com/sachahjkl/paravent/tree/v%s"
 
-SHELL_PACKAGE :: "shojiwm-shell"
+SHELL_PACKAGE :: "paravent-shell"
 
 // A file that keeps the project's version, and the line of it.
 Version_File :: struct {
@@ -30,7 +30,7 @@ VERSION_FILES :: [?]Version_File{
 	{path = "flake.nix", line = flake_version_line},
 }
 
-// What shojiwm-desktop is to the toolkit's changelog: this checkout, its versions' link, where it keeps its version.
+// What paravent is to the toolkit's changelog: this checkout, its versions' link, where it keeps its version.
 changelog_options :: proc() -> tk_changelog.Options {
 	return {root = ".", link = CHANGELOG_LINK, version = changelog_version, set_version = changelog_set_version}
 }

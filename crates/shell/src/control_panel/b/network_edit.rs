@@ -117,7 +117,7 @@ impl IpForm {
         div()
             .flex()
             .flex_col()
-            .gap(6.0)
+            .gap(6.0_f32)
             .child(tinted_text(title, || scheme().text).font_weight(FontWeight::BOLD))
             .child(form_row(
                 "Get addresses:",
@@ -130,7 +130,7 @@ impl IpForm {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(6.0)
+                        .gap(6.0_f32)
                         .child(form_row(
                             "Address/prefix:",
                             LABEL_WIDTH,
@@ -217,7 +217,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
     let general = div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(form_row(
             "Connection name:",
             LABEL_WIDTH,
@@ -234,7 +234,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(2.0)
+                    .gap(2.0_f32)
                     .child(form_row(
                         "Network security key:",
                         LABEL_WIDTH,
@@ -254,7 +254,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
     let form = div()
         .flex()
         .flex_col()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(general)
         .child(ipv4.view("Internet Protocol Version 4 (TCP/IPv4)", false))
         .child(ipv6.view("Internet Protocol Version 6 (TCP/IPv6)", true))
@@ -274,9 +274,9 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
         .flex()
         .flex_col()
         .w_full()
-        .gap(8.0)
-        .pt(8.0)
-        .pl(44.0)
+        .gap(8.0_f32)
+        .pt(8.0_f32)
+        .pl(44.0_f32)
         .child(show(
             move || !failed.with(String::is_empty),
             move || tinted_text(move || failed.get(), || ERROR_RED),
@@ -348,8 +348,8 @@ pub fn hidden_network_form(state: PageState) -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(6.0)
-            .pt(4.0)
+            .gap(6.0_f32)
+            .pt(4.0_f32)
             .child(form_row(
                 "Network name:",
                 LABEL_WIDTH,
@@ -391,7 +391,7 @@ pub fn hidden_network_form(state: PageState) -> Div {
     div()
         .flex()
         .flex_col()
-        .pt(8.0)
+        .pt(8.0_f32)
         .child(cp_link("Join a hidden network\u{2026}", false, move || {
             failed.set(String::new());
             unfolded.set(!unfolded.get_untracked());

@@ -144,8 +144,8 @@ fn icon_for(name: &str) -> String {
 
 fn interactive(tile: Div, action: impl Fn() + 'static) -> Div {
     let ui = Interaction::new();
-    tile.p(5.0)
-        .border(1.0)
+    tile.p(5.0_f32)
+        .border(1.0_f32)
         .focusable()
         .select_none()
         .interaction(ui)
@@ -244,7 +244,7 @@ fn print_queue(name: String) -> Div {
                 for job in jobs {
                     list = list.child(
                         super::common::control_row(12.0)
-                            .p(8.0)
+                            .p(8.0_f32)
                             .w_full()
                             .dyn_style(|s| s.bg(scheme().field))
                             .child(crate::ui::desktop_icon("documents", 24.0))
@@ -290,7 +290,7 @@ pub fn page() -> Div {
                 .flex()
                 .flex_row()
                 .flex_wrap()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(crate::ui::cp_button("Scan for changes", refresh))
                 .child(crate::ui::cp_button("Displays", || {
                     crate::control_panel::open_page("display")
@@ -354,9 +354,9 @@ pub fn page() -> Div {
             div()
                 .flex()
                 .flex_row()
-                .gap(12.0)
-                .p(12.0)
-                .border(1.0)
+                .gap(12.0_f32)
+                .p(12.0_f32)
+                .border(1.0_f32)
                 .w_full()
                 .dyn_style(|s| s.bg(scheme().field).border_color(scheme().menu_divider))
                 .child(shell_icon(icon, 36.0))
@@ -457,7 +457,7 @@ fn flow(tiles: Vec<Div>) -> Div {
         .flex()
         .flex_row()
         .flex_wrap()
-        .gap(12.0)
+        .gap(12.0_f32)
         .w_full()
         .children(tiles)
 }
@@ -471,8 +471,8 @@ fn tile(label: String, detail: String, icon: String, marked: bool) -> Div {
         .top(30.0)
         .w(18.0)
         .h(18.0)
-        .rounded(9.0)
-        .border(1.0)
+        .rounded(9.0_f32)
+        .border(1.0_f32)
         .border_color(DEFAULT_TICK_INK)
         .bg(DEFAULT_TICK)
         .flex()
@@ -497,7 +497,7 @@ fn tile(label: String, detail: String, icon: String, marked: bool) -> Div {
         .items_center()
         .flex_none()
         .w(TILE_WIDTH)
-        .gap(4.0)
+        .gap(4.0_f32)
         .child(icon_room)
         .child(
             text(label)

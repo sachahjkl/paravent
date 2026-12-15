@@ -1,10 +1,10 @@
-//! shojiwm-shell: the desktop shell of shojiwm-desktop on AntiWebUI. It replaces the Quickshell
+//! paravent-shell: the desktop shell of paravent on AntiWebUI. It replaces the Quickshell
 //! shell (`shell/`), surface by surface: the taskbar, the Start menu and the launcher, the
 //! notification area and its panels, the desktop and its gadgets, the dialogs, the Control
 //! Panel and the lock screen, in the theme chosen in the Control Panel (Aero or Kernel).
 //!
-//! `shojiwm-shell` runs the shell; `shojiwm-shell msg <target> <function> [args]` sends it a
-//! command (see `ipc.rs`); `shojiwm-shell pick-source` is the screen-cast portal's picker.
+//! `paravent-shell` runs the shell; `paravent-shell msg <target> <function> [args]` sends it a
+//! command (see `ipc.rs`); `paravent-shell pick-source` is the screen-cast portal's picker.
 
 #![recursion_limit = "512"]
 
@@ -23,6 +23,7 @@ mod lock;
 mod paths;
 mod power;
 mod programs;
+mod rename_linux;
 mod savers;
 mod session;
 mod settings;
@@ -44,7 +45,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if matches!(args.first().map(String::as_str), Some("--help" | "-h")) {
         println!(
-            "Usage: shojiwm-shell [msg TARGET FUNCTION [ARGS...] | greeter | pick-source | presentation-guard]"
+            "Usage: paravent-shell [msg TARGET FUNCTION [ARGS...] | greeter | pick-source | presentation-guard]"
         );
         return;
     }
@@ -57,7 +58,7 @@ fn main() {
     }
     if args.first().map(String::as_str) == Some("msg") {
         if let Err(e) = ipc::send(&args[1..]) {
-            eprintln!("shojiwm-shell: {e}");
+            eprintln!("paravent-shell: {e}");
             std::process::exit(1);
         }
         return;
@@ -65,30 +66,33 @@ fn main() {
     if args.first().map(String::as_str) == Some("pick-source") {
         std::process::exit(pick_source());
     }
-    keep_crashes();
     if args.first().map(String::as_str) == Some("greeter") {
+        rename_linux::run();
+        keep_crashes();
         if let Err(e) = greeter::run() {
-            eprintln!("shojiwm-shell greeter: {e}");
+            eprintln!("paravent-shell greeter: {e}");
             std::process::exit(1);
         }
         return;
     }
     if !args.is_empty() {
-        eprintln!("shojiwm-shell: unknown command. Use --help for usage.");
+        eprintln!("paravent-shell: unknown command. Use --help for usage.");
         std::process::exit(2);
     }
     let (_lock, listener) = match ipc::listen() {
         Ok(instance) => instance,
         Err(e) => {
-            eprintln!("shojiwm-shell: {e}");
+            eprintln!("paravent-shell: {e}");
             std::process::exit(1);
         }
     };
+    rename_linux::run();
+    keep_crashes();
     // Read on the settings thread while the shell connects to the compositor.
     settings::preload();
     let result = Shell::new()
-        .namespace("shojiwm-shell")
-        .app_id("shojiwm-shell")
+        .namespace("paravent-shell")
+        .app_id("paravent-shell")
         .run(move || {
             ipc::serve(listener);
             compositor::share_settings();
@@ -122,12 +126,12 @@ fn main() {
             });
         });
     if let Err(e) = result {
-        eprintln!("shojiwm-shell: {e}");
+        eprintln!("paravent-shell: {e}");
         std::process::exit(1);
     }
 }
 
-/// `shojiwm-shell pick-source`: the screen-cast portal's picker (`SHOJIWM_PORTAL_PICKER`). It
+/// `paravent-shell pick-source`: the screen-cast portal's picker (`SHOJIWM_PORTAL_PICKER`). It
 /// reads the portal's request, one JSON object, on its input, asks the running shell to show
 /// its "Share your screen" dialog, and prints the chosen source's id. The exit code is 1 when the
 /// user cancels or the shell cannot ask; the portal then refuses the request.
@@ -135,13 +139,13 @@ fn pick_source() -> i32 {
     use std::io::Read;
     let mut input = String::new();
     if let Err(e) = std::io::stdin().read_to_string(&mut input) {
-        eprintln!("shojiwm-shell pick-source: {e}");
+        eprintln!("paravent-shell pick-source: {e}");
         return 1;
     }
     let request: serde_json::Value = match serde_json::from_str(&input) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("shojiwm-shell pick-source: {e}");
+            eprintln!("paravent-shell pick-source: {e}");
             return 1;
         }
     };
@@ -159,14 +163,14 @@ fn pick_source() -> i32 {
         Ok(_) => 1,
         Err(e) => {
             if e.to_string() != "cancelled" {
-                eprintln!("shojiwm-shell pick-source: {e}");
+                eprintln!("paravent-shell pick-source: {e}");
             }
             1
         }
     }
 }
 
-/// A crash of the shell is written to `$XDG_STATE_HOME/shojiwm-desktop/shell-crashes.log`, its
+/// A crash of the shell is written to `$XDG_STATE_HOME/paravent/shell-crashes.log`, its
 /// time, its message and its backtrace: the compositor starts the shell with its output on
 /// /dev/null and starts it again at once, so nothing else says it stopped. The file is written as
 /// the shell dies, never while it runs.

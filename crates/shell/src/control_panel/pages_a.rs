@@ -28,7 +28,7 @@ fn option(
     div()
         .flex()
         .flex_row()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(crate::ui::desktop_icon(icon, 32.0))
         .child(
             div()
@@ -36,7 +36,7 @@ fn option(
                 .min_w(0.0)
                 .flex()
                 .flex_col()
-                .gap(4.0)
+                .gap(4.0_f32)
                 .child(cp_check(label, binding))
                 .child(note(help)),
         )
@@ -58,7 +58,7 @@ fn column_editor() -> Div {
             preview = preview.child(div().h(42.0).dyn_style(move |s| {
                 s.w(420.0 * fraction(i))
                     .bg(scheme().selection)
-                    .border(1.0)
+                    .border(1.0_f32)
                     .border_color(scheme().selection_border)
             }));
             controls = controls.child(
@@ -393,7 +393,7 @@ pub fn files_page() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(18.0)
+        .gap(18.0_f32)
         .child(heading("Files and Folders"))
         .child(option(
             "downloads",
@@ -535,8 +535,8 @@ pub(super) fn field(value: Signal<String>, width: f32) -> (Div, TextInput) {
         .flex()
         .flex_row()
         .items_center()
-        .px(6.0)
-        .border(1.0)
+        .px(6.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             s.rounded(field_radius())
@@ -568,7 +568,7 @@ fn slider(width: f32, fraction: impl Fn() -> f32 + 'static, set: impl Fn(f32) + 
         .top((SLIDER_HEIGHT - 4.0) / 2.0)
         .w(width)
         .h(4.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.rounded(corner(2.0))
@@ -580,7 +580,7 @@ fn slider(width: f32, fraction: impl Fn() -> f32 + 'static, set: impl Fn(f32) + 
         .top((SLIDER_HEIGHT - KNOB.1) / 2.0)
         .w(KNOB.0)
         .h(KNOB.1)
-        .border(1.0)
+        .border(1.0_f32)
         .fill(move || {
             let c = scheme();
             let [top, bottom] = if ui.hovered() {
@@ -731,7 +731,7 @@ pub fn appearance_page() -> Div {
                 wide_note(
                     "dconf could not be reached, so programs will not see this choice; only \
                      this desktop will, until it restarts. On NixOS: programs.dconf.enable = \
-                     true (the shojiwm module of nixconfig sets it).",
+                     true (the Paravent module of nixconfig sets it).",
                 )
                 .dyn_style(|s| s.text_color(ERROR_TEXT))
             },
@@ -868,7 +868,7 @@ fn scheme_choice(mode: &'static str, label: &'static str) -> Div {
         .top(12.0)
         .w(width - 32.0)
         .h(96.0)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(PREVIEW_OUTLINE)
         .bg(PREVIEW_PAGE[usize::from(mode == "dark")])
         .overflow_clip()
@@ -891,7 +891,7 @@ fn scheme_choice(mode: &'static str, label: &'static str) -> Div {
                 .top(28.0)
                 .flex()
                 .flex_col()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .children(lines),
         );
     let radio = div()
@@ -918,7 +918,7 @@ fn scheme_choice(mode: &'static str, label: &'static str) -> Div {
         .flex_none()
         .w(width)
         .h(150.0)
-        .border(1.0)
+        .border(1.0_f32)
         .interaction(ui)
         .on_click(move |_| choose_mode(mode))
         .dyn_style(move |s| {
@@ -958,9 +958,9 @@ fn swatch(value: &'static str, name: &'static str) -> Div {
             let c = scheme();
             let s = s.rounded(corner(4.0));
             if chosen() {
-                s.border(2.0).border_color(c.field_focus)
+                s.border(2.0_f32).border_color(c.field_focus)
             } else {
-                s.border(1.0).border_color(if ui.hovered() {
+                s.border(1.0_f32).border_color(if ui.hovered() {
                     c.selection_border
                 } else {
                     c.field_border
@@ -1139,7 +1139,7 @@ fn screen_background(name: String) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .dyn_style(move |s| {
                     if config.with(Option::is_some) {
                         s
@@ -1210,13 +1210,13 @@ fn slideshow_settings() -> Div {
     div()
         .flex()
         .flex_row()
-        .gap(12.0)
-        .pl(24.0)
+        .gap(12.0_f32)
+        .pl(24.0_f32)
         .child(
             div()
                 .flex()
                 .flex_col()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(line(note("Folder:")))
                 .child(line(note("Change every:"))),
         )
@@ -1225,7 +1225,7 @@ fn slideshow_settings() -> Div {
                 .flex()
                 .flex_col()
                 .items_start()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(line(frame.child(input)))
                 .child(line(
                     cp_combo(
@@ -1270,9 +1270,9 @@ fn saver_monitor() -> Div {
         }));
     let bezel = div()
         .p(MONITOR_BEZEL)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(MONITOR_FRAME[1])
-        .rounded(6.0)
+        .rounded(6.0_f32)
         .fill(|| vertical_gradient(&[(0.0, MONITOR_FRAME[0]), (1.0, MONITOR_FRAME[1])]))
         .child(screen);
     let neck = div()
@@ -1282,7 +1282,7 @@ fn saver_monitor() -> Div {
     let foot = div()
         .w(96.0)
         .h(6.0)
-        .rounded(3.0)
+        .rounded(3.0_f32)
         .fill(|| vertical_gradient(&[(0.0, MONITOR_FRAME[0]), (1.0, MONITOR_FRAME[1])]));
     div()
         .flex()
@@ -1490,7 +1490,7 @@ pub fn lock_page() -> Div {
         ))
         .child(
             row(10.0)
-                .pt(8.0)
+                .pt(8.0_f32)
                 .child(cp_button("Lock now", crate::lock::lock))
                 .child(note("Also Super+L, and loginctl lock-session.")),
         )
@@ -1508,8 +1508,8 @@ pub fn account_page() -> Div {
     let picture = div()
         .flex_none()
         .size(PICTURE_SIZE)
-        .p(4.0)
-        .border(1.0)
+        .p(4.0_f32)
+        .border(1.0_f32)
         .bg(PICTURE_MAT)
         .overflow_clip()
         .dyn_style(|s| s.rounded(corner(6.0)).border_color(scheme().field_border))
@@ -1523,7 +1523,7 @@ pub fn account_page() -> Div {
         .flex()
         .flex_col()
         .items_start()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(
             div()
                 .dyn_style(|s| {
@@ -1791,7 +1791,7 @@ pub fn notifications_page() -> Div {
             setting(|s|s.indicators, |s,v|s.indicators=v),
             "Show changes to volume, microphone, audio output, brightness and Caps Lock."))
         .child(row(12.0).child(crate::ui::desktop_icon("display",32.0))
-            .child(div().flex().flex_col().flex_1().gap(4.0)
+            .child(div().flex().flex_col().flex_1().gap(4.0_f32)
                 .child(crate::status::presentation_control())
                 .child(note("Silence notifications and prevent sleep and the screen saver until you turn this off."))))
         .child(option(

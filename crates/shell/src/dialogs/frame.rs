@@ -29,7 +29,7 @@ pub fn dialog_frame(caption: &'static str, width: f32, page: Div) -> Div {
         .flex_col()
         .flex_none()
         .w(width)
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .fill(|| {
             let [top, bottom] = if dark_look() { GLASS_DARK } else { GLASS_LIGHT };
@@ -54,7 +54,7 @@ pub fn dialog_frame(caption: &'static str, width: f32, page: Div) -> Div {
                 .items_center()
                 // The frame's own line takes a pixel of each.
                 .h(CAPTION_HEIGHT - 1.0)
-                .pl(9.0)
+                .pl(9.0_f32)
                 .dyn_style(|s| {
                     s.text_color(if dark_look() {
                         CAPTION_DARK
@@ -73,7 +73,7 @@ pub fn dialog_page() -> Div {
         .relative()
         .flex()
         .flex_col()
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.bg(c.page)
@@ -107,9 +107,9 @@ pub fn button_band(
         .flex_none()
         .items_center()
         .justify_end()
-        .gap(8.0)
+        .gap(8.0_f32)
         .h(BAND_HEIGHT)
-        .pr(12.0)
+        .pr(12.0_f32)
         .dyn_style(move |s| s.bg(if dark_look() { band.0 } else { band.1 }))
         .children(line)
         .child(buttons)

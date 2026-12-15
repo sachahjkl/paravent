@@ -81,7 +81,7 @@ impl Push {
 #[test]
 #[ignore = "Run only under dbus-run-session with a private bus"]
 fn file_exchange() {
-    assert_eq!(std::env::var("SHOJIWM_TEST_OBEX").as_deref(), Ok("1"));
+    assert_eq!(std::env::var("PARAVENT_TEST_OBEX").as_deref(), Ok("1"));
     future::block_on(future::race(round_trip(), async {
         async_io::Timer::after(Duration::from_secs(8)).await;
         panic!("OBEX service did not finish")

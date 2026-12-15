@@ -1,4 +1,4 @@
-# shojiwm-desktop
+# Paravent
 
 ## Changelog
 

@@ -1,12 +1,13 @@
-<p align="center"><img src="assets/logo.svg" alt="The shojiwm-desktop logo: a glass window with two shoji panels, one slid open on a mountain" width="128" height="128"></p>
+<p align="center"><img src="assets/logo.svg" alt="The Paravent logo: a glass window with two shoji panels, one slid open on a mountain" width="128" height="128"></p>
 
-# shojiwm-desktop
+# Paravent
 
-Site and documentation: <https://desktop.froment.software/>
+Site and documentation: <https://paravent.froment.software/>
 
-A complete Wayland desktop environment, built on [ShojiWM](https://github.com/bea4dev/ShojiWM).
+A complete desktop environment
 
-It gives the compositor window frames and window groups, a taskbar, a Start
+Paravent is built on [ShojiWM](https://github.com/bea4dev/ShojiWM). It gives the
+compositor window frames and window groups, a taskbar, a Start
 menu, a notification area, a Control Panel, a lock screen and a log-on screen,
 in two themes: **Kernel** (the default) and **Aero** (pale glass that blurs
 what is behind it).
@@ -16,7 +17,7 @@ It has three parts:
 - **The compositor configuration** (`src/`, TypeScript). ShojiWM runs it. It
   draws the window frames and manages the windows: placement, Aero Snap,
   Alt+Tab, Aero Peek, screen zoom, window groups and the keys.
-- **The shell** `shojiwm-shell` (`crates/shell/`, Rust). It draws the rest:
+- **The shell** `paravent-shell` (`crates/shell/`, Rust). It draws the rest:
   the taskbar, the Start menu, the launcher, the notification area, the
   desktop, the dialogs, the Control Panel, the lock screen and the log-on
   screen. It is built on [AntiWebUI](https://github.com/bea4dev/AntiWebUI), a
@@ -44,7 +45,7 @@ the NixOS snowflake (see "Licence").
 | **Aero Snap**             | Drag a window against the top, left or right edge, or hold `Super` and press an arrow key. While you drag, a rectangle shows the place the window will take.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Double click**          | On the caption bar: maximise, and again to restore.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **Taskbar**               | The orb (Aero) or the launcher plate (Kernel), buttons that fill its height (icons alone by default, as Windows 7 does; labels in the Control Panel), the notification area, the clock over the full date, and the show-desktop button at the far end. Aero puts it at the bottom, Kernel at the top. Auto-hide slides it away to a 2 px line that brings it back, and keeps it up while one of its menus is open.                                                                                                                                                                                                                                                                                                                                                                                                |
-| **Sticky notes**          | Desktop menu, New, Sticky Note: a yellow note on the desktop to type in, moved by its band, sized by its corner, with + for another and × to remove it. The notes are kept in `~/.local/state/shojiwm-desktop/notes.json`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Sticky notes**          | Desktop menu, New, Sticky Note: a yellow note on the desktop to type in, moved by its band, sized by its corner, with + for another and × to remove it. Each note is a text file in `~/Notes`. The layout is kept in `~/.local/state/paravent/notes-layout`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | **Gadgets**               | Choose CPU Meter, Clock, Calendar, Disk space, Network, Now playing, Photos, Countdown, Weather or Headlines in Desktop Gadgets. Drag each gadget to place it. Weather uses Open-Meteo with coordinates you enter. Headlines reads an HTTPS RSS or Atom feed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Desktop icons**         | The Recycle Bin and everything in the desktop folder. Drag an icon anywhere, on any screen; View → Align icons to grid snaps it to a cell, Auto arrange icons fills each screen's columns in sort order. The icons of a screen that is not connected show on the main one and go back when it returns. Click to pick, Ctrl+click or drag a box for several, double click to open; a `.desktop` file is a shortcut with the arrow. Right click an icon to open, delete or rename it; right click the desktop for View, Sort by, Refresh, New folder or text document, a terminal there, and Personalize. Computer, your files and the Control Panel can stand beside the Recycle Bin; Computer does by default.                                                                                                    |
 | **Files and Folders**     | Press Space to preview a desktop picture or text file. Open the Recycle Bin to restore one item or all items. Control Panel → Files and Folders also controls file search in Start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
@@ -57,21 +58,21 @@ the NixOS snowflake (see "Licence").
 | **Launcher**              | `Super`+`Shift`+`D` opens the Start menu's search alone, on the focused screen. Before you type, it lists the programs you started last (25 by default, set in the Control Panel), then every program. As you type, it finds programs, Control Panel tasks and files. The search is fuzzy: the letters you type must come in order in a name, so "fx" finds Firefox; letters side by side, at the start of a word and at the start of the name rank first, and the matched letters are highlighted. Return starts the one picked, or runs what you typed. Drag its sides and bottom edge to resize it; it keeps the size, and a list of height 0 leaves the field alone.                                                                                                                                          |
 | **Run dialog**            | `Super`+`R`, or Run... in the Start menu: the Open field with the last 26 commands, completion from them, and the list under its arrow. A folder, a file or an address opens with `xdg-open`; anything else runs in a shell. A program that is not found stays in the field, with a message under it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | **Start orb menu**        | A right click on the orb, or `Super`+`X`: terminals (one as root), the task manager, the Control Panel pages, the files, the network connections, the disks, the system log, the launcher, the power actions and the desktop.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| **Action Center**         | The flag of the notification area reports the problems that Windows 7's Action Center reports: system and user services that failed (systemd) and disks 90 % full, with a red or yellow mark. Its panel lists them; a failed service of yours can be cleared, a full disk opened. `shojiwm-shell msg actioncenter open\|close`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| **Notifications**         | The bell of the notification area keeps the notifications, across sessions, in `~/.local/state/shojiwm-desktop/notifications.json` (Hokum draws them and keeps none): a red count for the unseen ones, a click for the list with each program's icon, title, text and time, a cross per card and Clear all. The panel's switch, or a middle click on the bell, is Hokum's Do not disturb, which slashes the bell.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| **Action Center**         | The flag of the notification area reports the problems that Windows 7's Action Center reports: system and user services that failed (systemd) and disks 90 % full, with a red or yellow mark. Its panel lists them; a failed service of yours can be cleared, a full disk opened. `paravent-shell msg actioncenter open\|close`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| **Notifications**         | The bell of the notification area keeps the notifications, across sessions, in `~/.local/state/paravent/notifications.json` (Hokum draws them and keeps none): a red count for the unseen ones, a click for the list with each program's icon, title, text and time, a cross per card and Clear all. The panel's switch, or a middle click on the bell, is Hokum's Do not disturb, which slashes the bell.                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **Network**               | The network icon shows a wired screen or wireless bars, with a yellow mark without Internet and a red one without a connection. A click opens the network panel: the connection in use, the wireless networks with their bars, Connect and Disconnect, the wireless switch and the connection editor. NetworkManager asks for a new network's key through its agent (nm-applet).                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Bluetooth**             | Select the Bluetooth icon to connect devices and check their batteries. Open **Control Panel → Hardware and Sound → Bluetooth** to pair devices and enable file transfers. Right-click a desktop file and choose **Send to → Bluetooth**. Confirm each incoming file to save it in a new folder under Downloads.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| **Volume**                | The speaker shows the level of the default output. A click opens the volume panel: a slider, the mute button and the link to the Sound window's Playback page. The wheel steps it by 2 %, a middle click mutes, and the media keys work. With more than one output, a click on the device's name lists them to switch. `shojiwm-shell msg volume open\|openDevices\|close` drives the panel.                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| **Volume**                | The speaker shows the level of the default output. A click opens the volume panel: a slider, the mute button and the link to the Sound window's Playback page. The wheel steps it by 2 %, a middle click mutes, and the media keys work. With more than one output, a click on the device's name lists them to switch. `paravent-shell msg volume open\|openDevices\|close` drives the panel.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Screen zoom**           | `Super`+`Shift` and the wheel magnify the screen around the pointer; `Super`+`Shift`+`0` resets it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **Additional clocks**     | Up to two more time zones, set in Date and Time with a field that offers the zones as you type, shown under the calendar and in the clock's tooltip with the day they are in.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Calendar**              | Click the clock for the long date and a month, today framed, with arrows to the months around it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | **Screen saver**          | After 1 to 30 minutes without input (the idle protocol), on every screen, until the mouse or a key: Aurora, Blank, Bubbles (over the dimmed desktop, 6 to 36), Clock (drifting to spare the screen), Mystify, Neon lines, Photos (a folder you choose), Ribbons or Starfield (four speeds), and in 3D, drawn by the graphics card: Aquarium, Crystals, Light tunnel and Tubes. Chosen, set and previewed live in a small monitor on the Lock Screen page. Off by default.                                                                                                                                                                                                                                                                                                                                         |
 | **Lock screen**           | The Windows 7 log-on screen: your picture behind (or the desktop's), the time, your account picture in its glass frame, your name, and the password field with the round blue arrow. `Super`+`L`, the Start menu, `loginctl lock-session`, going to sleep and a delay of inactivity lock it; PAM checks the password. It shows on the main screen only; the others stay black, and what is typed while one of them has the keyboard still goes to the password.                                                                                                                                                                                                                                                                                                                                                   |
-| **Log-on screen**         | The lock screen as a log-on screen for greetd (`shojiwm-shell greeter`), with the session to start in the bottom-left corner. `nixosModules.greeter` sets it up. See "The log-on screen".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Log-on screen**         | The lock screen as a log-on screen for greetd (`paravent-shell greeter`), with the session to start in the bottom-left corner. `nixosModules.greeter` sets it up. See "The log-on screen".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | **Control Panel**         | A window laid out as the Windows 7 one: the theme, light or dark, the glass, the desktop background and its slide show, the lock screen picture and delay, the account picture, the taskbar and Start menu, the notification icons, the clock format and extra clocks, ease of access, and the pages below. Every change applies at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| **Screen resolution**     | The Control Panel shows the screens as they are placed and sets the resolution, refresh rate and scale of each one, live. A change goes back on its own after 15 seconds unless you keep it. The choices replace `SHOJIWM_DESKTOP_OUTPUTS` for the screens you change. "Make this my main display" picks the main screen.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| **Screen resolution**     | The Control Panel shows the screens as they are placed and sets the resolution, refresh rate and scale of each one, live. A change goes back on its own after 15 seconds unless you keep it. The choices replace `PARAVENT_OUTPUTS` for the screens you change. "Make this my main display" picks the main screen.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | **Devices and Printers**  | The Control Panel shows the computer, its screens, the USB devices (lsusb, hubs left out) with an icon that fits each, and the printers (CUPS) with a tick on the default one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **Sound**                 | The Control Panel lists the playback and recording devices PipeWire knows, marks the default ones, and makes another the default; its links open the Sound window. That window has a pane of pages: Playback and Recording (each program with its volume, its mute button and the device it uses, System Sounds grouped), Output and Input devices (the default one, volume, mute, port, balance) and Configuration (each card's profile). Everything follows PipeWire live (`shojiwm-shell msg sound open [playback\|recording\|outputs\|inputs\|configuration]`).                                                                                                                                                                                                                                               |
+| **Sound**                 | The Control Panel lists the playback and recording devices PipeWire knows, marks the default ones, and makes another the default; its links open the Sound window. That window has a pane of pages: Playback and Recording (each program with its volume, its mute button and the device it uses, System Sounds grouped), Output and Input devices (the default one, volume, mute, port, balance) and Configuration (each card's profile). Everything follows PipeWire live (`paravent-shell msg sound open [playback\|recording\|outputs\|inputs\|configuration]`).                                                                                                                                                                                                                                              |
 | **Default programs**      | The Control Panel sets the program that opens web links, mail, folders, text, pictures, music, videos and PDF documents, from the programs whose .desktop file says they can, through xdg-mime (`~/.config/mimeapps.list`). It also chooses the terminal, the file manager, the task manager, the system monitor, the clipboard history and the screenshot command.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **Startup programs**      | The Control Panel lists the XDG autostart entries the session starts: turn one off, restore a system entry, or add any installed program. Changes apply at the next log-on.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | **Background slide show** | Desktop Background can change the picture on its own from a folder (your Pictures by default), every 1 minute to 1 day, in name order or shuffled, with a Next picture button. Picture position sets Fill, Fit, Stretch, Tile or Center.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -101,7 +102,7 @@ or mocked up. `tools/screenshots.sh` makes them on a machine with no display:
 ShojiWM's nested backend inside an X server with no screen, Mesa rendering in
 software, and the keys and the pointer driven by xdotool. The Aero captures
 are in `assets/site/`, the Kernel captures under the same names in
-`assets/site/kernel/`. The [gallery](https://desktop.froment.software/gallery/)
+`assets/site/kernel/`. The [gallery](https://paravent.froment.software/gallery/)
 shows them all.
 
 The pictures are not in the history of `main`: they are the branch `site-shots`, one commit
@@ -109,111 +110,111 @@ replaced at each new set, checked out as a worktree (`git worktree add assets/si
 site-shots`). After a new set: commit it there with `--amend`, push it with `--force`, then
 run the Pages workflow on `main` (`gh workflow run pages.yml --ref main`).
 
-![The desktop](https://desktop.froment.software/shots/desktop.webp)
+![The desktop](https://paravent.froment.software/shots/desktop.webp)
 
 The wallpaper with its icons, two windows, the gadgets, and the taskbar: one
 combined button for the two `foot` windows, the pinned `footclient` as an
 icon alone since none of its windows is open, the notification area and the
 clock.
 
-![The desktop in the Kernel theme](https://desktop.froment.software/shots/kernel/desktop.webp)
+![The desktop in the Kernel theme](https://paravent.froment.software/shots/kernel/desktop.webp)
 
 The same session in the Kernel theme: the bar at the top, the steel-blue
 caption plates, the dotted desk.
 
-![Two window frames](https://desktop.froment.software/shots/frames.webp)
+![Two window frames](https://paravent.froment.software/shots/frames.webp)
 
 The frames: the focused window on top with a lighter outline, the other
 behind it.
 
-![Window groups: the ghost tab](https://desktop.froment.software/shots/group-ghost.webp)
+![Window groups: the ghost tab](https://paravent.froment.software/shots/group-ghost.webp)
 
 A window dragged by its caption over the caption of another: it turns
 see-through, and a ghost tab shows where it will go.
 
-![Window groups: two tabs](https://desktop.froment.software/shots/group-tabs.webp)
+![Window groups: two tabs](https://paravent.froment.software/shots/group-tabs.webp)
 
 After the drop: the two windows in one frame, as tabs.
 
-![The Start menu](https://desktop.froment.software/shots/start-menu.webp)
+![The Start menu](https://paravent.froment.software/shots/start-menu.webp)
 
 The Start menu: the pinned programs on the left (`foot` and `footclient` here,
 pinned by the capture script), your folders on the right, the search box at
 the bottom and the power button with its arrow in the corner.
 
-![All Programs](https://desktop.froment.software/shots/start-menu-all.webp)
+![All Programs](https://paravent.froment.software/shots/start-menu-all.webp)
 
 **All Programs**: every program in a folder named after its main category.
 One folder opens at a time.
 
-![The power menu](https://desktop.froment.software/shots/start-menu-power.webp)
+![The power menu](https://paravent.froment.software/shots/start-menu-power.webp)
 
 The arrow beside the power button: log off, lock, restart, sleep, hibernate.
 
-![Running a command](https://desktop.froment.software/shots/start-menu-run.webp)
+![Running a command](https://paravent.froment.software/shots/start-menu-run.webp)
 
 A search that finds no program offers to run the text as a command.
 
-![The launcher](https://desktop.froment.software/shots/launcher-search.webp)
+![The launcher](https://paravent.froment.software/shots/launcher-search.webp)
 
 `Super`+`Shift`+`D`: the launcher, the Start menu's search on the focused
 screen, here while typing, with the matched letters highlighted.
 
-![The thumbnails of a taskbar button](https://desktop.froment.software/shots/taskbar-thumbnail.webp)
+![The thumbnails of a taskbar button](https://paravent.froment.software/shots/taskbar-thumbnail.webp)
 
 Resting on a taskbar button lists the windows behind it, with their titles.
 See "Real limits" for why these cards show the program's icon.
 
-![A jump list](https://desktop.froment.software/shots/jump-list.webp)
+![A jump list](https://paravent.froment.software/shots/jump-list.webp)
 
 A right click on the same button: the files the program opened last, then
 the program itself and "Close all windows". Nothing on the test machine
 opens files through GTK, so `tools/screenshots.sh` writes the
 `recently-used.xbel` the list is read from, naming `foot`.
 
-![A notification-area menu](https://desktop.froment.software/shots/tray-menu.webp)
+![A notification-area menu](https://paravent.froment.software/shots/tray-menu.webp)
 
 The menu of a tray item, drawn in the same style.
 
-![Aero Snap](https://desktop.froment.software/shots/snap.webp)
+![Aero Snap](https://paravent.froment.software/shots/snap.webp)
 
 Dragging a window against the left edge shows the rectangle it will take.
 
-![Aero Peek](https://desktop.froment.software/shots/peek.webp)
+![Aero Peek](https://paravent.froment.software/shots/peek.webp)
 
 Aero Peek: the pointer rests on the show-desktop strip, and the two windows
 are left as glass outlines over the wallpaper.
 
-![The calendar](https://desktop.froment.software/shots/calendar.webp)
+![The calendar](https://paravent.froment.software/shots/calendar.webp)
 
 The calendar over the clock.
 
-![Alt+Tab](https://desktop.froment.software/shots/alt-tab.webp)
+![Alt+Tab](https://paravent.froment.software/shots/alt-tab.webp)
 
 Alt+Tab: a panel of live thumbnails, the selected window lit.
 
-![The Control Panel](https://desktop.froment.software/shots/control-panel.webp)
+![The Control Panel](https://paravent.froment.software/shots/control-panel.webp)
 
 The Control Panel's home page.
 
-![The Control Panel in the Kernel theme](https://desktop.froment.software/shots/kernel/control-panel.webp)
+![The Control Panel in the Kernel theme](https://paravent.froment.software/shots/kernel/control-panel.webp)
 
 The same page in Kernel: each category in its own colour.
 
-![The Control Panel in dark](https://desktop.froment.software/shots/control-panel-dark.webp)
+![The Control Panel in dark](https://paravent.froment.software/shots/control-panel-dark.webp)
 
 Light or dark: the system's preference. The Control Panel, the menus and the
 Start menu follow it.
 
-![The lock screen](https://desktop.froment.software/shots/lock-screen-wrong.webp)
+![The lock screen](https://paravent.froment.software/shots/lock-screen-wrong.webp)
 
 The lock screen, after a wrong password. The name is the test machine's;
 yours comes from your account.
 
-![The lock screen in dark](https://desktop.froment.software/shots/lock-screen-dark.webp)
+![The lock screen in dark](https://paravent.froment.software/shots/lock-screen-dark.webp)
 
 In dark: the night wallpaper, the frame in smoked glass, a dark field and a
-darker bead. `shojiwm-shell msg appearance setDark true` (or `toggle`)
+darker bead. `paravent-shell msg appearance setDark true` (or `toggle`)
 switches it, as the Control Panel does.
 
 ### Close up
@@ -222,12 +223,12 @@ The Aero captures, cut up and blown up eight times with no smoothing, so
 every pixel of the finish can be checked. `assets/site/details/` holds the
 whole set; `tools/details.py` makes them.
 
-|                                                                                           |                                                                                         |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| ![Top right corner](https://desktop.froment.software/shots/details/corner-top-right.webp) | ![Top left corner](https://desktop.froment.software/shots/details/corner-top-left.webp) |
-| The caption buttons hanging from the frame's own outline.                                 | The rounded top corner: dark line, light line, glass.                                   |
-| ![The title](https://desktop.froment.software/shots/details/caption-title.webp)           | ![The start orb](https://desktop.froment.software/shots/details/taskbar-orb.webp)       |
-| Dark text on the glass.                                                                   | The orb in its seat on the taskbar.                                                     |
+|                                                                                            |                                                                                          |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| ![Top right corner](https://paravent.froment.software/shots/details/corner-top-right.webp) | ![Top left corner](https://paravent.froment.software/shots/details/corner-top-left.webp) |
+| The caption buttons hanging from the frame's own outline.                                  | The rounded top corner: dark line, light line, glass.                                    |
+| ![The title](https://paravent.froment.software/shots/details/caption-title.webp)           | ![The start orb](https://paravent.froment.software/shots/details/taskbar-orb.webp)       |
+| Dark text on the glass.                                                                    | The orb in its seat on the taskbar.                                                      |
 
 ## Where the numbers come from
 
@@ -257,7 +258,7 @@ the resting gradient.
   have yet and this config uses: the `ext-data-control-v1` global (Super+V)
   and labels' `textShadow` (the caption titles). Upstream ShojiWM runs it
   without these.
-- **`shojiwm-shell`** in the session's `PATH` (`packages.<system>.shell`). The
+- **`paravent-shell`** in the session's `PATH` (`packages.<system>.shell`). The
   configuration starts it.
 - **A GPU driver with Vulkan or OpenGL**: AntiWebUI renders with wgpu.
 - **Fonts.** The text is set in **Inter**, and falls back to Noto Sans. The
@@ -296,7 +297,7 @@ session (`org.gnome.desktop.interface icon-theme`).
 
 Programs such as Hex, OBS or Discord bind their keys through the
 GlobalShortcuts portal, which ShojiWM does not have. `packages.<system>.portal`
-(`portal/`, xdg-desktop-portal-shojiwm-desktop) provides it. It takes each
+(`portal/`, xdg-desktop-portal-paravent) provides it. It takes each
 program's preferred keys, asks the configuration to bind them, and sends the
 program `Activated` when they go down and `Deactivated` when any of them goes
 up. Hold-to-talk shortcuts therefore work. There is no dialog to choose other
@@ -306,16 +307,16 @@ On NixOS, `nixosModules.default` sets it up. Without that module:
 
 ```nix
 xdg.portal = {
-  extraPortals = [inputs.shojiwm-desktop.packages.${system}.portal];
+  extraPortals = [inputs.paravent.packages.${system}.portal];
   # The desktop name in lowercase: xdg-desktop-portal reads
   # shojiwm-portals.conf.
-  config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "shojiwm-desktop";
+  config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "paravent";
 };
 ```
 
 ### The log-on screen
 
-`shojiwm-shell greeter` is the lock screen as a log-on screen for
+`paravent-shell greeter` is the lock screen as a log-on screen for
 [greetd](https://sr.ht/~kennylevinsen/greetd/): the same picture, clock,
 account picture and password field on the main screen, black on the others,
 and the session to start in the bottom-left corner. It remembers the last
@@ -326,9 +327,9 @@ On NixOS, `nixosModules.greeter` sets it up: greetd, a Hyprland of its own
 with your screens, and the greeter account.
 
 ```nix
-imports = [inputs.shojiwm-desktop.nixosModules.greeter];
+imports = [inputs.paravent.nixosModules.greeter];
 services.displayManager.ly.enable = false; # or whichever display manager you had
-services.shojiwm-desktop-greeter = {
+services.paravent-greeter = {
   enable = true;
   user = "alice";
   defaultSession = "shojiwm-uwsm";
@@ -339,6 +340,9 @@ services.shojiwm-desktop-greeter = {
 
 The module also has `keyboard.layout`, `keyboard.variant` and
 `keyboard.options`, which default to `services.xserver.xkb`.
+The log-on screen repeats held keys at 50 keys per second after 200 ms.
+Set `keyboard.repeatRate` and `keyboard.repeatDelay` to change those values.
+The lock screen uses the active session's key repeat settings.
 
 After login, a cat chases a paper plane across the Kernel background beside
 a short fact in French. The animation uses the Linux console framebuffer
@@ -350,17 +354,17 @@ Ctrl+Alt+Delete on a log-on screen that drew nothing), greetd shows its text
 log-on, which starts the default session. Keep `/var/lib/greeter` if your
 root is not persistent: the last session chosen lives there.
 
-Elsewhere, run `shojiwm-shell greeter` in a compositor with wlr-layer-shell
+Elsewhere, run `paravent-shell greeter` in a compositor with wlr-layer-shell
 that greetd starts as the greeter account, and stop the compositor when the
 greeter exits. It reads:
 
-| Variable                          | Value                                                                                           |
-| --------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `SHOJIWM_GREETER_USER`            | The account to log on.                                                                          |
-| `SHOJIWM_GREETER_SESSIONS`        | The folder of the sessions' `.desktop` files (`share/wayland-sessions`).                        |
-| `SHOJIWM_GREETER_DEFAULT_SESSION` | The session chosen the first time: its file name without `.desktop`.                            |
-| `SHOJIWM_DESKTOP_PRIMARY_SCREEN`  | The connector of the main screen (`HDMI-A-1`). Without it, the first screen.                    |
-| `SHOJIWM_SHELL_DIR`               | The folder of the pictures: the configuration's `shell`. Without it, `~/.config/shojiwm/shell`. |
+| Variable                           | Value                                                                                           |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `PARAVENT_GREETER_USER`            | The account to log on.                                                                          |
+| `PARAVENT_GREETER_SESSIONS`        | The folder of the sessions' `.desktop` files (`share/wayland-sessions`).                        |
+| `PARAVENT_GREETER_DEFAULT_SESSION` | The session chosen the first time: its file name without `.desktop`.                            |
+| `PARAVENT_PRIMARY_SCREEN`          | The connector of the main screen (`HDMI-A-1`). Without it, the first screen.                    |
+| `PARAVENT_SHELL_DIR`               | The folder of the pictures: the configuration's `shell`. Without it, `~/.config/shojiwm/shell`. |
 
 The account picture is AccountsService's (`/var/lib/AccountsService/icons/`):
 the greeter cannot read `~/.face`. To try it without logging out, run it
@@ -368,8 +372,8 @@ under greetd's `fakegreet`, which accepts the account `user`, the password
 `password`, then `9`:
 
 ```sh
-SHOJIWM_GREETER_USER=user SHOJIWM_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
-  fakegreet "shojiwm-shell greeter"
+PARAVENT_GREETER_USER=user PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
+  fakegreet "paravent-shell greeter"
 ```
 
 `checks.<system>.greeter` runs the module end to end in VMs: a password
@@ -384,7 +388,7 @@ to the text log-on, which starts the default session.
 Run the desktop in a window of your current session:
 
 ```sh
-nix run github:sachahjkl/shojiwm-desktop
+nix run github:sachahjkl/paravent
 ```
 
 It runs ShojiWM nested, with the packaged configuration. Its settings, logs
@@ -397,16 +401,16 @@ Import the module and turn it on:
 
 ```nix
 {
-  inputs.shojiwm-desktop = {
-    url = "github:sachahjkl/shojiwm-desktop";
+  inputs.paravent = {
+    url = "github:sachahjkl/paravent";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 }
 ```
 
 ```nix
-imports = [inputs.shojiwm-desktop.nixosModules.default];
-services.shojiwm-desktop = {
+imports = [inputs.paravent.nixosModules.default];
+services.paravent = {
   enable = true;
   users = ["alice"];
 };
@@ -422,7 +426,7 @@ options:
 - `checkout`: the path of a checkout of this repository, linked instead of the
   package. A change to it then needs no rebuild.
 - `environment`: the session's variables, written to uwsm's env file, for
-  example `SHOJIWM_DESKTOP_TERMINAL` or `SHOJIWM_DESKTOP_OUTPUTS` (see
+  example `PARAVENT_TERMINAL` or `PARAVENT_OUTPUTS` (see
   "Changing it"). The `XKB_DEFAULT_*` variables default to
   `services.xserver.xkb`.
 
@@ -434,8 +438,8 @@ With one account in `users`, the log-on screen logs that account on.
 Install the shell, then the configuration into `~/.config/shojiwm`:
 
 ```sh
-nix profile install github:sachahjkl/shojiwm-desktop#shell
-nix run github:sachahjkl/shojiwm-desktop#install
+nix profile install github:sachahjkl/paravent#shell
+nix run github:sachahjkl/paravent#install
 ```
 
 The second command copies `src`, `assets`, `shell` (the shell's pictures),
@@ -449,10 +453,10 @@ compositor, from the ShojiWM pinned in `flake.lock`.
 ### Without Nix
 
 ```sh
-git clone https://github.com/sachahjkl/shojiwm-desktop.git
-cd shojiwm-desktop
+git clone https://github.com/sachahjkl/paravent.git
+cd paravent
 (cd crates/shell && cargo build --release)
-install -Dm755 crates/shell/target/release/shojiwm-shell ~/.local/bin/shojiwm-shell
+install -Dm755 crates/shell/target/release/paravent-shell ~/.local/bin/paravent-shell
 mkdir -p ~/.config/shojiwm
 rm -rf ~/.config/shojiwm/src ~/.config/shojiwm/assets ~/.config/shojiwm/shell
 cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/
@@ -504,8 +508,8 @@ running one.
 
 ## Commands
 
-The compositor's keys drive the shell with `shojiwm-shell msg <target>
-<function> [args]`, over `$XDG_RUNTIME_DIR/shojiwm-shell.$WAYLAND_DISPLAY.sock`.
+The compositor's keys drive the shell with `paravent-shell msg <target>
+<function> [args]`, over `$XDG_RUNTIME_DIR/paravent-shell.$WAYLAND_DISPLAY.sock`.
 A script can send the same commands. A screen argument is a connector name
 (`DP-2`); an empty one means the main screen.
 
@@ -539,11 +543,11 @@ The Control Panel's pages are `appearance`, `background`, `display`,
 | `src/groups.ts`                                 | Window groups: the windows of each group, the one shown, the tab layout, the programs whose new windows open as tabs.                                       |
 | `src/window-manager.ts`                         | The floating window manager: placement, move, resize, maximise, minimise, fullscreen, double click, and Aero Snap.                                          |
 | `src/alt-tab.tsx`                               | The Alt+Tab panel, built from render textures and an input grab; the shell draws its titles.                                                                |
-| `src/peek.tsx`                                  | Aero Peek, and the socket (`$SHOJIWM_DESKTOP_SOCKET`) the shell and the portal talk to the configuration through.                                           |
-| `src/display.ts`, `src/programs.ts`             | The screens (`SHOJIWM_DESKTOP_OUTPUTS` and the Control Panel's choices), and the programs the keys start.                                                   |
+| `src/peek.tsx`                                  | Aero Peek, and the socket (`$PARAVENT_SOCKET`) the shell and the portal talk to the configuration through.                                                  |
+| `src/display.ts`, `src/programs.ts`             | The screens (`PARAVENT_OUTPUTS` and the Control Panel's choices), and the programs the keys start.                                                          |
 | `src/shortcuts.ts`                              | The keys the GlobalShortcuts portal binds, over the same socket.                                                                                            |
 | `src/zoom.tsx`                                  | The screen zoom.                                                                                                                                            |
-| `crates/shell/src/main.rs`, `ipc.rs`            | The shell's entry point and its command socket (`shojiwm-shell msg`).                                                                                       |
+| `crates/shell/src/main.rs`, `ipc.rs`            | The shell's entry point and its command socket (`paravent-shell msg`).                                                                                      |
 | `crates/shell/src/compositor.rs`                | The shell's line to the configuration: Peek, show desktop, screens, and the settings the frames are drawn with.                                             |
 | `crates/shell/src/settings.rs`                  | What the Control Panel changes, kept in `~/.config/shojiwm/settings.json`, and the system's light or dark preference.                                       |
 | `crates/shell/src/theme.rs`, `theme_values.rs`  | Every size and colour of the shell, per theme.                                                                                                              |
@@ -581,24 +585,24 @@ The Control Panel's pages are `appearance`, `background`, `display`,
 - **Programs:** the Control Panel's Default Programs chooses the terminal,
   the file manager, the task manager, the system monitor, the clipboard
   history and the screenshot: an installed program or any command. "As the
-  session sets it" takes `SHOJIWM_DESKTOP_TERMINAL`,
-  `SHOJIWM_DESKTOP_FILE_MANAGER`, `SHOJIWM_DESKTOP_TASK_MANAGER`,
-  `SHOJIWM_DESKTOP_SYSTEM_MONITOR`, `SHOJIWM_DESKTOP_CLIPBOARD` or
-  `SHOJIWM_DESKTOP_SCREENSHOT` from the session's environment, else kitty,
+  session sets it" takes `PARAVENT_TERMINAL`,
+  `PARAVENT_FILE_MANAGER`, `PARAVENT_TASK_MANAGER`,
+  `PARAVENT_SYSTEM_MONITOR`, `PARAVENT_CLIPBOARD` or
+  `PARAVENT_SCREENSHOT` from the session's environment, else kitty,
   Thunar, inspecteur, inspecteur on its Performance section, none, and the
   whole screen to the clipboard. The browser is `BROWSER` at the top of
   `src/index.tsx`.
 - **Power:** the Control Panel picks what the Start menu's power button does
   (`powerButtonAction`).
 - **Main screen:** Control Panel → Screen Resolution → Make this my main
-  display. Without a choice, `SHOJIWM_DESKTOP_PRIMARY_SCREEN`, else the first
+  display. Without a choice, `PARAVENT_PRIMARY_SCREEN`, else the first
   screen. The lock screen, the gadgets, and the Start menu and Shut Down
   dialog asked without a screen go there.
-- **Screens:** set `SHOJIWM_DESKTOP_OUTPUTS` in the session environment to
+- **Screens:** set `PARAVENT_OUTPUTS` in the session environment to
   Hyprland monitor rules `name,mode,position,scale` separated by `;`, for
   example `DP-2,2560x1440@180,0x0,1.25;HDMI-A-1,preferred,auto,1.875`.
   Without it, ShojiWM uses the best mode of each screen at scale 1.
-- **More keys:** set `SHOJIWM_DESKTOP_KEYS` to a JSON object of shortcut to
+- **More keys:** set `PARAVENT_KEYS` to a JSON object of shortcut to
   shell command, for example `{"Ctrl+Shift+u": "papier toggle"}`, for
   programs that do not use the GlobalShortcuts portal.
 - **Notifications:** `assets/hokum/aero.kdl` is a Windows 7 balloon theme
@@ -609,9 +613,9 @@ The Control Panel's pages are `appearance`, `background`, `display`,
 - **GTK theme:** the themes Kernel, Kernel-dark, Aero and Aero-dark
   (`packages.gtk-theme`, from `gtk-theme/`) match the looks. The light or
   dark switch moves a GTK theme of the desktop to the one of the current
-  look. `SHOJIWM_DESKTOP_GTK_THEMES` gives the names as `look:light:dark`
+  look. `PARAVENT_GTK_THEMES` gives the names as `look:light:dark`
   words, for example `kernel:Kernel:Kernel-dark aero:Aero:Aero-dark`;
-  `none` turns this off. On NixOS, set `services.shojiwm-desktop.gtkTheme`.
+  `none` turns this off. On NixOS, set `services.paravent.gtkTheme`.
 - **Frame colours and sizes:** `src/themes/<theme>/metrics.ts`.
 - **Shell colours and sizes:** `crates/shell/src/theme_values.rs`.
 - **Wallpaper, lock screen picture, account picture:** the Control Panel. With
@@ -743,5 +747,5 @@ folder and emblems over it for the libraries. Their licence is next to them.
 
 Windows, Windows 7 and Aero are trademarks of Microsoft Corporation. This
 project is not affiliated with, endorsed or sponsored by Microsoft. The
-[legal page](https://desktop.froment.software/legal/) gives the details:
+[legal page](https://paravent.froment.software/legal/) gives the details:
 how it was made, the licences, trademarks and the site's privacy.

@@ -120,8 +120,8 @@ fn view(request: BluetoothRequest, latest: Rc<RefCell<BluetoothRequest>>) -> Div
     let mut body = div()
         .flex()
         .flex_col()
-        .p(18.0)
-        .gap(10.0)
+        .p(18.0_f32)
+        .gap(10.0_f32)
         .h_full()
         .child(
             row()
@@ -160,7 +160,7 @@ fn view(request: BluetoothRequest, latest: Rc<RefCell<BluetoothRequest>>) -> Div
         .child(body_text(question, || scheme().text))
         .child(body_text(detail, || scheme().text).dyn_style(move |s| {
             if code {
-                s.text_size(21.0).font_weight(FontWeight::BOLD)
+                s.text_size(21.0_f32).font_weight(FontWeight::BOLD)
             } else {
                 s
             }

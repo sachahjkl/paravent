@@ -233,7 +233,7 @@ fn menu_layer(output: Output) {
             .keyboard(Keyboard::None)
             .input_region(InputRegion::Empty)
             .output(&output)
-            .namespace("shojiwm-desktop-start"),
+            .namespace("paravent-start"),
         move || {
             div().size_full().child(show(
                 move || open.get(),
@@ -294,7 +294,7 @@ fn launcher_layers() {
                     .exclusive(Exclusive::Ignore)
                     .keyboard(Keyboard::Exclusive)
                     .output(&output)
-                    .namespace("shojiwm-desktop-launcher"),
+                    .namespace("paravent-launcher"),
                 move || launcher::launcher(content_output),
             );
             effect(move || {

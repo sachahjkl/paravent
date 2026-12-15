@@ -228,7 +228,7 @@ fn buttons(state: State, accept: Rc<dyn Fn()>) -> View {
         } else {
             cp_button("Cancel", shutdown_close)
         };
-        div().flex().flex_row().gap(8.0).child(ok).child(cancel)
+        div().flex().flex_row().gap(8.0_f32).child(ok).child(cancel)
     })
 }
 
@@ -240,8 +240,8 @@ fn banner() -> Div {
         .top(30.0)
         .w(BANNER_WIDTH * 1.4)
         .h(90.0)
-        .rounded(45.0)
-        .rotate(-6.0)
+        .rounded(45.0_f32)
+        .rotate(-6.0_f32)
         .fill(|| vertical_gradient(&[(0.0, SWEEP[0]), (0.12, SWEEP[1]), (0.55, SWEEP[2])]));
     let name = move || {
         let full = crate::account::user_name();
@@ -279,7 +279,7 @@ fn banner() -> Div {
                         .top(1.0)
                         .text_color(NAME_SHADOW)
                         .z_index(0)
-                        .blur(1.0)
+                        .blur(1.0_f32)
                         .child(text(move || shadow_name())),
                 )
                 .child(
@@ -299,10 +299,10 @@ fn content(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(10.0)
-        .pt(16.0)
-        .px(20.0)
-        .pb(12.0)
+        .gap(10.0_f32)
+        .pt(16.0_f32)
+        .px(20.0_f32)
+        .pb(12.0_f32)
         .child(
             div()
                 .dyn_style(|s| {
@@ -340,7 +340,7 @@ fn field(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
         .min_w(0.0)
         .self_stretch()
         .m(2.0)
-        .pl(4.0)
+        .pl(4.0_f32)
         .flex()
         .items_center()
         .overflow_clip()
@@ -378,7 +378,7 @@ fn field(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
             };
             vertical_gradient(&[(0.0, top), (1.0, bottom)])
         })
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             s.border_color(if ui.hovered() || state.list_open.get() {
                 scheme().selection_border
@@ -396,7 +396,7 @@ fn field(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Div {
         .flex()
         .flex_row()
         .size_full()
-        .border(1.0)
+        .border(1.0_f32)
         .interaction(ui)
         .dyn_style(move |s| {
             let c = scheme();
@@ -450,8 +450,8 @@ fn list(state: State, actions: Rc<Vec<PowerAction>>, keys: NodeRef) -> Show {
                 .top(FIELD_HEIGHT)
                 .flex()
                 .flex_col()
-                .p(1.0)
-                .border(1.0)
+                .p(1.0_f32)
+                .border(1.0_f32)
                 .on_hover(move |on| hovered.set(on))
                 .dyn_style(|s| {
                     let c = scheme();
@@ -476,7 +476,7 @@ fn list_row(
         .flex()
         .items_center()
         .h(LIST_ROW_HEIGHT)
-        .pl(6.0)
+        .pl(6.0_f32)
         .whitespace_nowrap()
         .interaction(ui)
         .on_pointer_down(move |e| {

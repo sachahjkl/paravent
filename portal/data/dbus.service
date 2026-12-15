@@ -1,4 +1,4 @@
 [D-BUS Service]
-Name=org.freedesktop.impl.portal.desktop.shojiwm-desktop
-Exec=@out@/libexec/xdg-desktop-portal-shojiwm-desktop
-SystemdService=xdg-desktop-portal-shojiwm-desktop.service
+Name=org.freedesktop.impl.portal.desktop.paravent
+Exec=@out@/libexec/xdg-desktop-portal-paravent
+SystemdService=xdg-desktop-portal-paravent.service

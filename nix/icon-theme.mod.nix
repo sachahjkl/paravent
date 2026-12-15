@@ -5,14 +5,14 @@
 {lib, ...}: {
   perSystem = {pkgs, ...}: {
     packages.icon-theme =
-      pkgs.runCommand "shojiwm-desktop-aero-icons" {
+      pkgs.runCommand "paravent-aero-icons" {
         src = lib.fileset.toSource {
           root = ../.;
           fileset = lib.fileset.unions [../assets/icons-src ../shell/assets/icons];
         };
         oxygen = "${pkgs.kdePackages.oxygen-icons}/share/icons/oxygen/base";
         meta = {
-          description = "The Aero icon theme of shojiwm-desktop: Oxygen with Windows 7's folders and Recycle Bin";
+          description = "Paravent's Aero icon theme: Oxygen with Windows 7's folders and Recycle Bin";
           license = lib.licenses.lgpl3Plus;
         };
       } ''
@@ -47,7 +47,7 @@
         {
           echo "[Icon Theme]"
           echo "Name=Aero"
-          echo "Comment=shojiwm-desktop: Oxygen with Windows 7's folders and Recycle Bin"
+          echo "Comment=Paravent: Oxygen with Windows 7's folders and Recycle Bin"
           echo "Inherits=oxygen,hicolor"
           echo "Directories=''${directories}aero/places,aero/apps,scalable/places"
           for size in $sizes; do

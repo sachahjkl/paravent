@@ -40,7 +40,7 @@ pub fn section_title_with(
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .select_none()
         .dyn_style(move |s| {
             let t = theme();

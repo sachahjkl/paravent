@@ -99,7 +99,7 @@ pub fn media_controls() -> Div {
     let cover = div()
         .flex_none()
         .size(40.0)
-        .border(1.0)
+        .border(1.0_f32)
         .overflow_clip()
         .flex()
         .items_center()
@@ -133,7 +133,7 @@ pub fn media_controls() -> Div {
         .flex()
         .flex_col()
         .justify_center()
-        .gap(1.0)
+        .gap(1.0_f32)
         .child(
             div()
                 .overflow_clip()
@@ -180,7 +180,7 @@ pub fn media_controls() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .dyn_style(move |s| {
             if now.with(Option::is_none) {
                 s.hidden()
@@ -189,7 +189,14 @@ pub fn media_controls() -> Div {
             }
         })
         .child(selector)
-        .child(div().flex().flex_row().gap(8.0).child(cover).child(words))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .gap(8.0_f32)
+                .child(cover)
+                .child(words),
+        )
         .child(timeline(now))
         .child(transport(move || now.get()))
         .child(div().h(1.0).dyn_style(|s| s.bg(scheme().menu_divider)))
@@ -213,7 +220,7 @@ fn timeline(now: Memo<Option<Player>>) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(3.0)
+        .gap(3.0_f32)
         .dyn_style(move |s| {
             if progress.get().is_none() {
                 s.hidden()
@@ -268,7 +275,7 @@ pub(super) fn transport(player: impl Fn() -> Option<Player> + Clone + 'static) -
         .flex()
         .flex_row()
         .justify_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(media_button(
             || "previous",
             move || a().is_some_and(|p| p.can_go_previous),
@@ -322,7 +329,7 @@ pub(super) fn media_button(
         .flex_none()
         .w(34.0)
         .h(26.0)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()

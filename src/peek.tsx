@@ -76,8 +76,8 @@ const PEEK = {
  * which its own sample configuration claims for workspaces.
  */
 export const SHELL_SOCKET = defaultSocketPath().replace(
-  /\.sock$/,
-  "-desktop.sock",
+  /\/shojiwm-([^/]+)\.sock$/,
+  "/paravent-$1.sock",
 );
 
 function numberOf(value: MaybeSignal<number>): number {
@@ -236,7 +236,7 @@ export function createPeek(
       enabled === true ? "Super+P" : "VoidSymbol",
       () => {
         COMPOSITOR.process.spawn({
-          command: "shojiwm-shell msg controlpanel openPage display",
+          command: "paravent-shell msg controlpanel openPage display",
         });
       },
     );

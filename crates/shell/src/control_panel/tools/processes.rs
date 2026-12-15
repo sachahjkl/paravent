@@ -176,8 +176,8 @@ pub(in crate::control_panel) fn page() -> Div {
     let search = load.clone();
     let reset = load.clone();
     let mut header = line()
-        .px(10.0)
-        .py(7.0)
+        .px(10.0_f32)
+        .py(7.0_f32)
         .dyn_style(|s| s.bg(scheme().side_top));
     for (key, title, width) in [
         (Sort::Name, "Process", 0.0),
@@ -272,18 +272,18 @@ pub(in crate::control_panel) fn page() -> Div {
                 })),
         );
     let table = panel()
-        .p(0.0)
-        .gap(0.0)
+        .p(0.0_f32)
+        .gap(0.0_f32)
         .child(header.child(div().w(48.0)))
         .child(dyn_view(move || {
             let t = data.get();
-            let mut list = column().gap(0.0);
+            let mut list = column().gap(0.0_f32);
             for (i, p) in t.rows.into_iter().enumerate() {
                 let protected = p.pid as u32 == std::process::id()
                     || p.pid == unsafe { libc::getppid() }
                     || p.name.trim_start_matches('.').starts_with("shoji_wm");
                 let mut item = line()
-                    .px(10.0)
+                    .px(10.0_f32)
                     .h(34.0)
                     .dyn_style(move |s| if i % 2 == 1 { s.bg(scheme().page) } else { s })
                     .child(

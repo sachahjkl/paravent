@@ -116,7 +116,7 @@ impl Bin {
         let mut bar = div()
             .flex()
             .flex_row()
-            .gap(8.0)
+            .gap(8.0_f32)
             .items_center()
             .child(cp_button("Refresh", move || self.refresh(None)));
         if !rows.is_empty() {
@@ -138,7 +138,7 @@ impl Bin {
         if (page + 1) * SIZE < rows.len() {
             bar = bar.child(cp_button("Next", move || self.page.set(page + 1)));
         }
-        let mut list = div().flex().flex_col().gap(12.0);
+        let mut list = div().flex().flex_col().gap(12.0_f32);
         if rows.is_empty() && self.message.get().is_empty() {
             list = list.child(note("The Recycle Bin is empty."));
         }
@@ -149,7 +149,7 @@ impl Bin {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(10.0)
+                    .gap(10.0_f32)
                     .child(desktop_icon("file", 24.0))
                     .child(
                         div()
@@ -168,7 +168,7 @@ impl Bin {
         div()
             .flex()
             .flex_col()
-            .gap(14.0)
+            .gap(14.0_f32)
             .size_full()
             .child(bar)
             .child(aero_scroll_gutter(list).flex_1().min_h(0.0))

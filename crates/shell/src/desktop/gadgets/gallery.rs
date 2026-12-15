@@ -190,21 +190,21 @@ fn card(tile: Tile, input: String) -> Div {
     }
     let mut body = div()
         .size_full()
-        .rounded(10.0)
+        .rounded(10.0_f32)
         .overflow_clip()
         .bg(rgba(0x102335e6))
         .flex()
         .flex_col()
-        .p(12.0)
-        .gap(8.0)
+        .p(12.0_f32)
+        .gap(8.0_f32)
         .text_color(Color::WHITE)
         .font_family(font())
-        .text_size(14.0)
+        .text_size(14.0_f32)
         .child(
             div()
                 .flex()
                 .flex_row()
-                .gap(9.0)
+                .gap(9.0_f32)
                 .items_center()
                 .font_weight(FontWeight::BOLD)
                 .child(crate::ui::desktop_icon(tile.icon, 20.0))
@@ -271,7 +271,7 @@ fn card(tile: Tile, input: String) -> Div {
                         format!("{:02}:{:02}:{:02}", left / 3600, left / 60 % 60, left % 60)
                     }
                 })
-                .text_size(25.0),
+                .text_size(25.0_f32),
             )
         }
         "photos" => {

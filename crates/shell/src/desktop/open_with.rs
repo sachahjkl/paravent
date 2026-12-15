@@ -113,8 +113,8 @@ fn view(items: Rc<Vec<Item>>, always: bool) -> Div {
         .size_full()
         .flex()
         .flex_col()
-        .gap(8.0)
-        .p(14.0)
+        .gap(8.0_f32)
+        .p(14.0_f32)
         .focusable()
         .node_ref(root)
         .on_key_down(move |e| match e.key {
@@ -138,10 +138,10 @@ fn view(items: Rc<Vec<Item>>, always: bool) -> Div {
         .child("Choose the program you want to use to open this file:")
         .child(file_line)
         .child(
-            aero_scroll(div().flex().flex_col().p(2.0).children(list))
+            aero_scroll(div().flex().flex_col().p(2.0_f32).children(list))
                 .flex_1()
                 .min_h(0.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .dyn_style(|s| {
                     let c = scheme();
                     s.bg(c.field).border_color(c.menu_divider)
@@ -156,7 +156,7 @@ fn view(items: Rc<Vec<Item>>, always: bool) -> Div {
                 .flex()
                 .flex_row()
                 .justify_end()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(cp_default_button("OK", move || confirm()).w(75.0))
                 .child(cp_button("Cancel", close_window).w(75.0)),
         )

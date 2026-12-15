@@ -34,7 +34,7 @@ pub fn page(input: bool) -> Div {
         .w_full()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(note(if input {
             "The programs recording sound, and the device each records from."
         } else {
@@ -361,10 +361,10 @@ fn program_card(input: bool, key: String) -> Div {
                 .w_full()
                 .flex()
                 .flex_col()
-                .gap(2.0)
-                .pt(4.0)
+                .gap(2.0_f32)
+                .pt(4.0_f32)
                 .pl(ICON_SIZE + 10.0)
-                .border_t(1.0)
+                .border_t(1.0_f32)
                 .dyn_style(|s| s.border_color(scheme().menu_divider))
                 .child(for_each(
                     move || ids.get(),

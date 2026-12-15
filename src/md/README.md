@@ -1,6 +1,20 @@
-# shojiwm-desktop: intent
+# Paravent: intent
 
 A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the ShojiWM compositor.
+
+## Name
+
+A paravent is a folding screen made of panels, close to the shoji that gives
+ShojiWM its name. Paravent is one French common noun, like the author's other
+programs. Other software uses Cloison and Lucarne. Pupitre and Bureau are too generic.
+
+The session is called Paravent at log-on. Its ShojiWM desktop identity still
+selects the compositor's configuration, portal preferences and uwsm environment.
+On the first Paravent start, the shell moves the old state and other private
+files into the new paths before it reads them. The greeter runs the same move
+in its own home. Existing destinations win; their old files stay in place.
+Settings and backups stay beside the compositor configuration, in the same
+directory that the system already keeps across boots.
 
 ## The parts
 
@@ -9,7 +23,7 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
   alone: the shell can start later, crash or restart.
 - **The shell** (`crates/shell`, Rust on AntiWebUI): the taskbar, the Start menu, the dialogs, the
   Control Panel, the lock screen and the log-on screen. One process, one UI thread.
-- **The NixOS module** (`nix/*.mod.nix`, `services.shojiwm-desktop`): the whole session, its
+- **The NixOS module** (`nix/*.mod.nix`, `services.paravent`): the whole session, its
   programs, its GTK and Qt themes, the portal.
 - **The forks**: ShojiWM (`sachahjkl/ShojiWM`, branch `integration` = upstream + the branches in its
   `FORK.md`) and AntiWebUI (`sachahjkl/AntiWebUI`, branch `integration`). Each fix lives on its own
@@ -27,6 +41,11 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
   The text login after a greeter failure must stay usable.
   The login compositor must not start the user's graphical target. That would
   run desktop applications as the greeter and compete with the user's login.
+  The login compositor supplies key repeat before it knows the user's settings.
+  Its defaults match the desktop's. The lock screen receives key repeat from
+  the compositor of the active session, including changes in the Control Panel.
+  Keep the login compositor until a replacement can hand off the display and
+  run on the NVIDIA setup used by the desktop.
 
 - **The asset root depends on installation.** ShojiWM uses the directory that contains
   `package.json` or `tsconfig.json`. Without either file it starts at `src/index.tsx`.
@@ -74,6 +93,8 @@ A desktop in two looks (Kernel, the default, and Aero, Windows 7's) on the Shoji
   (its own widgets) and the GTK theme (`shell/gtk-switch.sh`). Qt takes its palette from GTK.
 - **Programs of other projects** (inspecteur, classeur, papier, cliche) fill the desktop's roles
   by default; each role is a command the session can change.
+  Keep the released programs' Nixpkgs pins so the desktop uses the same
+  store paths as the Froment binary cache.
 
 ## File Index
 

@@ -67,7 +67,7 @@ fn push_button(label: impl IntoTextSource, default: bool, on_click: impl Fn() + 
     let focus_line = div()
         .absolute()
         .inset(2.0)
-        .border(1.0)
+        .border(1.0_f32)
         .pointer_events_none()
         .dyn_style(move |s| {
             let s = s.rounded(corner(1.0)).border_color(if dark_look() {
@@ -90,8 +90,8 @@ fn push_button(label: impl IntoTextSource, default: bool, on_click: impl Fn() + 
         .flex_none()
         .h(CONTROL_HEIGHT)
         .min_w(86.0)
-        .px(12.0)
-        .border(1.0)
+        .px(12.0_f32)
+        .border(1.0_f32)
         .select_none()
         .focusable()
         .interaction(ui)
@@ -146,7 +146,7 @@ fn choice_box(round: bool, hovered: impl Fn() -> bool + Copy + 'static) -> Div {
         .flex_none()
         .w(BOX_SIZE)
         .h(BOX_SIZE)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
@@ -171,7 +171,7 @@ fn choice_row(indicator: Div, label: impl IntoTextSource) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(7.0)
+        .gap(7.0_f32)
         .h(ROW_HEIGHT)
         .select_none()
         .child(indicator)
@@ -207,7 +207,7 @@ pub fn cp_radio<T: Clone + PartialEq + 'static>(
         let dot = div()
             .w(7.0)
             .h(7.0)
-            .rounded(3.5)
+            .rounded(3.5_f32)
             .fill(|| vertical_gradient(&[(0.0, RADIO_DOT[0]), (1.0, RADIO_DOT[1])]))
             .dyn_style(move |st| if s.selected() { st } else { st.hidden() });
         choice_row(choice_box(true, hovered).child(dot), label)
@@ -229,7 +229,7 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
             .flex_none()
             .w(18.0)
             .self_stretch()
-            .border(1.0)
+            .border(1.0_f32)
             .flex()
             .items_center()
             .justify_center()
@@ -263,7 +263,7 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
             .items_center()
             .w(220.0)
             .h(CONTROL_HEIGHT)
-            .border(1.0)
+            .border(1.0_f32)
             .on_hover(move |on| hovered.set(on))
             .dyn_style(move |st| {
                 let c = scheme();
@@ -282,8 +282,8 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
                 div()
                     .flex_1()
                     .min_w(0.0)
-                    .pl(5.0)
-                    .pr(4.0)
+                    .pl(5.0_f32)
+                    .pr(4.0_f32)
                     .overflow_clip()
                     .whitespace_nowrap()
                     .child(text(move || {
@@ -300,8 +300,8 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
                 .flex_col()
                 .max_h(COMBO_LIST_HEIGHT)
                 .overflow_y_scroll()
-                .border(1.0)
-                .p(0.0)
+                .border(1.0_f32)
+                .p(0.0_f32)
                 .dyn_style(|st| {
                     let c = scheme();
                     st.bg(c.field)
@@ -315,7 +315,7 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
                         .flex()
                         .items_center()
                         .h(ROW_HEIGHT)
-                        .pl(6.0)
+                        .pl(6.0_f32)
                         .whitespace_nowrap()
                         .dyn_style(move |st| {
                             if s.is_lit(i) {

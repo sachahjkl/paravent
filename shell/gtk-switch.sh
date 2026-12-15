@@ -4,11 +4,11 @@
 #
 #   gtk-switch.sh DCONF KEY dark|light [LOOK]
 #
-# With the desktop's themes (SHOJIWM_DESKTOP_GTK_THEMES, by default Kernel,
+# With the desktop's themes (PARAVENT_GTK_THEMES, by default Kernel,
 # Kernel-dark, Aero and Aero-dark), the theme becomes the light or dark one
 # of the desktop's look: LOOK, else the "theme" of the
 # shell's settings.json, else kernel. A change of look then changes the GTK
-# theme too. SHOJIWM_DESKTOP_GTK_THEMES lists "look:light:dark" triples
+# theme too. PARAVENT_GTK_THEMES lists "look:light:dark" triples
 # separated by spaces; "none" lists none.
 #
 # With "none", the theme moves to its own variant when it is installed (Arc and
@@ -27,7 +27,7 @@ installed() {
   return 1
 }
 
-pairs="${SHOJIWM_DESKTOP_GTK_THEMES-kernel:Kernel:Kernel-dark aero:Aero:Aero-dark}"
+pairs="${PARAVENT_GTK_THEMES-kernel:Kernel:Kernel-dark aero:Aero:Aero-dark}"
 [ "$pairs" = none ] && pairs=
 look=$4
 if [ -z "$look" ]; then

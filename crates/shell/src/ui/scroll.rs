@@ -204,7 +204,7 @@ fn bar(
     let grip = div()
         .flex()
         .flex_col()
-        .gap(1.0)
+        .gap(1.0_f32)
         .dyn_style(move |s| {
             if thumb.get().length > 20.0 {
                 s
@@ -223,7 +223,7 @@ fn bar(
         .absolute()
         .left(-1.0)
         .w(THICKNESS)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
@@ -276,7 +276,7 @@ fn bar(
         .relative()
         .flex_none()
         .w(THICKNESS)
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .interaction(bar_ui)
         .on_click(page)
@@ -300,7 +300,7 @@ fn arrow(down: bool, bar_lit: impl Fn() -> bool + 'static, step: Rc<dyn Fn()>) -
     let repeat = step.clone();
     let el = div().absolute().left(-1.0).w(THICKNESS).h(THICKNESS);
     let el = if down { el.bottom(-1.0) } else { el.top(-1.0) };
-    el.border(1.0)
+    el.border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
@@ -341,7 +341,7 @@ fn arrow(down: bool, bar_lit: impl Fn() -> bool + 'static, step: Rc<dyn Fn()>) -
                 .border_color(border)
                 .text_color(if ui.hovered() { c.glyph_hot } else { c.glyph })
         })
-        .child(text(if down { "\u{25BC}" } else { "\u{25B2}" }).text_size(7.0))
+        .child(text(if down { "\u{25BC}" } else { "\u{25B2}" }).text_size(7.0_f32))
 }
 
 /// Runs `step` after `wait`, then every [`REPEAT_EVERY`], for as long as `held` stays true.

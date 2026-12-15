@@ -124,12 +124,12 @@ fn device_row(device: AudioDevice, playback: bool) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(12.0)
+        .gap(12.0_f32)
         .w_full()
         .h(ROW_HEIGHT)
-        .pl(10.0)
-        .pr(10.0)
-        .border(1.0)
+        .pl(10.0_f32)
+        .pr(10.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius());

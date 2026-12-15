@@ -2,8 +2,8 @@
 //! shows small and live beside the tab, under it when there is room on the screen, else over it.
 //! The compositor draws the tabs and tells where the pointer rests, over IPC:
 //!
-//!   shojiwm-shell msg tabpreview show <screen> <identifier> <x> <y> <width> <height>
-//!   shojiwm-shell msg tabpreview hide
+//!   paravent-shell msg tabpreview show <screen> <identifier> <x> <y> <width> <height>
+//!   paravent-shell msg tabpreview hide
 //!
 //! The rectangle is the tab's, in logical pixels from the screen's top-left; the window is named
 //! by its `ext_foreign_toplevel_list` identifier.
@@ -127,7 +127,7 @@ pub fn install() {
                             ..Default::default()
                         })
                         .output(&output)
-                        .namespace("shojiwm-desktop-tab-preview");
+                        .namespace("paravent-tab-preview");
                     let scale = output.scale.max(1.0);
                     let identifier = request.identifier.clone();
                     *handle.borrow_mut() =

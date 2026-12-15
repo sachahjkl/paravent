@@ -3,7 +3,7 @@
 //! window frames are drawn with and the windows behave by (theme, corners, glass, animations,
 //! programs, window tabs).
 //!
-//! `src/peek.tsx` listens and hands the path to the shell in `$SHOJIWM_DESKTOP_SOCKET` when it starts
+//! `src/peek.tsx` listens and hands the path to the shell in `$PARAVENT_SOCKET` when it starts
 //! it. The wire format is ShojiWM's: one JSON object per line, `{ "method", "params" }`, and
 //! `{ "id", "method", "params" }` for a request, answered by `{ "id", "result" }`.
 //!
@@ -55,7 +55,7 @@ struct Line {
 static LINE: OnceLock<Arc<Line>> = OnceLock::new();
 
 fn path() -> Option<String> {
-    std::env::var("SHOJIWM_DESKTOP_SOCKET")
+    std::env::var("PARAVENT_SOCKET")
         .ok()
         .filter(|p| !p.is_empty())
 }
@@ -72,7 +72,7 @@ fn line() -> &'static Arc<Line> {
         if let Some(path) = path() {
             let thread_line = line.clone();
             std::thread::Builder::new()
-                .name("shojiwm-shell compositor".into())
+                .name("paravent-shell compositor".into())
                 .spawn(move || run(path, rx, thread_line))
                 .expect("a thread for the compositor's line");
         }

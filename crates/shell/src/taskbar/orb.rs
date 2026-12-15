@@ -89,10 +89,10 @@ fn aero_orb(bar: Bar) -> Div {
         .select_none()
         .interaction(ui)
         .child(layer("start-orb.svg", size))
-        .child(
-            layer("start-orb-hot.svg", size)
-                .dyn_style(move |s| s.opacity(if hot() { 1.0 } else { 0.0 }).transition(fade())),
-        )
+        .child(layer("start-orb-hot.svg", size).dyn_style(move |s| {
+            s.opacity(if hot() { 1.0 } else { 0.0_f32 })
+                .transition(fade())
+        }))
         .child(
             img(asset("start-orb-logo.svg"))
                 .absolute()
@@ -119,8 +119,8 @@ fn aero_orb(bar: Bar) -> Div {
                 .top(inset)
                 .size(logo)
                 .dyn_style(move |s| {
-                    s.scale(if ui.pressed() { 0.94 } else { 1.0 })
-                        .opacity(if hot() { 1.0 } else { 0.92 })
+                    s.scale(if ui.pressed() { 0.94 } else { 1.0_f32 })
+                        .opacity(if hot() { 1.0 } else { 0.92_f32 })
                         .transition(Transition::ms(motion(theme().fade)))
                 }),
         )
@@ -133,7 +133,7 @@ fn aero_orb(bar: Bar) -> Div {
                 .size(size * 0.8)
                 .rounded(size * 0.4)
                 .bg(PRESSED_SHADE)
-                .dyn_style(move |s| s.opacity(if ui.pressed() { 1.0 } else { 0.0 })),
+                .dyn_style(move |s| s.opacity(if ui.pressed() { 1.0 } else { 0.0_f32 })),
         );
     with_clicks(orb, bar)
 }
@@ -198,7 +198,7 @@ fn kernel_plate(bar: Bar) -> Div {
             img(asset("start-orb-logo.svg"))
                 .size(logo)
                 .object_fit(ObjectFit::Contain)
-                .dyn_style(move |s| s.opacity(if sunk() { 0.85 } else { 1.0 })),
+                .dyn_style(move |s| s.opacity(if sunk() { 0.85 } else { 1.0_f32 })),
         );
     with_clicks(plate, bar)
 }

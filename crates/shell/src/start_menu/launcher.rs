@@ -230,7 +230,7 @@ pub(super) fn launcher(output: Output) -> Div {
         .items_center()
         // A bar across the top of the panel, inside its outline: a line under it alone, which
         // lights up while the field has the keys.
-        .border_b(1.0)
+        .border_b(1.0_f32)
         .dyn_style(move |s| {
             let t = theme();
             let c = scheme();

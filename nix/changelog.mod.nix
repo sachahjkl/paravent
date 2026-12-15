@@ -14,7 +14,7 @@
   }: {
     checks = lib.optionalAttrs (project.hasOdin system) {
       changelog =
-        pkgs.runCommand "shojiwm-desktop-changelog" {
+        pkgs.runCommand "paravent-changelog" {
           nativeBuildInputs = [(project.odinFor pkgs)];
         } ''
           cp -R ${project.changelogSource}/. .

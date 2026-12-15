@@ -42,7 +42,7 @@ pub fn tick(size: f32) -> Svg {
         svg::polyline([(1.5, 5.5), (4.0, 8.0), (8.5, 2.0)])
             .fill_none()
             .stroke(SvgPaint::CurrentColor)
-            .stroke_width(1.8)
+            .stroke_width(1.8_f32)
             .line_cap(LineCap::Round)
             .line_join(LineJoin::Round),
     )
@@ -54,7 +54,7 @@ pub fn cross(size: f32) -> Svg {
         svg::group()
             .fill_none()
             .stroke(SvgPaint::CurrentColor)
-            .stroke_width(1.8)
+            .stroke_width(1.8_f32)
             .line_cap(LineCap::Round)
             .child(svg::line(2.0, 2.0, 8.0, 8.0))
             .child(svg::line(8.0, 2.0, 2.0, 8.0)),
@@ -75,7 +75,7 @@ pub fn lock(size: f32) -> Svg {
                 svg::path("M3 4.5 V3.2 A2 2 0 0 1 7 3.2 V4.5")
                     .fill_none()
                     .stroke(SvgPaint::CurrentColor)
-                    .stroke_width(1.3),
+                    .stroke_width(1.3_f32),
             ),
     )
 }
@@ -89,7 +89,7 @@ pub fn microphone(size: f32) -> Svg {
                 svg::path("M2 4.5 A3 3 0 0 0 8 4.5 M5 7.5 V9.5 M3.2 9.5 H6.8")
                     .fill_none()
                     .stroke(SvgPaint::CurrentColor)
-                    .stroke_width(1.0)
+                    .stroke_width(1.0_f32)
                     .line_cap(LineCap::Round),
             ),
     )

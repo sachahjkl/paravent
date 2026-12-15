@@ -1,5 +1,5 @@
 //! "Share your screen": the desktop's own picker for the screen-cast portal. A program asks to
-//! record the screen; the portal runs `shojiwm-shell pick-source`, which hands the request to
+//! record the screen; the portal runs `paravent-shell pick-source`, which hands the request to
 //! this dialog through a deferred IPC call ([`crate::ipc::handle_later`]) and prints the chosen
 //! source's id.
 //!
@@ -421,7 +421,7 @@ fn dialog(request: Request, output: &Output) -> Div {
         .relative()
         .flex()
         .flex_col()
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.border_color(c.field_border).bg(c.page)
@@ -521,10 +521,10 @@ fn header(app_id: String) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(12.0)
+        .gap(12.0_f32)
         .pt(PAGE_MARGIN)
         .px(PAGE_MARGIN)
-        .pb(12.0)
+        .pb(12.0_f32)
         // Only a program the menu knows: an unknown one would leave an empty square.
         .children(
             untrack(|| entry_for(&icon_app).is_some())
@@ -560,7 +560,7 @@ fn tab_strip(state: State, keys: NodeRef) -> Div {
         .flex_row()
         .items_end()
         .h(TAB_STRIP_HEIGHT)
-        .dyn_style(|s| s.pl(if is_kernel() { 0.0 } else { 4.0 }))
+        .dyn_style(|s| s.pl(if is_kernel() { 0.0 } else { 4.0_f32 }))
         .child(tab_button(state, Tab::Screens, "Screens", keys))
         .child(tab_button(state, Tab::Windows, "Windows", keys))
 }
@@ -571,7 +571,7 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
     let focus_line = div()
         .absolute()
         .inset(3.0)
-        .border(1.0)
+        .border(1.0_f32)
         .pointer_events_none()
         .dyn_style(move |s| {
             let s = s.border_color(if dark_look() {
@@ -603,10 +603,10 @@ fn tab_button(state: State, tab: Tab, label: &'static str, keys: NodeRef) -> Div
         .justify_center()
         .flex_none()
         .min_w(84.0)
-        .px(14.0)
-        .border_t(1.0)
-        .border_l(1.0)
-        .border_r(1.0)
+        .px(14.0_f32)
+        .border_t(1.0_f32)
+        .border_l(1.0_f32)
+        .border_r(1.0_f32)
         .select_none()
         .interaction(ui)
         .access(move |a| a.role(Role::Tab))
@@ -802,7 +802,7 @@ fn card(
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .h(LABEL_HEIGHT)
         .min_w(0.0)
         .children(title_icon)
@@ -819,7 +819,7 @@ fn card(
     let focus_line = div()
         .absolute()
         .inset(2.0)
-        .border(1.0)
+        .border(1.0_f32)
         .pointer_events_none()
         .dyn_style(move |s| {
             let s = s.rounded(corner(2.0)).border_color(if dark_look() {
@@ -839,10 +839,10 @@ fn card(
         .flex_none()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .w(CARD_WIDTH)
         .p(CARD_PADDING)
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .node_ref(me)
         .interaction(ui)
@@ -895,7 +895,7 @@ fn buttons(state: State, share: Rc<dyn Fn()>, cancel: Rc<dyn Fn()>) -> View {
         let share_button = if enabled {
             share_button
         } else {
-            share_button.opacity(0.5).pointer_events_none()
+            share_button.opacity(0.5_f32).pointer_events_none()
         };
         let cancel_button = {
             let cancel = cancel.clone();
@@ -909,7 +909,7 @@ fn buttons(state: State, share: Rc<dyn Fn()>, cancel: Rc<dyn Fn()>) -> View {
         div()
             .flex()
             .flex_row()
-            .gap(8.0)
+            .gap(8.0_f32)
             .child(share_button)
             .child(cancel_button)
     })

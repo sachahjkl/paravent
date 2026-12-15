@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to shojiwm-desktop. The format is based on
+All notable changes to Paravent. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
 [semantic versioning](https://semver.org).
 
@@ -46,7 +46,7 @@ All notable changes to shojiwm-desktop. The format is based on
 - **The desktop**: window frames and window groups in the compositor; a shell with a taskbar,
   a Start menu, a notification area, desktop icons and gadgets, a Control Panel, a lock screen
   and a log-on screen; two themes, Aero and Kernel.
-- **The site**, at https://desktop.froment.software: an overview, a gallery and the
+- **The site**, at https://paravent.froment.software: an overview, a gallery and the
   documentation.
 
-[0.2.0]: https://github.com/sachahjkl/shojiwm-desktop/tree/v0.2.0
+[0.2.0]: https://github.com/sachahjkl/paravent/tree/v0.2.0

@@ -30,7 +30,7 @@ fn shell_crashes() -> String {
         let message = block.lines().nth(2).unwrap_or("Shell stopped");
         let source = block
             .lines()
-            .filter_map(|line| line.split_once("shojiwm_shell::"))
+            .filter_map(|line| line.split_once("paravent_shell::"))
             .map(|(_, name)| name)
             .find(|name| !name.starts_with("keep_crashes"))
             .unwrap_or("shell");
@@ -160,7 +160,7 @@ fn read_backup(path: &Path) -> io::Result<Settings> {
 #[test]
 fn backup_round_trip_rejects_partial_settings_and_existing_files() {
     let path = std::env::temp_dir().join(format!(
-        "shojiwm-backup-{}-{}.json",
+        "paravent-backup-{}-{}.json",
         std::process::id(),
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -239,7 +239,7 @@ fn report_view(topic: &str, rows: Vec<String>) -> Div {
                 .child(note(rows[0].clone())),
         );
     }
-    let mut list = column().gap(6.0);
+    let mut list = column().gap(6.0_f32);
     if topic == "Startup" {
         let services = rows
             .iter()
@@ -257,11 +257,11 @@ fn report_view(topic: &str, rows: Vec<String>) -> Div {
                     crate::control_panel::open_page("startup")
                 })),
         );
-        let mut chart = panel().gap(12.0);
+        let mut chart = panel().gap(12.0_f32);
         for (ms, time, name) in services {
             chart = chart.child(
                 column()
-                    .gap(4.0)
+                    .gap(4.0_f32)
                     .child(
                         line()
                             .child(
@@ -366,7 +366,7 @@ fn report_view(topic: &str, rows: Vec<String>) -> Div {
         };
         let mut card = panel()
             .flex_1()
-            .gap(4.0)
+            .gap(4.0_f32)
             .child(note(at))
             .child(title(source.to_string(), 13.0));
         if !body.is_empty() {
@@ -381,7 +381,7 @@ fn report_view(topic: &str, rows: Vec<String>) -> Div {
                         .items_center()
                         .self_stretch()
                         .child(div().w(2.0).h(15.0).bg(BLUE))
-                        .child(div().w(10.0).h(10.0).rounded(5.0).bg(rgb(0xd87b44)))
+                        .child(div().w(10.0).h(10.0).rounded(5.0_f32).bg(rgb(0xd87b44)))
                         .child(div().w(2.0).flex_1().bg(BLUE)),
                 )
                 .child(card),

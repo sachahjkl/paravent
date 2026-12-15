@@ -183,11 +183,18 @@ pub fn page() -> Div {
             move || !state.error.with(String::is_empty),
             move || tinted_text(move || state.error.get(), || ERROR_RED),
         ))
-        .child(div().flex().flex_col().w_full().gap(2.0).child(for_each(
-            saved,
-            |c: &SavedConnection| c.uuid.clone(),
-            move |c: SavedConnection| connection_row(state, c.uuid),
-        )))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap(2.0_f32)
+                .child(for_each(
+                    saved,
+                    |c: &SavedConnection| c.uuid.clone(),
+                    move |c: SavedConnection| connection_row(state, c.uuid),
+                )),
+        )
         .child(show(
             move || saved().is_empty() && net.available(),
             || note("No connection is saved."),
@@ -228,9 +235,9 @@ fn map() -> Div {
     .flex_none()
     .size(MAP_ICON)
     .object_fit(ObjectFit::Contain)
-    .dyn_style(move |s| s.opacity(if on_network() { 1.0 } else { 0.45 }));
+    .dyn_style(move |s| s.opacity(if on_network() { 1.0 } else { 0.45_f32 }));
     let internet = picture(asset("icons/network.png"), MAP_ICON)
-        .dyn_style(move |s| s.opacity(if on_internet() { 1.0 } else { 0.45 }));
+        .dyn_style(move |s| s.opacity(if on_internet() { 1.0 } else { 0.45_f32 }));
     let column = |pic: View, label: Text, under: Option<Text>| {
         div()
             .flex_none()
@@ -238,7 +245,7 @@ fn map() -> Div {
             .flex()
             .flex_col()
             .items_center()
-            .gap(4.0)
+            .gap(4.0_f32)
             .child(pic)
             .child(label.font_weight(FontWeight::BOLD))
             .children(under)
@@ -247,8 +254,8 @@ fn map() -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .pt(4.0)
-        .pb(4.0)
+        .pt(4.0_f32)
+        .pb(4.0_f32)
         .child(column(
             picture(asset("icons/computer.png"), MAP_ICON).into_view(),
             plain({
@@ -274,7 +281,7 @@ fn map_line(whole: impl Fn() -> bool + Copy + 'static) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(2.0)
+        .gap(2.0_f32)
         .child(half().dyn_style(move |s| {
             s.bg(if whole() {
                 scheme().text_muted
@@ -326,7 +333,7 @@ fn active_networks() -> Div {
         .flex()
         .flex_col()
         .w_full()
-        .gap(14.0)
+        .gap(14.0_f32)
         .child(for_each(
             connected,
             |d: &NetworkDevice| d.interface.clone(),
@@ -385,7 +392,7 @@ fn active_network(interface: String) -> Div {
             .flex_col()
             .flex_1()
             .min_w(0.0)
-            .gap(6.0)
+            .gap(6.0_f32)
             .child(head)
             .child(dyn_view(move || {
                 found.with(|d| d.as_ref().map(details)).unwrap_or_else(div)
@@ -424,7 +431,7 @@ fn details(d: &NetworkDevice) -> Div {
     lines.push(("IPv6 default gateway", d.ipv6.gateway.clone()));
     lines.push(("IPv6 DNS server", joined(&d.ipv6.dns)));
     lines.push(("Physical address", d.hardware_address.clone()));
-    div().flex().flex_col().gap(2.0).children(
+    div().flex().flex_col().gap(2.0_f32).children(
         lines
             .into_iter()
             .filter(|(_, value)| !value.is_empty())
@@ -457,7 +464,7 @@ fn adapter_tiles() -> Div {
         .flex_row()
         .flex_wrap()
         .w_full()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(for_each(
             adapters,
             |d: &NetworkDevice| d.interface.clone(),
@@ -521,7 +528,7 @@ fn adapter_tile(interface: String) -> Div {
         .flex_col()
         .flex_1()
         .min_w(0.0)
-        .gap(1.0)
+        .gap(1.0_f32)
         .overflow_clip()
         .child(
             plain(move || {
@@ -545,9 +552,9 @@ fn adapter_tile(interface: String) -> Div {
         .flex_col()
         .flex_none()
         .w(ADAPTER_WIDTH)
-        .gap(6.0)
-        .p(8.0)
-        .border(1.0)
+        .gap(6.0_f32)
+        .p(8.0_f32)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.rounded(item_radius()).border_color(c.field_border)
@@ -746,9 +753,9 @@ fn connection_row(state: PageState, uuid: String) -> Div {
         .flex()
         .flex_col()
         .w_full()
-        .gap(4.0)
-        .p(8.0)
-        .border(1.0)
+        .gap(4.0_f32)
+        .p(8.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius());

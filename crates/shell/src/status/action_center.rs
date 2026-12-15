@@ -246,15 +246,15 @@ fn panel() -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(8.0)
+            .gap(8.0_f32)
             .children(issues.get().into_iter().map(issue_card).collect::<Vec<_>>())
     });
     popup_frame().w(320.0).child(
         div()
             .flex()
             .flex_col()
-            .gap(8.0)
-            .p(10.0)
+            .gap(8.0_f32)
+            .p(10.0_f32)
             .child(title)
             .child(all_well)
             .child(list),
@@ -269,7 +269,7 @@ fn issue_card(issue: Issue) -> Div {
     } else {
         "network-badge-warning.svg"
     };
-    let mut actions = div().flex().flex_row().items_center().gap(12.0);
+    let mut actions = div().flex().flex_row().items_center().gap(12.0_f32);
     if !issue.unit.is_empty() && issue.user {
         let cleared = issue.clone();
         actions = actions.child(cp_link("Clear this message", false, move || {
@@ -293,12 +293,12 @@ fn issue_card(issue: Issue) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(8.0)
-        .pl(8.0)
-        .pr(8.0)
-        .pt(7.0)
-        .pb(7.0)
-        .border(1.0)
+        .gap(8.0_f32)
+        .pl(8.0_f32)
+        .pr(8.0_f32)
+        .pt(7.0_f32)
+        .pb(7.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let dark = dark_look();
             let tint = match (error, dark) {
@@ -326,7 +326,7 @@ fn issue_card(issue: Issue) -> Div {
                 .min_w(0.0)
                 .flex()
                 .flex_col()
-                .gap(3.0)
+                .gap(3.0_f32)
                 .child(one_line(
                     body_text(issue.title.clone(), || scheme().text).font_weight(FontWeight::BOLD),
                 ))

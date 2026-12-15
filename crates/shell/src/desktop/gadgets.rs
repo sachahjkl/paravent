@@ -124,7 +124,7 @@ fn frame(
         .top(4.0)
         .flex()
         .flex_col()
-        .gap(2.0)
+        .gap(2.0_f32)
         .dyn_style(move |s| {
             if has_tools && ui.hovered() {
                 s
@@ -188,7 +188,7 @@ fn tool_button(icon: &'static str, run: Rc<dyn Fn()>) -> Div {
     div()
         .w(TOOL_SIZE)
         .h(TOOL_SIZE)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(TOOL_BORDER)
         .flex()
         .items_center()
@@ -310,7 +310,7 @@ fn cpu_meter() -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .border_color(METER_BORDER)
                 .fill(|| {
                     vertical_gradient(&[(0.0, METER_TOP), (0.5, METER_MIDDLE), (1.0, METER_BOTTOM)])
@@ -381,9 +381,13 @@ fn dial(
             .child(
                 svg::path(track.clone())
                     .stroke(DIAL_TRACK)
-                    .stroke_width(6.0),
+                    .stroke_width(6.0_f32),
             )
-            .child(svg::path(track).stroke(DIAL_TRACK_LIGHT).stroke_width(4.0))
+            .child(
+                svg::path(track)
+                    .stroke(DIAL_TRACK_LIGHT)
+                    .stroke_width(4.0_f32),
+            )
             .child(
                 svg::path(move || {
                     let sweep = 270.0 * shown.get() as f64;
@@ -395,7 +399,7 @@ fn dial(
                     }
                 })
                 .stroke(band)
-                .stroke_width(4.0),
+                .stroke_width(4.0_f32),
             ),
     );
     let big = size > 90.0;
@@ -412,7 +416,7 @@ fn dial(
             div()
                 .absolute()
                 .inset(0.0)
-                .pt(8.0)
+                .pt(8.0_f32)
                 .flex()
                 .flex_col()
                 .items_center()
@@ -420,13 +424,13 @@ fn dial(
                 .child(
                     // Raised: a soft dark shadow a pixel below.
                     soft_shadowed(percent, Color::WHITE, DIAL_VALUE_SHADOW, 1.0, 1.5)
-                        .text_size(if big { 18.0 } else { 14.0 })
+                        .text_size(if big { 18.0 } else { 14.0_f32 })
                         .font_weight(FontWeight::BOLD),
                 )
                 .child(
                     div()
                         .mt(-1.0)
-                        .text_size(10.0)
+                        .text_size(10.0_f32)
                         .text_color(DIAL_LABEL)
                         .child(label),
                 ),
@@ -439,7 +443,7 @@ fn dial(
                 .bottom(-2.0)
                 .flex()
                 .justify_center()
-                .text_size(9.0)
+                .text_size(9.0_f32)
                 .text_color(DIAL_DETAIL)
                 .whitespace_nowrap()
                 .child(text(detail)),
@@ -566,7 +570,7 @@ fn clock() -> Div {
         let (s, k) = angle.sin_cos();
         svg::line(c + s * inner, c - k * inner, c + s * outer, c - k * outer)
             .stroke(MARKS)
-            .stroke_width(if quarter { 2.5 } else { 1.5 })
+            .stroke_width(if quarter { 2.5 } else { 1.5_f32 })
     });
     // One hand: a rounded bar from a little behind the centre to its tip, turned about the
     // centre; `turn` gives degrees clockwise from twelve.
@@ -678,7 +682,7 @@ fn clock() -> Div {
                 .top(CLOCK_SIZE * 0.64)
                 .flex()
                 .justify_center()
-                .text_size(10.0)
+                .text_size(10.0_f32)
                 .text_color(DATE)
                 .dyn_style(|s| s.font_family(font()))
                 .child(text(move || now().format("%a %-d"))),

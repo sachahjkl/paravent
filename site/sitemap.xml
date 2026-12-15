@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Each page of site/: a new page gets its line here. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-<url><loc>https://desktop.froment.software/</loc></url>
-<url><loc>https://desktop.froment.software/gallery/</loc></url>
-<url><loc>https://desktop.froment.software/docs/</loc></url>
-<url><loc>https://desktop.froment.software/changelog/</loc></url>
-<url><loc>https://desktop.froment.software/legal/</loc></url>
+<url><loc>https://paravent.froment.software/</loc></url>
+<url><loc>https://paravent.froment.software/gallery/</loc></url>
+<url><loc>https://paravent.froment.software/docs/</loc></url>
+<url><loc>https://paravent.froment.software/changelog/</loc></url>
+<url><loc>https://paravent.froment.software/legal/</loc></url>
 </urlset>

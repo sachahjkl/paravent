@@ -170,8 +170,8 @@ pub fn logon_button(label: &'static str, on_click: impl Fn() + 'static) -> Div {
         .flex_none()
         .h(28.0)
         .min_w(94.0)
-        .px(15.0)
-        .border(1.0)
+        .px(15.0_f32)
+        .border(1.0_f32)
         .border_color(BUTTON_LINE)
         .select_none()
         .interaction(ui)
@@ -197,7 +197,7 @@ pub fn logon_button(label: &'static str, on_click: impl Fn() + 'static) -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .pointer_events_none()
                 .dyn_style(move |s| {
                     s.rounded(corner(2.0)).border_color(if ui.hovered() {
@@ -283,7 +283,7 @@ pub fn power_split_button(on_power: impl Fn() + 'static, on_menu: impl Fn() + 's
             div()
                 .absolute()
                 .inset(1.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .border_color(POWER_RIM)
                 .pointer_events_none()
                 .dyn_style(|s| s.rounded(corner(2.0))),
@@ -308,7 +308,7 @@ pub fn power_split_button(on_power: impl Fn() + 'static, on_menu: impl Fn() + 's
                 .justify_center()
                 .pointer_events_none()
                 .text_color(Color::WHITE)
-                .text_size(7.0)
+                .text_size(7.0_f32)
                 .child(text("\u{25B2}")),
         )
         .child(power_area(main, on_power).left(0.0).w(POWER_DIVIDER))
@@ -340,13 +340,13 @@ pub fn logon_menu_text() -> Color {
 /// draws it; the theme's menus' in Kernel. A column; add the rows.
 pub fn logon_menu() -> Div {
     if untrack(crate::theme::is_kernel) {
-        return crate::ui::popup_frame().p(4.0);
+        return crate::ui::popup_frame().p(4.0_f32);
     }
     div()
         .flex()
         .flex_col()
-        .p(4.0)
-        .border(1.0)
+        .p(4.0_f32)
+        .border(1.0_f32)
         .border_color(MENU_OUTLINE)
         .bg(MENU_FILL)
         .select_none()
@@ -372,9 +372,9 @@ pub fn logon_menu_row(
         .flex_none()
         .h(ROW_HEIGHT)
         // The border is there at rest too, unseen, so that the label does not move.
-        .border(1.0)
+        .border(1.0_f32)
         .pl(indent - 1.0)
-        .pr(16.0)
+        .pr(16.0_f32)
         .whitespace_nowrap()
         .interaction(ui)
         .access(|a| a.role(Role::MenuItem))

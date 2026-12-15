@@ -21,7 +21,7 @@ pub fn page() -> Div {
         .w_full()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(note(
             "A card's profile chooses which of its outputs and inputs can be used. Devices come \
              and go with it.",

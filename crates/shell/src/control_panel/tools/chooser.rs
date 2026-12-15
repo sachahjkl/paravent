@@ -111,7 +111,7 @@ pub(super) fn view(browser: Browser, visible: Signal<bool>) -> Div {
         )
         .child(dyn_view(move || {
             let page = listing.get();
-            let mut list = column().gap(4.0);
+            let mut list = column().gap(4.0_f32);
             for (file, folder) in page.files {
                 let name = file
                     .file_name()

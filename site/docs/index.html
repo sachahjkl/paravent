@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Documentation: shojiwm-desktop</title>
-<meta name="description" content="How to install, use, configure and develop shojiwm-desktop, the desktop for the ShojiWM Wayland compositor.">
-<link rel="canonical" href="https://desktop.froment.software/docs/">
-<meta property="og:site_name" content="shojiwm-desktop">
+<title>Documentation: Paravent</title>
+<meta name="description" content="How to install, use, configure and develop Paravent, the desktop for the ShojiWM Wayland compositor.">
+<link rel="canonical" href="https://paravent.froment.software/docs/">
+<meta property="og:site_name" content="Paravent">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Documentation: shojiwm-desktop">
-<meta property="og:description" content="How to install, use, configure and develop shojiwm-desktop, the desktop for the ShojiWM Wayland compositor.">
-<meta property="og:url" content="https://desktop.froment.software/docs/">
-<meta property="og:image" content="https://desktop.froment.software/shots/kernel/desktop.webp">
-<meta property="og:image:alt" content="The shojiwm-desktop desktop in the Kernel theme">
+<meta property="og:title" content="Documentation: Paravent">
+<meta property="og:description" content="How to install, use, configure and develop Paravent, the desktop for the ShojiWM Wayland compositor.">
+<meta property="og:url" content="https://paravent.froment.software/docs/">
+<meta property="og:image" content="https://paravent.froment.software/shots/kernel/desktop.webp">
+<meta property="og:image:alt" content="The Paravent desktop in the Kernel theme">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="/logo.svg">
 <link rel="icon" type="image/png" sizes="512x512" href="/logo.png">
@@ -26,14 +26,14 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 <div class="wrap">
-<a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">shojiwm-desktop</a>
+<a class="brand" href="/"><img src="/logo.svg" alt="" width="28" height="28">Paravent</a>
 <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" hidden><span></span><span></span><span></span></button>
 <nav class="nav" id="site-nav" aria-label="Site">
 <a href="/">Overview</a>
 <a href="/gallery/">Gallery</a>
 <a href="/docs/" aria-current="page">Documentation</a>
 <a href="/changelog/">Changelog</a>
-<a href="https://github.com/sachahjkl/shojiwm-desktop">GitHub</a>
+<a href="https://github.com/sachahjkl/paravent">GitHub</a>
 </nav>
 </div>
 </header>
@@ -79,13 +79,13 @@
 <section aria-labelledby="overview">
 <h1>Documentation</h1>
 <h2 id="overview">Overview</h2>
-<p>shojiwm-desktop is a complete desktop for the <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> Wayland
+<p>Paravent is a complete desktop for the <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> Wayland
   compositor. It has three parts:</p>
 <dl class="terms">
 <dt>The compositor configuration (<code>src/</code>, TypeScript)</dt>
 <dd>ShojiWM runs it from <code>~/.config/shojiwm</code>. It draws the window frames and manages the windows: placement,
   Aero Snap, Alt+Tab, Aero Peek, screen zoom, window groups and the keys.</dd>
-<dt>The shell <code>shojiwm-shell</code> (<code>crates/shell/</code>, Rust)</dt>
+<dt>The shell <code>paravent-shell</code> (<code>crates/shell/</code>, Rust)</dt>
 <dd>It draws everything that is not a window frame: the taskbar, the Start menu, the launcher, the notification area,
   the desktop, the dialogs, the Control Panel, the lock screen and the log-on screen. It is built on
   <a href="https://github.com/bea4dev/AntiWebUI">AntiWebUI</a>, a GPU-rendered native UI toolkit by bea4dev, the author
@@ -124,16 +124,16 @@
 
 <section aria-labelledby="install">
 <h2 id="install">Install</h2>
-<p>The flake <code>github:sachahjkl/shojiwm-desktop</code> provides:</p>
+<p>The flake <code>github:sachahjkl/paravent</code> provides:</p>
 <div class="table-box"><table>
 <thead><tr><th>Output</th><th>What it is</th></tr></thead>
 <tbody>
 <tr><td><code>packages.&lt;system&gt;.default</code>, <code>.config</code></td><td class="wrap-ok">The configuration tree: <code>src</code>, <code>assets</code>, <code>shell</code> (pictures), <code>package.json</code>, <code>tsconfig.json</code>.</td></tr>
-<tr><td><code>packages.&lt;system&gt;.shell</code></td><td class="wrap-ok">The shell, <code>bin/shojiwm-shell</code>.</td></tr>
-<tr><td><code>packages.&lt;system&gt;.portal</code></td><td class="wrap-ok">The GlobalShortcuts portal, xdg-desktop-portal-shojiwm-desktop.</td></tr>
+<tr><td><code>packages.&lt;system&gt;.shell</code></td><td class="wrap-ok">The shell, <code>bin/paravent-shell</code>.</td></tr>
+<tr><td><code>packages.&lt;system&gt;.portal</code></td><td class="wrap-ok">The GlobalShortcuts portal, xdg-desktop-portal-paravent.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.icon-theme</code></td><td class="wrap-ok">The icon theme "Aero": Oxygen with the desktop's folders and Recycle Bin, for the file manager.</td></tr>
 <tr><td><code>packages.&lt;system&gt;.install</code>, <code>apps.&lt;system&gt;.install</code></td><td class="wrap-ok">A command that copies the configuration tree into <code>~/.config/shojiwm</code>.</td></tr>
-<tr><td><code>nixosModules.greeter</code></td><td class="wrap-ok">The log-on screen through greetd: <code>services.shojiwm-desktop-greeter</code>.</td></tr>
+<tr><td><code>nixosModules.greeter</code></td><td class="wrap-ok">The log-on screen through greetd: <code>services.paravent-greeter</code>.</td></tr>
 </tbody>
 </table></div>
 <p>Systems: <code>x86_64-linux</code> and <code>aarch64-linux</code>.</p>
@@ -141,30 +141,30 @@
 <h3 id="install-nixos">NixOS</h3>
 <p>Add the flake as an input of your system flake:</p>
 <pre><code>{
-  inputs.shojiwm-desktop = {
-    url = "github:sachahjkl/shojiwm-desktop";
+  inputs.paravent = {
+    url = "github:sachahjkl/paravent";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 }</code></pre>
 <p>Then, in a NixOS module that receives <code>inputs</code>:</p>
 <pre><code>{ inputs, pkgs, ... }: let
-  desktop = inputs.shojiwm-desktop.packages.${pkgs.stdenv.hostPlatform.system};
+  desktop = inputs.paravent.packages.${pkgs.stdenv.hostPlatform.system};
 in {
-  imports = [ inputs.shojiwm-desktop.nixosModules.greeter ];
+  imports = [ inputs.paravent.nixosModules.greeter ];
 
-  # The shell: the compositor configuration starts `shojiwm-shell`.
+  # The shell: the compositor configuration starts `paravent-shell`.
   environment.systemPackages = [ desktop.shell desktop.icon-theme pkgs.kdePackages.oxygen-icons pkgs.fd ];
   programs.dconf.enable = true;
 
   # Global shortcuts for programs such as OBS or Discord.
   xdg.portal = {
     extraPortals = [ desktop.portal ];
-    config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "shojiwm-desktop";
+    config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = "paravent";
   };
 
   # The log-on screen. Turn off the display manager you had.
   services.displayManager.ly.enable = false;
-  services.shojiwm-desktop-greeter = {
+  services.paravent-greeter = {
     enable = true;
     user = "alice";
     defaultSession = "shojiwm-uwsm";
@@ -182,9 +182,9 @@ in {
 <h3 id="install-nix">Nix, without NixOS</h3>
 <ol>
 <li>Install the shell into your profile:
-<pre><code>nix profile install github:sachahjkl/shojiwm-desktop#shell</code></pre></li>
+<pre><code>nix profile install github:sachahjkl/paravent#shell</code></pre></li>
 <li>Install the configuration into <code>~/.config/shojiwm</code>:
-<pre><code>nix run github:sachahjkl/shojiwm-desktop#install</code></pre>
+<pre><code>nix run github:sachahjkl/paravent#install</code></pre>
 <p>The command replaces <code>src</code>, <code>assets</code> and <code>shell</code>, and copies
   <code>package.json</code> and <code>tsconfig.json</code>. It does not touch <code>node_modules</code> or
   <code>settings.json</code>.</p></li>
@@ -195,10 +195,10 @@ in {
 <ol>
 <li>Build the shell. It links fontconfig, freetype, libxkbcommon, wayland, PAM and libxcb, and loads Vulkan or OpenGL,
   Wayland and PipeWire at run time.
-<pre><code>git clone https://github.com/sachahjkl/shojiwm-desktop.git
-cd shojiwm-desktop/crates/shell
+<pre><code>git clone https://github.com/sachahjkl/paravent.git
+cd paravent/crates/shell
 cargo build --release
-install -Dm755 target/release/shojiwm-shell ~/.local/bin/shojiwm-shell</code></pre></li>
+install -Dm755 target/release/paravent-shell ~/.local/bin/paravent-shell</code></pre></li>
 <li>Copy the configuration:
 <pre><code>cd ../..
 mkdir -p ~/.config/shojiwm
@@ -213,12 +213,12 @@ cp -R src assets shell package.json tsconfig.json ~/.config/shojiwm/</code></pre
 <ol>
 <li>If <code>~/.config/shojiwm/node_modules/shoji_wm</code> does not exist, run ShojiWM's <code>init-config</code>
   first. It creates that link.</li>
-<li>Log on to the ShojiWM session. The configuration starts <code>shojiwm-shell</code> once per session.</li>
+<li>Log on to the ShojiWM session. The configuration starts <code>paravent-shell</code> once per session.</li>
 <li>The shell writes <code>~/.config/shojiwm/settings.json</code> with the defaults if the file does not exist.</li>
 <li>Tap <kbd>Super</kbd> to open the Start menu. Open Control Panel there to choose the theme, the background and the
   programs.</li>
 <li>If the screens are wrong, open Control Panel › Screen Resolution, or set
-  <a href="#environment"><code>SHOJIWM_DESKTOP_OUTPUTS</code></a>.</li>
+  <a href="#environment"><code>PARAVENT_OUTPUTS</code></a>.</li>
 </ol>
 <p>The compositor writes its log to <code>~/.local/state/shoji_wm/logs/latest.log</code>. After a change to
   <code>src</code>, press <kbd>Super</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> to reload the configuration.</p>
@@ -270,7 +270,7 @@ Enable Flip 3D and virtual desktops in Window Placement to use their shortcuts.<
 </tbody>
 </table></div>
 <p>On an AZERTY keyboard, the digit row works for <kbd>Super</kbd>+<kbd>1</kbd> … <kbd>9</kbd> too. To add keys, see
-  <a href="#environment"><code>SHOJIWM_DESKTOP_KEYS</code></a>.</p>
+  <a href="#environment"><code>PARAVENT_KEYS</code></a>.</p>
 </section>
 
 <section aria-labelledby="themes">
@@ -303,8 +303,8 @@ Enable Flip 3D and virtual desktops in Window Placement to use their shortcuts.<
 <p>Both themes have a light and a dark version. The choice is the system's preference: dconf's
   <code>org.gnome.desktop.interface color-scheme</code>, which the settings portal passes to GTK, libadwaita, Qt, Firefox
   and Chromium. The same page changes it, or:</p>
-<pre><code>shojiwm-shell msg appearance setDark true
-shojiwm-shell msg appearance toggle</code></pre>
+<pre><code>paravent-shell msg appearance setDark true
+paravent-shell msg appearance toggle</code></pre>
 <p>With the built-in background, the desktop and the lock screen show a night version of it in dark.</p>
 </section>
 
@@ -332,7 +332,7 @@ shojiwm-shell msg appearance toggle</code></pre>
 
 <section aria-labelledby="shell">
 <h2 id="shell">The shell</h2>
-<p><code>shojiwm-shell</code> runs once per session. The compositor configuration starts it. With the argument
+<p><code>paravent-shell</code> runs once per session. The compositor configuration starts it. With the argument
   <code>greeter</code>, it is the <a href="#greeter">log-on screen</a>. With <code>msg</code>, it sends a command to the
   running shell.</p>
 
@@ -386,8 +386,8 @@ shojiwm-shell msg appearance toggle</code></pre>
 
 <h3 id="commands">Commands</h3>
 <p>The compositor's keys drive the shell with commands. You can send the same commands from a terminal or a script:</p>
-<pre><code>shojiwm-shell msg &lt;target&gt; &lt;function&gt; [arguments]</code></pre>
-<p>The shell listens on <code>$XDG_RUNTIME_DIR/shojiwm-shell.$WAYLAND_DISPLAY.sock</code>. It prints the answer, if
+<pre><code>paravent-shell msg &lt;target&gt; &lt;function&gt; [arguments]</code></pre>
+<p>The shell listens on <code>$XDG_RUNTIME_DIR/paravent-shell.$WAYLAND_DISPLAY.sock</code>. It prints the answer, if
   any. If the call fails, it prints the error and exits with status 1. A <em>screen</em> argument is a connector name
   such as <code>DP-2</code>; an empty one means the main screen.</p>
 <div class="table-box"><table>
@@ -416,10 +416,10 @@ shojiwm-shell msg appearance toggle</code></pre>
 </tbody>
 </table></div>
 <p>Examples:</p>
-<pre><code>shojiwm-shell msg startmenu toggleOn DP-2
-shojiwm-shell msg controlpanel openPage display
-shojiwm-shell msg taskbar activate 3
-shojiwm-shell msg lock lock</code></pre>
+<pre><code>paravent-shell msg startmenu toggleOn DP-2
+paravent-shell msg controlpanel openPage display
+paravent-shell msg taskbar activate 3
+paravent-shell msg lock lock</code></pre>
 </section>
 
 <section aria-labelledby="configuration">
@@ -480,7 +480,7 @@ shojiwm-shell msg lock lock</code></pre>
 <tr><td><code>powerButtonAction</code></td><td><code>"shutdown"</code></td><td class="wrap-ok">What the Start menu's power button does: <code>shutdown</code>, <code>restart</code>, <code>sleep</code>, <code>hibernate</code>, <code>lock</code> or <code>logoff</code>.</td></tr>
 <tr><td><code>shutdownDialogAction</code></td><td><code>"logoff"</code></td><td class="wrap-ok">The action that Shut Down Windows selects first.</td></tr>
 <tr><td><code>peek</code></td><td><code>true</code></td><td class="wrap-ok">Aero Peek on the show-desktop strip.</td></tr>
-<tr><td><code>primaryScreen</code></td><td><code>""</code></td><td class="wrap-ok">Connector of the main screen. <code>""</code>: <code>SHOJIWM_DESKTOP_PRIMARY_SCREEN</code>, else the first screen.</td></tr>
+<tr><td><code>primaryScreen</code></td><td><code>""</code></td><td class="wrap-ok">Connector of the main screen. <code>""</code>: <code>PARAVENT_PRIMARY_SCREEN</code>, else the first screen.</td></tr>
 <tr><td><code>displayChoices</code></td><td><code>{}</code></td><td class="wrap-ok">Screen Resolution's choices by connector: <code>{ width, height, refreshRate, scale }</code>.</td></tr>
 <tr><td><code>lastColorScheme</code></td><td><code>"default"</code></td><td class="wrap-ok">The last light or dark preference seen, so the shell starts in it. The shell writes it.</td></tr>
 </tbody>
@@ -492,24 +492,24 @@ shojiwm-shell msg lock lock</code></pre>
 <div class="table-box"><table>
 <thead><tr><th>Variable</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>SHOJIWM_DESKTOP_TERMINAL</code></td><td class="wrap-ok">Terminal (<kbd>Super</kbd>+<kbd>Return</kbd>, the menus). Default: <code>kitty</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_FILE_MANAGER</code></td><td class="wrap-ok">File manager (<kbd>Super</kbd>+<kbd>E</kbd>, the folders). Default: <code>thunar</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_TASK_MANAGER</code></td><td class="wrap-ok">Task manager (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Escape</kbd>, the bar's menu). Default: <code>inspecteur</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_SYSTEM_MONITOR</code></td><td class="wrap-ok">System monitor that the shell opens. Default: <code>inspecteur --section performance</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_CLIPBOARD</code></td><td class="wrap-ok">Clipboard history (<kbd>Super</kbd>+<kbd>V</kbd>), for example <code>papier toggle</code>. Default: none.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_SCREENSHOT</code></td><td class="wrap-ok">Screenshot (<kbd>Print</kbd>). Default: <code>grim - | wl-copy --type image/png</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_OUTPUTS</code></td><td class="wrap-ok">Screen layout as Hyprland monitor rules <code>name,mode,position,scale</code>, separated by <code>;</code>. Example: <code>DP-2,2560x1440@180,0x0,1.25;HDMI-A-1,preferred,auto,1.875</code>. Without it, ShojiWM uses the best mode of each screen at scale 1. Screen Resolution's choices replace the mode and scale of the screens you change.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_KEYS</code></td><td class="wrap-ok">More keys: a JSON object of shortcut to shell command, for example <code>{"Ctrl+Shift+u": "papier toggle"}</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen, if <code>primaryScreen</code> is empty. The lock screen, the gadgets and the dialogs without a screen go there.</td></tr>
+<tr><td><code>PARAVENT_TERMINAL</code></td><td class="wrap-ok">Terminal (<kbd>Super</kbd>+<kbd>Return</kbd>, the menus). Default: <code>kitty</code>.</td></tr>
+<tr><td><code>PARAVENT_FILE_MANAGER</code></td><td class="wrap-ok">File manager (<kbd>Super</kbd>+<kbd>E</kbd>, the folders). Default: <code>thunar</code>.</td></tr>
+<tr><td><code>PARAVENT_TASK_MANAGER</code></td><td class="wrap-ok">Task manager (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Escape</kbd>, the bar's menu). Default: <code>inspecteur</code>.</td></tr>
+<tr><td><code>PARAVENT_SYSTEM_MONITOR</code></td><td class="wrap-ok">System monitor that the shell opens. Default: <code>inspecteur --section performance</code>.</td></tr>
+<tr><td><code>PARAVENT_CLIPBOARD</code></td><td class="wrap-ok">Clipboard history (<kbd>Super</kbd>+<kbd>V</kbd>), for example <code>papier toggle</code>. Default: none.</td></tr>
+<tr><td><code>PARAVENT_SCREENSHOT</code></td><td class="wrap-ok">Screenshot (<kbd>Print</kbd>). Default: <code>grim - | wl-copy --type image/png</code>.</td></tr>
+<tr><td><code>PARAVENT_OUTPUTS</code></td><td class="wrap-ok">Screen layout as Hyprland monitor rules <code>name,mode,position,scale</code>, separated by <code>;</code>. Example: <code>DP-2,2560x1440@180,0x0,1.25;HDMI-A-1,preferred,auto,1.875</code>. Without it, ShojiWM uses the best mode of each screen at scale 1. Screen Resolution's choices replace the mode and scale of the screens you change.</td></tr>
+<tr><td><code>PARAVENT_KEYS</code></td><td class="wrap-ok">More keys: a JSON object of shortcut to shell command, for example <code>{"Ctrl+Shift+u": "papier toggle"}</code>.</td></tr>
+<tr><td><code>PARAVENT_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen, if <code>primaryScreen</code> is empty. The lock screen, the gadgets and the dialogs without a screen go there.</td></tr>
 </tbody>
 </table></div>
 <p>Control Panel › Default Programs overrides the first six. Its choice "As the session sets it" uses the variable.
   The browser is <code>BROWSER</code> at the top of <code>src/index.tsx</code>.</p>
 <p>Two more variables exist:</p>
 <ul>
-<li><code>SHOJIWM_DESKTOP_SOCKET</code>: the socket of the compositor configuration (see
+<li><code>PARAVENT_SOCKET</code>: the socket of the compositor configuration (see
   <a href="#architecture">Architecture</a>). The compositor sets it for the shell. Do not set it yourself.</li>
-<li><code>SHOJIWM_SHELL_DIR</code>: the folder of the shell's pictures. Default: <code>~/.config/shojiwm/shell</code>.
+<li><code>PARAVENT_SHELL_DIR</code>: the folder of the shell's pictures. Default: <code>~/.config/shojiwm/shell</code>.
   The log-on screen module sets it to the package.</li>
 </ul>
 
@@ -519,8 +519,8 @@ shojiwm-shell msg lock lock</code></pre>
   is a Windows 7 balloon theme for it. In <code>~/.config/hokum/config.kdl</code>, set
   <code>theme "~/.config/shojiwm/assets/hokum/aero.kdl"</code> and <code>behaviour { position "bottom-right" }</code>.
   The bell of the notification area keeps the notifications in
-  <code>~/.local/state/shojiwm-desktop/notifications.json</code>.</li>
-<li><strong>Sticky notes:</strong> <code>~/.local/state/shojiwm-desktop/notes.json</code>.</li>
+  <code>~/.local/state/paravent/notifications.json</code>.</li>
+<li><strong>Sticky notes:</strong> Text files in <code>~/Notes</code>. The layout is in <code>~/.local/state/paravent/notes-layout</code>.</li>
 <li><strong>Frame sizes and colours:</strong> <code>src/themes/&lt;theme&gt;/metrics.ts</code>.</li>
 <li><strong>Shell sizes and colours:</strong> <code>crates/shell/src/theme_values.rs</code>.</li>
 <li><strong>Programs that open as tabs:</strong> <code>TABBED_PROGRAMS</code> in <code>src/groups.ts</code>.</li>
@@ -529,7 +529,7 @@ shojiwm-shell msg lock lock</code></pre>
 
 <section aria-labelledby="greeter">
 <h2 id="greeter">Log-on screen</h2>
-<p><code>shojiwm-shell greeter</code> is the lock screen as a log-on screen for
+<p><code>paravent-shell greeter</code> is the lock screen as a log-on screen for
   <a href="https://sr.ht/~kennylevinsen/greetd/">greetd</a>: the picture, the clock, the account picture and the password
   field on the main screen, black on the others, and the session to start in the bottom-left corner. If PAM asks a
   second question after the password, such as a one-time code, the field asks it. The log-on screen keeps the last
@@ -540,7 +540,7 @@ shojiwm-shell msg lock lock</code></pre>
   without starting a session (a crash, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd>), greetd shows its text
   log-on (agreety), which starts the default session.</p>
 <div class="table-box"><table>
-<thead><tr><th>Option of <code>services.shojiwm-desktop-greeter</code></th><th>Default</th><th>Meaning</th></tr></thead>
+<thead><tr><th>Option of <code>services.paravent-greeter</code></th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>enable</code></td><td><code>false</code></td><td class="wrap-ok">Use the log-on screen through greetd.</td></tr>
 <tr><td><code>user</code></td><td>(required)</td><td class="wrap-ok">The account that the log-on screen logs on.</td></tr>
@@ -550,31 +550,33 @@ shojiwm-shell msg lock lock</code></pre>
 <tr><td><code>keyboard.layout</code></td><td><code>services.xserver.xkb.layout</code></td><td class="wrap-ok">Keyboard layout.</td></tr>
 <tr><td><code>keyboard.variant</code></td><td><code>services.xserver.xkb.variant</code></td><td class="wrap-ok">Keyboard variant.</td></tr>
 <tr><td><code>keyboard.options</code></td><td><code>services.xserver.xkb.options</code></td><td class="wrap-ok">Keyboard options.</td></tr>
+<tr><td><code>keyboard.repeatRate</code></td><td><code>50</code></td><td class="wrap-ok">Key repeats per second. Zero disables repeat.</td></tr>
+<tr><td><code>keyboard.repeatDelay</code></td><td><code>200</code></td><td class="wrap-ok">Milliseconds before a held key first repeats.</td></tr>
 </tbody>
 </table></div>
 <p>The module sets the greeter account's home to <code>/var/lib/greeter</code>. The last session chosen is in
-  <code>/var/lib/greeter/.local/state/shojiwm-desktop/last-session</code>. If your root is not persistent, keep
-  <code>/var/lib/greeter</code>. Hyprland's log goes to the journal: <code>journalctl -t shojiwm-desktop-greeter</code>.</p>
+  <code>/var/lib/greeter/.local/state/paravent/last-session</code>. If your root is not persistent, keep
+  <code>/var/lib/greeter</code>. Hyprland's log goes to the journal: <code>journalctl -t paravent-greeter</code>.</p>
 <h3>Other systems</h3>
-<p>Run <code>shojiwm-shell greeter</code> as the greeter account, inside a compositor with wlr-layer-shell that greetd
+<p>Run <code>paravent-shell greeter</code> as the greeter account, inside a compositor with wlr-layer-shell that greetd
   starts. Stop the compositor when the greeter exits. The greeter reads:</p>
 <div class="table-box"><table>
 <thead><tr><th>Variable</th><th>Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>SHOJIWM_GREETER_USER</code></td><td class="wrap-ok">The account to log on.</td></tr>
-<tr><td><code>SHOJIWM_GREETER_SESSIONS</code></td><td class="wrap-ok">The folder of the sessions' <code>.desktop</code> files (<code>share/wayland-sessions</code>).</td></tr>
-<tr><td><code>SHOJIWM_GREETER_DEFAULT_SESSION</code></td><td class="wrap-ok">The session chosen the first time: its file name without <code>.desktop</code>.</td></tr>
-<tr><td><code>SHOJIWM_DESKTOP_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen. Without it: the first screen.</td></tr>
-<tr><td><code>SHOJIWM_SHELL_DIR</code></td><td class="wrap-ok">The folder of the pictures (the configuration's <code>shell</code>).</td></tr>
+<tr><td><code>PARAVENT_GREETER_USER</code></td><td class="wrap-ok">The account to log on.</td></tr>
+<tr><td><code>PARAVENT_GREETER_SESSIONS</code></td><td class="wrap-ok">The folder of the sessions' <code>.desktop</code> files (<code>share/wayland-sessions</code>).</td></tr>
+<tr><td><code>PARAVENT_GREETER_DEFAULT_SESSION</code></td><td class="wrap-ok">The session chosen the first time: its file name without <code>.desktop</code>.</td></tr>
+<tr><td><code>PARAVENT_PRIMARY_SCREEN</code></td><td class="wrap-ok">Connector of the main screen. Without it: the first screen.</td></tr>
+<tr><td><code>PARAVENT_SHELL_DIR</code></td><td class="wrap-ok">The folder of the pictures (the configuration's <code>shell</code>).</td></tr>
 </tbody>
 </table></div>
 <p>The account picture comes from AccountsService (<code>/var/lib/AccountsService/icons/</code>): the greeter account
   cannot read <code>~/.face</code>. To try the log-on screen without logging out, run it under greetd's
   <code>fakegreet</code>, which accepts the account <code>user</code>, the password <code>password</code>, then
   <code>9</code>:</p>
-<pre><code>SHOJIWM_GREETER_USER=user \
-SHOJIWM_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
-  fakegreet "shojiwm-shell greeter"</code></pre>
+<pre><code>PARAVENT_GREETER_USER=user \
+PARAVENT_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
+  fakegreet "paravent-shell greeter"</code></pre>
 </section>
 
 <section aria-labelledby="portal">
@@ -592,19 +594,19 @@ SHOJIWM_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
 <section aria-labelledby="architecture">
 <h2 id="architecture">Architecture</h2>
 <div class="diagram">
-<div class="box"><strong>ShojiWM + src/</strong><p>Frames, window manager, Snap, Alt+Tab panel, Peek, zoom, window groups, keys. Listens on <code>$SHOJIWM_DESKTOP_SOCKET</code>.</p></div>
-<div class="box"><strong>shojiwm-shell</strong><p>Taskbar, menus, panels, desktop, Control Panel, lock screen. Listens on <code>shojiwm-shell.$WAYLAND_DISPLAY.sock</code>.</p></div>
-<div class="box"><strong>portal</strong><p>GlobalShortcuts over D-Bus for programs; connects to <code>$SHOJIWM_DESKTOP_SOCKET</code>.</p></div>
-<div class="link">Keys → <code>shojiwm-shell msg …</code> → shell. Shell → <code>$SHOJIWM_DESKTOP_SOCKET</code> → compositor: Peek, show desktop, screens, theme, glass, corners, animations, programs. Compositor → shell: the Alt+Tab titles.</div>
+<div class="box"><strong>ShojiWM + src/</strong><p>Frames, window manager, Snap, Alt+Tab panel, Peek, zoom, window groups, keys. Listens on <code>$PARAVENT_SOCKET</code>.</p></div>
+<div class="box"><strong>paravent-shell</strong><p>Taskbar, menus, panels, desktop, Control Panel, lock screen. Listens on <code>paravent-shell.$WAYLAND_DISPLAY.sock</code>.</p></div>
+<div class="box"><strong>portal</strong><p>GlobalShortcuts over D-Bus for programs; connects to <code>$PARAVENT_SOCKET</code>.</p></div>
+<div class="link">Keys → <code>paravent-shell msg …</code> → shell. Shell → <code>$PARAVENT_SOCKET</code> → compositor: Peek, show desktop, screens, theme, glass, corners, animations, programs. Compositor → shell: the Alt+Tab titles.</div>
 </div>
 <dl class="terms">
 <dt>The compositor configuration</dt>
-<dd>ShojiWM runs <code>src/index.tsx</code>. It starts <code>shojiwm-shell</code> once per session and gives it
-  <code>SHOJIWM_DESKTOP_SOCKET</code>: ShojiWM's own socket path with <code>-desktop.sock</code> at the end.
+<dd>ShojiWM runs <code>src/index.tsx</code>. It starts <code>paravent-shell</code> once per session and gives it
+  <code>PARAVENT_SOCKET</code>: <code>$XDG_RUNTIME_DIR/paravent-$WAYLAND_DISPLAY.sock</code>.
   <code>src/peek.tsx</code> serves that socket with ShojiWM's protocol: one JSON object per line,
   <code>{ "method", "params" }</code>, and <code>{ "id", "method", "params" }</code> for a request.</dd>
 <dt>From the compositor to the shell</dt>
-<dd>A key such as <kbd>Super</kbd> runs <code>shojiwm-shell msg startmenu toggleOn &lt;screen&gt;</code>. The shell's
+<dd>A key such as <kbd>Super</kbd> runs <code>paravent-shell msg startmenu toggleOn &lt;screen&gt;</code>. The shell's
   socket answers each call with <code>ok</code> or <code>error</code>.</dd>
 <dt>From the shell to the compositor</dt>
 <dd>The shell sends the methods <code>peek</code>, <code>show-desktop</code>, <code>theme</code>, <code>glass</code>,
@@ -662,7 +664,7 @@ SHOJIWM_GREETER_SESSIONS=/run/current-system/sw/share/wayland-sessions \
   <code>~/.config/shojiwm</code> to the checkout, then starts ShojiWM nested in a window. When the compositor stops, it
   restores the links of your NixOS configuration with <code>systemd-tmpfiles</code>, if there are any. Run
   <code>shoji_wm -r</code> from another terminal to reload <code>src</code>. To try a shell that you built with
-  <code>cargo build</code>, run <code>crates/shell/target/debug/shojiwm-shell</code> in the nested session.</p>
+  <code>cargo build</code>, run <code>crates/shell/target/debug/paravent-shell</code> in the nested session.</p>
 <h3>Screenshots</h3>
 <p><code>tools/screenshots.sh</code> runs the whole desktop with no display: Xvfb holds ShojiWM's nested window, Mesa
   renders in software, ImageMagick captures, and xdotool drives the keys and the pointer. It needs Nix only. The
@@ -708,7 +710,7 @@ THEME=kernel OUT=/tmp/k UNTIL=desktop tools/screenshots.sh</code></pre>
 <footer class="foot">
 <div class="wrap">
 <p class="by">By <span class="maker"><img src="/froment-software-64.png" alt="" width="18" height="18"><a href="https://froment.software">Froment Software</a></span></p>
-<p class="small"><span>MIT licence</span> · <span>Not affiliated with Microsoft</span> · <span>Built on <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> and <a href="https://github.com/bea4dev/AntiWebUI">AntiWebUI</a></span> · <a href="/legal/">Legal</a> · <a href="https://github.com/sachahjkl/shojiwm-desktop">Source code</a> · <a href="https://github.com/sachahjkl/shojiwm-desktop/issues">Issues</a> · <a href="/changelog/">Changes</a></p>
+<p class="small"><span>MIT licence</span> · <span>Not affiliated with Microsoft</span> · <span>Built on <a href="https://github.com/bea4dev/ShojiWM">ShojiWM</a> and <a href="https://github.com/bea4dev/AntiWebUI">AntiWebUI</a></span> · <a href="/legal/">Legal</a> · <a href="https://github.com/sachahjkl/paravent">Source code</a> · <a href="https://github.com/sachahjkl/paravent/issues">Issues</a> · <a href="/changelog/">Changes</a></p>
 </div>
 </footer>
 </body>

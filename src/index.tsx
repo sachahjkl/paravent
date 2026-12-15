@@ -32,7 +32,7 @@ import { installInput } from "./input";
 import { SHELL_SOCKET, createPeek, nightLight } from "./peek";
 import { createZoom } from "./zoom";
 import { program, startProgram } from "./programs";
-// The screens: SHOJIWM_DESKTOP_OUTPUTS and the Control Panel's choices.
+// The screens: PARAVENT_OUTPUTS and the Control Panel's choices.
 import "./display";
 import { layerGlassEffect, popupGlassEffect, windowGlassEffect } from "./glass";
 import {
@@ -60,7 +60,7 @@ const BROWSER = ["chromium", "--ozone-platform-hint=auto"];
 /** The command line that sends the shell (crates/shell) a command. */
 function shellCall(target: string, ...args: string[]): string {
   const quoted = args.map((arg) => `"${arg}"`).join(" ");
-  return `shojiwm-shell msg ${target} ${quoted}`;
+  return `paravent-shell msg ${target} ${quoted}`;
 }
 
 COMPOSITOR.env.apply({
@@ -75,11 +75,11 @@ COMPOSITOR.env.publish();
 // rest of what is not a window frame.
 // A service: if the shell stops (a crash), the compositor starts it again.
 COMPOSITOR.process.service("shell", {
-  command: "exec shojiwm-shell",
+  command: "exec paravent-shell",
   restart: "on-exit",
   env: {
     // Where the shell asks for Aero Peek and the show-desktop toggle.
-    SHOJIWM_DESKTOP_SOCKET: SHELL_SOCKET,
+    PARAVENT_SOCKET: SHELL_SOCKET,
   },
 });
 
@@ -357,7 +357,7 @@ COMPOSITOR.key.bind("lock", "Super+L", () => {
 // by default the whole screen to the clipboard, as Windows 7 does. "none": a
 // program binds these keys itself (cliche, through the GlobalShortcuts portal),
 // and two bindings of one key would fight.
-if (COMPOSITOR.env.get("SHOJIWM_DESKTOP_SCREENSHOT") === "none") {
+if (COMPOSITOR.env.get("PARAVENT_SCREENSHOT") === "none") {
   COMPOSITOR.key.bind("capture-region", "Super+Shift+S", () => {
     COMPOSITOR.process.spawn({ command: "cliche --region" });
   });
@@ -387,10 +387,10 @@ COMPOSITOR.key.bind("launcher", "Super+Shift+D", () => {
     command: shellCall("launcher", "toggleOn", monitor),
   });
 });
-// More keys from SHOJIWM_DESKTOP_KEYS: a JSON object of shortcut to shell
+// More keys from PARAVENT_KEYS: a JSON object of shortcut to shell
 // command, for programs that would register a global shortcut through a
 // portal, for example {"Ctrl+Shift+ugrave": "papier toggle"}.
-const EXTRA_KEYS = COMPOSITOR.env.get("SHOJIWM_DESKTOP_KEYS");
+const EXTRA_KEYS = COMPOSITOR.env.get("PARAVENT_KEYS");
 if (EXTRA_KEYS) {
   const keys = JSON.parse(EXTRA_KEYS) as Record<string, string>;
   for (const [shortcut, command] of Object.entries(keys)) {
@@ -482,7 +482,7 @@ COMPOSITOR.effect.layer = (layer) => {
   // The shell's own glass surfaces. Other programs' layers and the shell's
   // full-screen catchers named "no_blur" get none: a blur costs a capture
   // and a pass every frame they change.
-  if (namespace.startsWith("shojiwm-desktop-")) {
+  if (namespace.startsWith("paravent-")) {
     const glass = layerGlassEffect();
     return glass ? { behind: glass } : {};
   }

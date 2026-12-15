@@ -33,7 +33,7 @@ pub(crate) fn scheme_controls() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(desktop_icon("speaker", 30.0))
         .child(cp_combo(vec!["Off".into(), "Chimes".into(), "Drops".into()], scheme).w(130.0))
         .child(show(
@@ -42,7 +42,7 @@ pub(crate) fn scheme_controls() -> Div {
                 div()
                     .flex()
                     .flex_row()
-                    .gap(8.0)
+                    .gap(8.0_f32)
                     .child(
                         cp_combo(
                             vec![

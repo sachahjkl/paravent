@@ -1,6 +1,6 @@
 # The Windows 7 log-on screen as the display manager: greetd starts a
 # Hyprland of its own with the screens given here, and that Hyprland runs
-# `shojiwm-shell greeter`. Once it has started the chosen session, the
+# `paravent-shell greeter`. Once it has started the chosen session, the
 # Hyprland leaves and greetd runs the session.
 #
 # If the log-on screen leaves without starting a session (it crashed, or
@@ -9,7 +9,7 @@
 # log-on screen never keeps you out.
 #
 # The greeter keeps the last session chosen in its state folder
-# (~greeter/.local/state/shojiwm-desktop/last-session).
+# (~greeter/.local/state/paravent/last-session).
 {
   package,
   shell,
@@ -20,30 +20,31 @@
   pkgs,
   ...
 }: let
-  cfg = config.services.shojiwm-desktop-greeter;
+  cfg = config.services.paravent-greeter;
   vt = toString config.services.greetd.settings.terminal.vt;
-  transition = "/run/shojiwm-login";
+  transitionPath = "/run/paravent-login";
+  launchMark = "paravent-greeter-launched";
   sessions = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
 
   # In the greeter's Hyprland: the log-on screen, then out. The mark tells
   # greetd's command below that a session was started.
-  greeterSession = pkgs.writeShellScript "shojiwm-desktop-greeter" ''
-    export SHOJIWM_GREETER_USER=${lib.escapeShellArg cfg.user}
-    export SHOJIWM_GREETER_SESSIONS=${sessions}
-    export SHOJIWM_GREETER_DEFAULT_SESSION=${lib.escapeShellArg cfg.defaultSession}
-    export SHOJIWM_DESKTOP_PRIMARY_SCREEN=${lib.escapeShellArg cfg.mainScreen}
+  greeterSession = pkgs.writeShellScript "paravent-greeter-session" ''
+    export PARAVENT_GREETER_USER=${lib.escapeShellArg cfg.user}
+    export PARAVENT_GREETER_SESSIONS=${sessions}
+    export PARAVENT_GREETER_DEFAULT_SESSION=${lib.escapeShellArg cfg.defaultSession}
+    export PARAVENT_PRIMARY_SCREEN=${lib.escapeShellArg cfg.mainScreen}
     # The pictures of the log-on screen are the configuration's.
-    export SHOJIWM_SHELL_DIR=${package}/shell
+    export PARAVENT_SHELL_DIR=${package}/shell
     if ${lib.getExe shell} greeter; then
-      touch "$XDG_RUNTIME_DIR/shojiwm-desktop-greeter-launched"
+      touch "$XDG_RUNTIME_DIR/${launchMark}"
       # Start painting independently. greetd cannot run the session until we exit.
-      printf 'start' > ${transition}
+      printf 'start' > ${transitionPath}
     fi
     # The configuration is Lua: dispatch takes a Lua call.
     ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.exit()'
   '';
 
-  hyprlandConfig = pkgs.writeText "shojiwm-desktop-greeter.lua" ''
+  hyprlandConfig = pkgs.writeText "paravent-greeter-hyprland.lua" ''
     ${lib.concatMapStrings (monitor: ''
         hl.monitor({
             output   = ${builtins.toJSON monitor.output},
@@ -73,38 +74,74 @@
             no_update_news = true,
         },
         input = {
-            kb_layout  = ${builtins.toJSON cfg.keyboard.layout},
-            kb_variant = ${builtins.toJSON cfg.keyboard.variant},
-            kb_options = ${builtins.toJSON cfg.keyboard.options},
+            kb_layout          = ${builtins.toJSON cfg.keyboard.layout},
+            kb_variant         = ${builtins.toJSON cfg.keyboard.variant},
+            kb_options         = ${builtins.toJSON cfg.keyboard.options},
             numlock_by_default = ${lib.boolToString cfg.keyboard.numLock},
+            repeat_rate        = ${toString cfg.keyboard.repeatRate},
+            repeat_delay       = ${toString cfg.keyboard.repeatDelay},
         },
     })
   '';
 
-  # greetd's command: the log-on screen, else the text log-on into the
-  # default session.
-  greeter = pkgs.writeShellScript "shojiwm-desktop-greeter-or-text" ''
-    mark="$XDG_RUNTIME_DIR/shojiwm-desktop-greeter-launched"
+  textLogon = pkgs.writeShellScript "paravent-greeter-text-logon" ''
+    printf '\033[?25h'
+    sessionFile=${sessions}/${lib.escapeShellArg cfg.defaultSession}.desktop
+    session=
+    if [ -r "$sessionFile" ]; then
+      session=$(sed -n 's/^Exec=//p' "$sessionFile" | head -n 1)
+    fi
+    exec ${config.services.greetd.package}/bin/agreety --cmd "''${session:-$SHELL}"
+  '';
+
+  greeterOrText = pkgs.writeShellScript "paravent-greeter-or-text" ''
+    mark="$XDG_RUNTIME_DIR/${launchMark}"
     rm -f "$mark"
     # This compositor hosts only the login screen, not a desktop session.
     # Hide the console cursor between compositors. Restore it for agreety.
     printf '\033[?25l'
     # Hyprland writes its banner and log to its output: to the journal
-    # (journalctl -t shojiwm-desktop-greeter), not over the log-on screen's
+    # (journalctl -t paravent-greeter), not over the log-on screen's
     # terminal before it draws.
     HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 \
-      ${pkgs.systemd}/bin/systemd-cat -t shojiwm-desktop-greeter -- \
+      ${pkgs.systemd}/bin/systemd-cat -t paravent-greeter -- \
       ${pkgs.hyprland}/bin/start-hyprland -- --config ${hyprlandConfig}
     if [ -e "$mark" ]; then
       exit 0
     fi
-    printf '\033[?25h'
-    session=$(sed -n 's/^Exec=//p' ${sessions}/${lib.escapeShellArg cfg.defaultSession}.desktop | head -n 1)
-    exec ${pkgs.greetd}/bin/agreety --cmd "''${session:-$SHELL}"
+    exec ${textLogon}
   '';
+
+  # Only the greeter can signal a successful login. The worker receives two
+  # device descriptors, not membership in the video or tty groups.
+  loginTransition = {
+    tmpfiles.rules = ["f ${transitionPath} 0200 greeter - -"];
+    paths.paravent-login = {
+      wantedBy = ["multi-user.target"];
+      pathConfig.PathChanged = transitionPath;
+    };
+    services.paravent-login = {
+      description = "Show the login background until the desktop takes the display";
+      serviceConfig = {
+        ExecStart = "${login}/bin/paravent-login ${login}/share/wallpaper.png ${vt}";
+        OpenFile = ["/dev/tty${vt}:vt:read-only" "/dev/fb0:screen"];
+        DynamicUser = true;
+        PrivateDevices = true;
+        DeviceAllow = ["/dev/tty${vt} r" "/dev/fb0 rw"];
+        ProtectHome = true;
+        NoNewPrivileges = true;
+        RuntimeMaxSec = 35;
+        # A tty hangup invalidates the descriptor when the greeter signs out.
+        SuccessExitStatus = "75";
+        RestartForceExitStatus = "75";
+        RestartSec = 0;
+      };
+      unitConfig.ConditionPathExists = "/dev/fb0";
+    };
+  };
 in {
-  options.services.shojiwm-desktop-greeter = {
-    enable = lib.mkEnableOption "the Windows 7 log-on screen of shojiwm-desktop, through greetd";
+  options.services.paravent-greeter = {
+    enable = lib.mkEnableOption "the Paravent log-on screen through greetd";
 
     user = lib.mkOption {
       type = lib.types.str;
@@ -154,64 +191,43 @@ in {
       description = "The screens, as Hyprland's monitor rules. Empty: Hyprland's defaults.";
     };
 
-    keyboard = {
-      layout = lib.mkOption {
-        type = lib.types.str;
-        default = config.services.xserver.xkb.layout;
-        defaultText = lib.literalExpression "config.services.xserver.xkb.layout";
-      };
-      variant = lib.mkOption {
-        type = lib.types.str;
-        default = config.services.xserver.xkb.variant;
-        defaultText = lib.literalExpression "config.services.xserver.xkb.variant";
-      };
-      options = lib.mkOption {
-        type = lib.types.str;
-        default = config.services.xserver.xkb.options;
-        defaultText = lib.literalExpression "config.services.xserver.xkb.options";
-      };
-      # The log-on screen knows no user yet, so it cannot restore one's state:
-      # on, as most keyboards' number pads are used for digits.
-      numLock = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = "Whether Num Lock is on on the log-on screen.";
-      };
-    };
+    keyboard =
+      {
+        layout = lib.mkOption {
+          type = lib.types.str;
+          default = config.services.xserver.xkb.layout;
+          defaultText = lib.literalExpression "config.services.xserver.xkb.layout";
+          description = "XKB layout of the log-on screen.";
+        };
+        variant = lib.mkOption {
+          type = lib.types.str;
+          default = config.services.xserver.xkb.variant;
+          defaultText = lib.literalExpression "config.services.xserver.xkb.variant";
+          description = "XKB variant of the log-on screen.";
+        };
+        options = lib.mkOption {
+          type = lib.types.str;
+          default = config.services.xserver.xkb.options;
+          defaultText = lib.literalExpression "config.services.xserver.xkb.options";
+          description = "XKB options of the log-on screen.";
+        };
+        # The log-on screen knows no user yet, so it cannot restore one's state:
+        # on, as most keyboards' number pads are used for digits.
+        numLock = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = "Whether Num Lock is on on the log-on screen.";
+        };
+      }
+      // import ./greeter-key-repeat.nix {inherit lib;};
   };
 
   config = lib.mkIf cfg.enable {
-    # Only the greeter can signal a successful login. The worker receives two
-    # device descriptors, not membership in the video or tty groups.
-    systemd = {
-      tmpfiles.rules = ["f ${transition} 0200 greeter - -"];
-      paths.shojiwm-login = {
-        wantedBy = ["multi-user.target"];
-        pathConfig.PathChanged = transition;
-      };
-      services.shojiwm-login = {
-        description = "Show the login background until the desktop takes the display";
-        serviceConfig = {
-          ExecStart = "${login}/bin/shojiwm-login ${login}/share/wallpaper.png ${vt}";
-          OpenFile = ["/dev/tty${vt}:vt:read-only" "/dev/fb0:screen"];
-          DynamicUser = true;
-          PrivateDevices = true;
-          DeviceAllow = ["/dev/tty${vt} r" "/dev/fb0 rw"];
-          ProtectHome = true;
-          NoNewPrivileges = true;
-          RuntimeMaxSec = 35;
-          # A tty hangup invalidates the descriptor when the greeter signs out.
-          SuccessExitStatus = "75";
-          RestartForceExitStatus = "75";
-          RestartSec = 0;
-        };
-        unitConfig.ConditionPathExists = "/dev/fb0";
-      };
-    };
+    systemd = loginTransition;
 
     services.greetd = {
       enable = true;
-      settings.default_session.command = "${greeter}";
+      settings.default_session.command = "${greeterOrText}";
     };
 
     # The greeter keeps the last session chosen in its state folder

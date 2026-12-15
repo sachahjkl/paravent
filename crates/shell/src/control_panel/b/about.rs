@@ -127,7 +127,7 @@ pub fn page() -> Div {
                     div()
                         .flex()
                         .flex_col()
-                        .gap(6.0)
+                        .gap(6.0_f32)
                         .child(fact("Operating system", Facts::os))
                         .child(fact("Kernel", Facts::kernel)),
                 )
@@ -147,9 +147,11 @@ pub fn page() -> Div {
         .child(sub_heading("Computer name"))
         .child(fact("Computer name", Facts::computer_name))
         .child(sub_heading("This desktop"))
-        .child(info_row("Desktop", || "shojiwm-desktop".to_owned()))
+        .child(info_row("Desktop", || "Paravent".to_owned()))
         .child(info_row("Compositor", || "ShojiWM".to_owned()))
-        .child(info_row("Shell", || "shojiwm-shell (AntiWebUI)".to_owned()))
+        .child(info_row("Shell", || {
+            "paravent-shell (AntiWebUI)".to_owned()
+        }))
         .child(info_row("Launcher", || {
             "The Start menu's search (Super+Shift+D)".to_owned()
         }))
@@ -163,7 +165,7 @@ fn info_row(label: &'static str, value: impl Fn() -> String + 'static) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(
             div()
                 .flex_none()

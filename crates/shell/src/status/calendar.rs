@@ -354,7 +354,7 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(6.0)
+            .gap(6.0_f32)
             .children((!list.is_empty()).then(divider))
             .children(list.into_iter().map(world_clock_row).collect::<Vec<_>>())
     });
@@ -362,7 +362,7 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(6.0)
+            .gap(6.0_f32)
             .p(MARGIN)
             .child(
                 div()
@@ -392,7 +392,7 @@ fn arrow(way: Direction, on_click: impl Fn() + 'static) -> Div {
         .justify_center()
         .w(24.0)
         .h(22.0)
-        .border(1.0)
+        .border(1.0_f32)
         .interaction(ui)
         .on_click(move |_| on_click())
         .dyn_style(move |s| {
@@ -420,7 +420,7 @@ fn day_cell(d: Day, month: i32, today: Memo<(i32, i32)>, shown: Signal<i32>) -> 
         .flex_none()
         .w(CELL)
         .h(DAY_HEIGHT)
-        .p(1.0)
+        .p(1.0_f32)
         .on_click(move |_| {
             if !in_month {
                 shown.set(d.month);
@@ -434,7 +434,7 @@ fn day_cell(d: Day, month: i32, today: Memo<(i32, i32)>, shown: Signal<i32>) -> 
                 .flex()
                 .items_center()
                 .justify_center()
-                .border(1.0)
+                .border(1.0_f32)
                 .dyn_style(move |s| {
                     let c = scheme();
                     let s = s

@@ -19,7 +19,7 @@ pub(super) fn controls() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .child(
             row()
                 .child(img(|| asset("bluetooth.svg")).size(24.0))
@@ -29,7 +29,7 @@ pub(super) fn controls() -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(4.0)
+                .gap(4.0_f32)
                 .child(crate::control_panel::note(
                     "Right-click a desktop file and choose Send to → Bluetooth.",
                 ))
@@ -53,8 +53,8 @@ fn dialog(title: &'static str, name: String, detail: String, buttons: Div) -> Di
     div()
         .flex()
         .flex_col()
-        .p(18.0)
-        .gap(10.0)
+        .p(18.0_f32)
+        .gap(10.0_f32)
         .h_full()
         .child(
             row()
@@ -227,7 +227,7 @@ fn confirm(file: String, source: String, peer: String, label: String) {
             div()
                 .flex()
                 .flex_col()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .child(small_text(move || state.get(), || scheme().text))
                 .child(
                     row()

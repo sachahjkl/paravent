@@ -1,4 +1,4 @@
-# `nix run github:sachahjkl/shojiwm-desktop`: the whole desktop in a window
+# `nix run github:sachahjkl/paravent`: the whole desktop in a window
 # of the current Wayland or X11 session, with the packaged configuration.
 #
 # ShojiWM opens its nested (winit) backend when it is not given --tty. The
@@ -16,7 +16,7 @@
     desktopConfig = config.packages.config;
   in {
     packages.nested = pkgs.writeShellApplication {
-      name = "shojiwm-desktop-nested";
+      name = "paravent-nested";
       runtimeInputs = [pkgs.coreutils pkgs.dbus shojiwm shell];
       text = ''
         if [ -z "''${WAYLAND_DISPLAY:-}" ] && [ -z "''${DISPLAY:-}" ]; then
@@ -24,10 +24,12 @@
           exit 1
         fi
 
-        work="$(mktemp -d "''${TMPDIR:-/tmp}/shojiwm-desktop.XXXXXX")"
+        work="$(mktemp -d "''${TMPDIR:-/tmp}/paravent.XXXXXX")"
         trap 'rm -rf "$work"' EXIT
         export XDG_CONFIG_HOME="$work/config"
         export XDG_STATE_HOME="$work/state"
+        export XDG_CACHE_HOME="$work/cache"
+        export XDG_DATA_HOME="$work/data"
 
         # The configuration as `install` writes it. ShojiWM's init-config
         # then adds node_modules/shoji_wm; it keeps src, which has its
@@ -39,10 +41,10 @@
         chmod -R u+w "$config_dir"
         shojiwm-init-config >/dev/null
 
-        # What a running ShojiWM desktop puts in its session names that
+        # What a running Paravent desktop puts in its session names that
         # desktop's sockets, screens and keys, not this one's.
-        unset SHOJIWM_SOCKET SHOJIWM_DESKTOP_SOCKET SHOJIWM_DESKTOP_KEYS \
-          SHOJIWM_DESKTOP_OUTPUTS SHOJIWM_DESKTOP_PRIMARY_SCREEN SHOJIWM_SHELL_DIR \
+        unset SHOJIWM_SOCKET PARAVENT_SOCKET PARAVENT_KEYS \
+          PARAVENT_OUTPUTS PARAVENT_PRIMARY_SCREEN PARAVENT_SHELL_DIR \
           SHOJI_CONFIG SHOJI_RUNTIME_DIR SHOJI_DECORATION_RUNTIME
         # The variables of the session around it stay that session's.
         export SHOJI_PUBLISH_ACTIVATION_ENV=off
@@ -59,18 +61,18 @@
         unset DBUS_SESSION_BUS_ADDRESS
         # Under X11, winit opens Xlib and its extensions at run time (dlopen): they are not
         # linked, so they must be on the library path.
-        export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [libX11 libxcb libXcursor libXrandr libXi libxkbcommon])}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [libx11 libxcb libxcursor libxrandr libxi libxkbcommon])}''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
         dbus-run-session "''${bus_options[@]}" -- shoji_wm "$@"
       '';
       meta = {
-        description = "Run the shojiwm-desktop session in a window of the current session";
-        mainProgram = "shojiwm-desktop-nested";
+        description = "Try Paravent in a window";
+        mainProgram = "paravent-nested";
       };
     };
 
     apps.default = {
       type = "app";
-      program = "${config.packages.nested}/bin/shojiwm-desktop-nested";
+      program = "${config.packages.nested}/bin/paravent-nested";
     };
   };
 }

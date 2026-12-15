@@ -126,8 +126,15 @@ pub fn picture_chooser(
     div()
         .flex()
         .flex_col()
-        .gap(10.0)
-        .child(div().flex().flex_row().flex_wrap().gap(10.0).child(cells))
+        .gap(10.0_f32)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .gap(10.0_f32)
+                .child(cells),
+        )
         .child(
             div()
                 .min_w(0.0)
@@ -176,7 +183,7 @@ fn cell(
         .flex_none()
         .w(width)
         .h(height)
-        .border(1.0)
+        .border(1.0_f32)
         .interaction(ui)
         .on_click(move |_| on_chosen(path.clone()))
         .dyn_style(move |s| {
@@ -224,8 +231,8 @@ fn path_row(on_chosen: Rc<dyn Fn(String)>) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .px(6.0)
-        .border(1.0)
+        .px(6.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             s.rounded(field_radius())
@@ -256,7 +263,7 @@ fn path_row(on_chosen: Rc<dyn Fn(String)>) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
+        .gap(8.0_f32)
         .child(field)
         .child(cp_button("Use this", move || use_path()))
 }

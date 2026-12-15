@@ -1,8 +1,8 @@
 # nixosModules.default: the whole desktop session on NixOS. ShojiWM (its own
 # module, programs.shojiwm), the configuration in each user's
 # ~/.config/shojiwm, the shell, the GlobalShortcuts portal, the Aero icon
-# theme, the GTK themes of the two looks, and a "ShojiWM (UWSM)" session. The log-on screen is
-# services.shojiwm-desktop-greeter (nix/greeter.nix), imported here.
+# theme, the GTK themes of the two looks, and the Paravent session. The log-on screen is
+# services.paravent-greeter (nix/greeter.nix), imported here.
 {
   inputs,
   self,
@@ -10,7 +10,7 @@
   ...
 }: {
   flake.nixosModules.default = {
-    key = "shojiwm-desktop#nixosModules.default";
+    key = "paravent#nixosModules.default";
     imports = [
       inputs.shojiwm.nixosModules.default
       self.nixosModules.greeter
@@ -20,7 +20,7 @@
         pkgs,
         ...
       }: let
-        cfg = config.services.shojiwm-desktop;
+        cfg = config.services.paravent;
         packages = withSystem pkgs.stdenv.hostPlatform.system (perSystem: perSystem.config.packages);
 
         # A checkout is linked as is: its files change without a rebuild.
@@ -49,8 +49,8 @@
             ' ${package}/etc/xdg/autostart/${name}.desktop > "$out"
           '';
       in {
-        options.services.shojiwm-desktop = {
-          enable = lib.mkEnableOption "the shojiwm-desktop session: ShojiWM with the desktop's configuration, shell and portal";
+        options.services.paravent = {
+          enable = lib.mkEnableOption "the Paravent desktop session";
 
           users = lib.mkOption {
             type = lib.types.listOf lib.types.str;
@@ -68,9 +68,9 @@
           checkout = lib.mkOption {
             type = lib.types.nullOr lib.types.str;
             default = null;
-            example = "/home/alice/Projects/shojiwm-desktop";
+            example = "/home/alice/Projects/paravent";
             description = ''
-              Path of a shojiwm-desktop checkout. If set, ~/.config/shojiwm
+              Path of a Paravent checkout. If set, ~/.config/shojiwm
               links to this checkout instead of the packaged configuration.
             '';
           };
@@ -160,14 +160,14 @@
             package = lib.mkOption {
               type = lib.types.nullOr lib.types.package;
               default = packages.gtk-theme;
-              defaultText = lib.literalMD "shojiwm-desktop's `packages.gtk-theme` (Kernel, Kernel-dark, Aero, Aero-dark)";
+              defaultText = lib.literalMD "Paravent's `packages.gtk-theme` (Kernel, Kernel-dark, Aero, Aero-dark)";
               description = "The package of the GTK themes, installed with the session; null for none, for themes installed otherwise.";
             };
 
             name = lib.mkOption {
               type = themeName;
               default = cfg.gtkTheme.kernel.darkName;
-              defaultText = lib.literalExpression "config.services.shojiwm-desktop.gtkTheme.kernel.darkName";
+              defaultText = lib.literalExpression "config.services.paravent.gtkTheme.kernel.darkName";
               description = ''
                 The GTK theme the session's dconf profile chooses (the
                 desktop starts in the Kernel look). A value in the user's
@@ -202,12 +202,12 @@
             type = lib.types.attrsOf lib.types.str;
             default = {};
             example = {
-              SHOJIWM_DESKTOP_TERMINAL = "uwsm app -- kitty";
-              SHOJIWM_DESKTOP_OUTPUTS = "DP-2,2560x1440@180,0x0,1.25";
+              PARAVENT_TERMINAL = "uwsm app -- kitty";
+              PARAVENT_OUTPUTS = "DP-2,2560x1440@180,0x0,1.25";
             };
             description = ''
               The session's environment, written to uwsm's env file for
-              ShojiWM: SHOJIWM_DESKTOP_* (see "Changing it" in the README),
+              Paravent: PARAVENT_* (see "Changing it" in the README),
               XKB_DEFAULT_*, and any other variable. An empty value is left
               out. The XKB variables default to services.xserver.xkb, and
               DCONF_PROFILE to the session's profile.
@@ -226,7 +226,7 @@
               };
             };
 
-            # The "ShojiWM (UWSM)" session below.
+            # The Paravent session below.
             uwsm.enable = true;
 
             # The session's dconf profile: the same user database as the other
@@ -237,7 +237,7 @@
             # first, in every session.
             dconf = {
               enable = true;
-              profiles.shojiwm = {
+              profiles.paravent = {
                 enableUserDb = true;
                 databases =
                   [
@@ -259,20 +259,20 @@
 
           services = {
             udisks2.enable = lib.mkDefault true;
-            shojiwm-desktop.environment = lib.mapAttrs (_: lib.mkDefault) {
+            paravent.environment = lib.mapAttrs (_: lib.mkDefault) {
               # ShojiWM sets no keymap; libxkbcommon then reads these.
               XKB_DEFAULT_LAYOUT = config.services.xserver.xkb.layout;
               XKB_DEFAULT_VARIANT = config.services.xserver.xkb.variant;
               XKB_DEFAULT_OPTIONS = config.services.xserver.xkb.options;
               # The dconf profile below: the Aero icon theme in this session.
-              DCONF_PROFILE = "shojiwm";
-              SHOJIWM_DESKTOP_TASK_MANAGER = cfg.programs.taskManager.command;
-              SHOJIWM_DESKTOP_SYSTEM_MONITOR = cfg.programs.systemMonitor.command;
-              SHOJIWM_DESKTOP_FILE_MANAGER = cfg.programs.fileManager.command;
-              SHOJIWM_DESKTOP_CLIPBOARD = cfg.programs.clipboard.command;
+              DCONF_PROFILE = "paravent";
+              PARAVENT_TASK_MANAGER = cfg.programs.taskManager.command;
+              PARAVENT_SYSTEM_MONITOR = cfg.programs.systemMonitor.command;
+              PARAVENT_FILE_MANAGER = cfg.programs.fileManager.command;
+              PARAVENT_CLIPBOARD = cfg.programs.clipboard.command;
               # The GTK themes of each look, for shell/gtk-switch.sh; "none":
               # it moves any theme to its own light or dark variant only.
-              SHOJIWM_DESKTOP_GTK_THEMES =
+              PARAVENT_GTK_THEMES =
                 if cfg.gtkTheme.enable
                 then
                   lib.concatMapStringsSep " " (look: "${look}:${cfg.gtkTheme.${look}.lightName}:${cfg.gtkTheme.${look}.darkName}")
@@ -283,20 +283,21 @@
               # portal is a user service, with systemd's PATH.
               SHOJIWM_PORTAL_PICKER = "${lib.getExe packages.shell} pick-source";
               # src/index.tsx gives it to the compositor's keyboard config.
-              SHOJIWM_DESKTOP_NUM_LOCK = cfg.numLock;
+              PARAVENT_NUM_LOCK = cfg.numLock;
               QT_QPA_PLATFORMTHEME = lib.optionalString cfg.qt.enable "gtk3";
               QT_STYLE_OVERRIDE = lib.optionalString cfg.qt.enable "Fusion";
               # "none": the compositor binds no Print Screen key (src/index.tsx).
-              SHOJIWM_DESKTOP_SCREENSHOT =
+              PARAVENT_SCREENSHOT =
                 if cfg.programs.screenCapture.command == ""
                 then "none"
                 else cfg.programs.screenCapture.command;
             };
 
             # One account: it is the one the log-on screen logs on.
-            shojiwm-desktop-greeter.user = lib.mkIf (lib.length cfg.users == 1) (lib.mkDefault (lib.head cfg.users));
+            paravent-greeter.user = lib.mkIf (lib.length cfg.users == 1) (lib.mkDefault (lib.head cfg.users));
 
-            # The "ShojiWM (UWSM)" session. uwsm stops graphical-session.target
+            # The Paravent session. Keep its file name for the display manager
+            # and the greeter's saved session. uwsm stops graphical-session.target
             # when the compositor exits or crashes. The plain "ShojiWM" session
             # leaves it active after a crash, and uwsm then refuses to start
             # another compositor. ShojiWM puts WAYLAND_DISPLAY into the systemd
@@ -309,8 +310,8 @@
             displayManager.sessionPackages = [
               ((pkgs.writeTextDir "share/wayland-sessions/shojiwm-uwsm.desktop" ''
                   [Desktop Entry]
-                  Name=ShojiWM (UWSM)
-                  Comment=ShojiWM managed by UWSM
+                  Name=Paravent
+                  Comment=A complete desktop environment
                   Exec=${lib.getExe config.programs.uwsm.package} start -e -D ShojiWM shojiwm.desktop
                   DesktopNames=ShojiWM;X-NIXOS-SYSTEMD-AWARE
                   Type=Application
@@ -379,14 +380,14 @@
               ++ lib.filter (package: package != null) (map (role: role.package) (lib.attrValues cfg.programs));
           };
 
-          # The GlobalShortcuts portal of shojiwm-desktop: programs such as
+          # The GlobalShortcuts portal of Paravent: programs such as
           # Hex bind their keys through it. ShojiWM's own portal has only
           # ScreenCast. The name is the desktop's in lowercase:
           # xdg-desktop-portal reads shojiwm-portals.conf, where ShojiWM's
           # module puts its own choices.
           xdg.portal = {
             extraPortals = [packages.portal];
-            config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = ["shojiwm-desktop"];
+            config.shojiwm."org.freedesktop.impl.portal.GlobalShortcuts" = ["paravent"];
           };
 
           systemd = {
@@ -418,8 +419,8 @@
               # after it), it is started again if it runs.
               services =
                 {
-                  portal-for-shojiwm = {
-                    description = "xdg-desktop-portal again with the ShojiWM session's variables";
+                  paravent-portal-refresh = {
+                    description = "Refresh xdg-desktop-portal with Paravent's session variables";
                     wantedBy = ["wayland-session@shojiwm.desktop.target"];
                     after = ["wayland-wm@shojiwm.desktop.service"];
                     before = ["graphical-session.target" "wayland-session@shojiwm.desktop.target"];
@@ -433,8 +434,8 @@
                 # session (programs.<role>.background), in this session only: the
                 # user manager starts graphical-session.target for the others too.
                 // lib.mapAttrs' (name: role:
-                  lib.nameValuePair "shojiwm-desktop-${name}" {
-                    description = "The ShojiWM desktop's ${name} program (${role.background})";
+                  lib.nameValuePair "paravent-${name}" {
+                    description = "Paravent's ${name} program (${role.background})";
                     wantedBy = ["graphical-session.target"];
                     partOf = ["graphical-session.target"];
                     after = ["graphical-session.target"];

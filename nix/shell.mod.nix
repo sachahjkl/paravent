@@ -16,7 +16,7 @@
     # they are on its library path. The programs it runs (dconf, gio, setsid,
     # xdg-open) come after the system's.
     packages.shell = pkgs.rustPlatform.buildRustPackage {
-      pname = "shojiwm-shell";
+      pname = "paravent-shell";
       inherit version;
       src = lib.fileset.toSource {
         root = ../crates/shell;
@@ -33,15 +33,15 @@
       nativeBuildInputs = [pkgs.pkg-config pkgs.makeWrapper];
       buildInputs = project.shellLibraries pkgs;
       postFixup = ''
-        wrapProgram "$out/bin/shojiwm-shell" \
+        wrapProgram "$out/bin/paravent-shell" \
           --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath (project.shellRuntime pkgs)} \
           --suffix PATH : ${lib.makeBinPath [pkgs.dconf pkgs.glib pkgs.util-linux pkgs.xdg-utils]}
       '';
       meta =
         project.meta
         // {
-          description = "The desktop shell of shojiwm-desktop, on AntiWebUI";
-          mainProgram = "shojiwm-shell";
+          description = "The desktop shell of Paravent";
+          mainProgram = "paravent-shell";
         };
     };
 
@@ -51,7 +51,7 @@
 
       # The shell's Rust: clippy without warnings, and rustfmt's layout.
       shell-lint = config.packages.shell.overrideAttrs (old: {
-        pname = "shojiwm-shell-lint";
+        pname = "paravent-shell-lint";
         nativeBuildInputs = old.nativeBuildInputs ++ [pkgs.clippy pkgs.rustfmt];
         buildPhase = ''
           runHook preBuild

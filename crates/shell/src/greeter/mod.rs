@@ -1,4 +1,4 @@
-//! The log-on screen, run as `shojiwm-shell greeter` by greetd, inside a compositor that greetd
+//! The log-on screen, run as `paravent-shell greeter` by greetd, inside a compositor that greetd
 //! starts (QML `greeter.qml`, `GreeterState`, `SessionPicker`). It shows the lock screen's
 //! picture, clock, account and password field on the main screen, black on the others, and the
 //! session to log on to in the bottom-left corner. greetd checks the password and starts the
@@ -6,10 +6,10 @@
 //!
 //! It logs one account on. The system sets (the nixconfig module that starts greetd):
 //!
-//! - `SHOJIWM_GREETER_USER`: the account to log on;
-//! - `SHOJIWM_GREETER_SESSIONS`: the folder of the sessions' .desktop files
+//! - `PARAVENT_GREETER_USER`: the account to log on;
+//! - `PARAVENT_GREETER_SESSIONS`: the folder of the sessions' .desktop files
 //!   (`share/wayland-sessions`);
-//! - `SHOJIWM_GREETER_DEFAULT_SESSION`: the session chosen the first time, by file name
+//! - `PARAVENT_GREETER_DEFAULT_SESSION`: the session chosen the first time, by file name
 //!   without `.desktop`. Then the last one used is chosen (kept in `last-session` of the state
 //!   folder).
 //!
@@ -44,7 +44,7 @@ const PICKER_FILL_HOT: Color = rgba(0xffffff40);
 const PICKER_BORDER: Color = rgba(0xffffff59);
 const PICKER_BORDER_HOT: Color = rgba(0xffffff99);
 
-/// A session of `SHOJIWM_GREETER_SESSIONS`.
+/// A session of `PARAVENT_GREETER_SESSIONS`.
 #[derive(Clone, Debug, PartialEq)]
 struct Session {
     /// The file name without `.desktop`.
@@ -85,17 +85,17 @@ static LAUNCHED: AtomicBool = AtomicBool::new(false);
 
 /// The account to log on.
 fn user() -> String {
-    std::env::var("SHOJIWM_GREETER_USER").unwrap_or_default()
+    std::env::var("PARAVENT_GREETER_USER").unwrap_or_default()
 }
 
-/// `$XDG_STATE_HOME/shojiwm-desktop/last-session`.
+/// `$XDG_STATE_HOME/paravent/last-session`.
 fn last_session_file() -> PathBuf {
     state_dir().join("last-session")
 }
 
-/// Every .desktop file of `SHOJIWM_GREETER_SESSIONS` that is shown and has a command, by name.
+/// Every .desktop file of `PARAVENT_GREETER_SESSIONS` that is shown and has a command, by name.
 fn read_sessions() -> Vec<Session> {
-    let Some(dir) = std::env::var_os("SHOJIWM_GREETER_SESSIONS") else {
+    let Some(dir) = std::env::var_os("PARAVENT_GREETER_SESSIONS") else {
         return Vec::new();
     };
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -164,7 +164,7 @@ impl Greeter {
             let chosen = std::fs::read_to_string(file)
                 .map(|text| text.trim().to_owned())
                 .unwrap_or_else(|_| {
-                    std::env::var("SHOJIWM_GREETER_DEFAULT_SESSION").unwrap_or_default()
+                    std::env::var("PARAVENT_GREETER_DEFAULT_SESSION").unwrap_or_default()
                 });
             (read_sessions(), chosen)
         })
@@ -392,10 +392,10 @@ fn session_picker(greeter: Greeter) -> Div {
                 .flex_row()
                 .items_center()
                 .h(28.0)
-                .pl(11.0)
-                .pr(9.0)
-                .gap(12.0)
-                .border(1.0)
+                .pl(11.0_f32)
+                .pr(9.0_f32)
+                .gap(12.0_f32)
+                .border(1.0_f32)
                 .select_none()
                 .interaction(ui)
                 .access(|a| a.role(Role::Button))
@@ -462,14 +462,14 @@ pub fn run() -> Result<(), String> {
     // The greeter's account has no settings of its own: the defaults, never written.
     crate::settings::never_save();
     let result = Shell::new()
-        .namespace("shojiwm-desktop-greeter")
-        .app_id("shojiwm-shell-greeter")
+        .namespace("paravent-greeter")
+        .app_id("paravent-shell-greeter")
         .run(|| {
             let greeter = Greeter::new();
             GREETER.with(|g| g.set(Some(greeter)));
             match Greetd::connect(on_response) {
                 Ok(greetd) => GREETD.with(|g| *g.borrow_mut() = Some(greetd)),
-                Err(e) => eprintln!("shojiwm-shell greeter: {e}"),
+                Err(e) => eprintln!("paravent-shell greeter: {e}"),
             }
             let login = user();
             let name = full_name(&login);
@@ -487,7 +487,7 @@ pub fn run() -> Result<(), String> {
                         .layer(Layer::Overlay)
                         .anchor(Anchor::ALL)
                         .exclusive(Exclusive::Ignore)
-                        .namespace("shojiwm-desktop-greeter"),
+                        .namespace("paravent-greeter"),
                     move || surface(primary, greeter, account),
                 );
                 // The keyboard goes to the main screen's password field alone.

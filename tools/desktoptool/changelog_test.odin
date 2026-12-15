@@ -3,8 +3,8 @@ package desktoptool
 import "core:strings"
 import "core:testing"
 
-CARGO_SAMPLE :: "[package]\nname = \"shojiwm-shell\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nfoo = { version = \"9.9.9\" }\n"
-LOCK_SAMPLE :: "[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\n\n[[package]]\nname = \"shojiwm-shell\"\nversion = \"0.1.0\"\ndependencies = [\n \"serde\",\n]\n\n[[package]]\nname = \"zed\"\nversion = \"2.0.0\"\n"
+CARGO_SAMPLE :: "[package]\nname = \"paravent-shell\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\nfoo = { version = \"9.9.9\" }\n"
+LOCK_SAMPLE :: "[[package]]\nname = \"serde\"\nversion = \"1.0.0\"\n\n[[package]]\nname = \"paravent-shell\"\nversion = \"0.1.0\"\ndependencies = [\n \"serde\",\n]\n\n[[package]]\nname = \"zed\"\nversion = \"2.0.0\"\n"
 FLAKE_SAMPLE :: "{\n  outputs = {self}: let\n    odinVersion = \"dev-2026-11\";\n    version = \"0.1.0\";\n  in {\n    inherit version;\n    other = { version = \"3.0.0\"; };\n  };\n}\n"
 
 @(test)
@@ -18,11 +18,11 @@ the_versions_are_read :: proc(t: ^testing.T) {
 prepare_writes_the_version_in_the_three_files :: proc(t: ^testing.T) {
 	cargo, ok := with_version_in(CARGO_SAMPLE, "0.2.0", cargo_version_line)
 	testing.expect(t, ok)
-	testing.expect_value(t, cargo, "[package]\nname = \"shojiwm-shell\"\nversion = \"0.2.0\"\nedition = \"2024\"\n\n[dependencies]\nfoo = { version = \"9.9.9\" }\n")
+	testing.expect_value(t, cargo, "[package]\nname = \"paravent-shell\"\nversion = \"0.2.0\"\nedition = \"2024\"\n\n[dependencies]\nfoo = { version = \"9.9.9\" }\n")
 	lock: string
 	lock, ok = with_version_in(LOCK_SAMPLE, "0.2.0", lock_version_line)
 	testing.expect(t, ok)
-	testing.expect(t, strings.contains(lock, "name = \"shojiwm-shell\"\nversion = \"0.2.0\"\n"), "the shell's entry")
+	testing.expect(t, strings.contains(lock, "name = \"paravent-shell\"\nversion = \"0.2.0\"\n"), "the shell's entry")
 	testing.expect(t, strings.contains(lock, "name = \"serde\"\nversion = \"1.0.0\"\n"), "not the entry before")
 	testing.expect(t, strings.contains(lock, "name = \"zed\"\nversion = \"2.0.0\"\n"), "not the entry after")
 	flake: string

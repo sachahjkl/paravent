@@ -355,7 +355,7 @@ fn panel() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(
             img(move || {
                 let picture = match primary() {
@@ -406,7 +406,7 @@ fn panel() -> Div {
             true,
             move || set_wifi(!untrack(|| wifi_on.get())),
         ));
-    let list = div().flex().flex_col().gap(1.0).child(for_each(
+    let list = div().flex().flex_col().gap(1.0_f32).child(for_each(
         || network().access_points(),
         |ap: &AccessPoint| ap.ssid.clone(),
         move |ap: AccessPoint| network_row(state, ap.ssid),
@@ -414,7 +414,7 @@ fn panel() -> Div {
     let wireless = div()
         .flex()
         .flex_col()
-        .gap(8.0)
+        .gap(8.0_f32)
         .child(divider())
         .child(wireless_heading)
         .child(
@@ -436,9 +436,9 @@ fn panel() -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(8.0)
-                .p(10.0)
-                .pb(14.0)
+                .gap(8.0_f32)
+                .p(10.0_f32)
+                .pb(14.0_f32)
                 .child(section_title("Currently connected to:"))
                 .child(current)
                 .child(show(
@@ -486,9 +486,9 @@ fn network_row(state: PanelState, ssid: String) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0)
+        .gap(6.0_f32)
         .h(30.0)
-        .px(8.0)
+        .px(8.0_f32)
         .child(
             one_line(
                 body_text(ssid.clone(), || scheme().text).dyn_style(move |s| {
@@ -533,8 +533,8 @@ fn network_row(state: PanelState, ssid: String) -> Div {
         .flex_row()
         .items_center()
         .h(24.0)
-        .px(4.0)
-        .border(1.0)
+        .px(4.0_f32)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             let s = s
@@ -592,9 +592,9 @@ fn network_row(state: PanelState, ssid: String) -> Div {
     let details = div()
         .flex()
         .flex_col()
-        .gap(6.0)
-        .px(8.0)
-        .pb(8.0)
+        .gap(6.0_f32)
+        .px(8.0_f32)
+        .pb(8.0_f32)
         .dyn_style(move |s| if unfolded.get() { s } else { s.hidden() })
         .child(what)
         .child(key_field)

@@ -170,7 +170,7 @@ fn place_column(menu: Menu) -> Div {
         .top(0.0)
         .flex()
         .flex_col()
-        .gap(2.0)
+        .gap(2.0_f32)
         .dyn_style(|s| {
             let t = theme();
             s.p(t.menu_padding)
@@ -289,7 +289,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
     let band = div()
         .absolute()
         .inset(0.0)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(BAND_RIM)
         .fill(move || {
             let f = if ui.pressed() {
@@ -309,7 +309,7 @@ fn place_row(label: impl IntoTextSource, on_hover: impl Fn(bool) + 'static) -> D
             div()
                 .absolute()
                 .inset(-2.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .border_color(BAND_OUTLINE)
                 .dyn_style(|s| s.rounded(corner(item_radius() + 1.0))),
         );
@@ -424,7 +424,7 @@ fn jump_list(menu: Menu) -> Div {
             rows.push(crate::ui::section_title("Recent"));
             rows.extend(recent.into_iter().map(|f| file_row(f, false)));
         }
-        div().flex().flex_col().gap(1.0).children(rows)
+        div().flex().flex_col().gap(1.0_f32).children(rows)
     });
     div()
         .absolute()

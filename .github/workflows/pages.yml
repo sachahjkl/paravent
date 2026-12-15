@@ -1,7 +1,7 @@
 # Publishes site/ to GitHub Pages, with CHANGELOG.md as changelog.md (read by changelog/index.html), the logo and the screenshots of assets/site beside it:
 # assets/site/*.avif and *.webp in shots/, the Kernel captures in shots/kernel/, the close-ups in shots/details/.
 # The pictures are the branch site-shots, checked out at assets/site.
-# Pages use the "GitHub Actions" source (set once: gh api -X POST repos/sachahjkl/shojiwm-desktop/pages -f build_type=workflow).
+# Pages use the "GitHub Actions" source (set once: gh api -X POST repos/sachahjkl/paravent/pages -f build_type=workflow).
 name: Pages
 
 on:

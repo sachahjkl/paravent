@@ -203,12 +203,15 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
         .flex()
         .flex_col()
         .items_center()
-        .gap(2.0)
+        .gap(2.0_f32)
         .dyn_style(move |s| s.mb((height.get() * 0.06).round()))
         .child(
-            shadow_text(time_text).dyn_style(|s| s.text_size(76.0).font_weight(FontWeight::LIGHT)),
+            shadow_text(time_text)
+                .dyn_style(|s| s.text_size(76.0_f32).font_weight(FontWeight::LIGHT)),
         )
-        .child(shadow_text(|| local_time(Every::Minute).format("%A, %B %-d, %Y")).text_size(20.0));
+        .child(
+            shadow_text(|| local_time(Every::Minute).format("%A, %B %-d, %Y")).text_size(20.0_f32),
+        );
 
     // ----- the password field and its round arrow ----------------------------------------------
     let entry = div()
@@ -217,7 +220,7 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(4.0)
+        .gap(4.0_f32)
         .dyn_style(move |s| if showing_error.get() { s.hidden() } else { s })
         .child(password_field(auth, field))
         .child(go_button(auth));
@@ -234,14 +237,14 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
         .flex()
         .flex_col()
         .items_center()
-        .gap(16.0)
+        .gap(16.0_f32)
         .dyn_style(move |s| if showing_error.get() { s } else { s.hidden() })
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(10.0)
+                .gap(10.0_f32)
                 .child(img(asset("error-shield.svg")).flex_none().size(24.0))
                 .child(
                     shadow_text(move || auth.message.get())
@@ -276,7 +279,7 @@ pub fn logon_screen(auth: Auth, account: Account) -> Div {
                 .flex()
                 .flex_col()
                 .items_center()
-                .child(shadow_text(move || name()).mt(14.0).text_size(22.0))
+                .child(shadow_text(move || name()).mt(14.0).text_size(22.0_f32))
                 .child(entry)
                 .child(welcome)
                 .child(error),
@@ -356,7 +359,7 @@ fn password_field(auth: Auth, field: NodeRef) -> Div {
         .flex_none()
         .w(225.0)
         .h(26.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let d = shade();
             let border = if ui.focused() {
@@ -389,7 +392,7 @@ fn password_field(auth: Auth, field: NodeRef) -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .px(6.0)
+                .px(6.0_f32)
                 .flex()
                 .items_center()
                 .whitespace_nowrap()
@@ -419,7 +422,7 @@ fn password_field(auth: Auth, field: NodeRef) -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .px(6.0)
+                .px(6.0_f32)
                 .flex()
                 .items_center()
                 // The answer to a question PAM wants to see is typed in the clear: the input
@@ -444,8 +447,8 @@ fn password_input(auth: Auth, field: NodeRef, ui: Interaction, echo: bool) -> Te
         .node_ref(field)
         .interaction(ui)
         .w_full()
-        .p(0.0)
-        .border(0.0)
+        .p(0.0_f32)
+        .border(0.0_f32)
         .bg(Color::TRANSPARENT)
         .disabled(move || auth.busy.get())
         .on_submit(move |_| auth.submit())
@@ -484,7 +487,7 @@ fn go_button(auth: Auth) -> Div {
                 asset(&format!("arrow-bead{dark}{hot}.svg"))
             })
             .size(32.0)
-            .dyn_style(move |s| s.opacity(if ui.pressed() { 0.8 } else { 1.0 })),
+            .dyn_style(move |s| s.opacity(if ui.pressed() { 0.8 } else { 1.0_f32 })),
         )
 }
 
@@ -500,7 +503,7 @@ pub fn blank_screen(auth: Auth) -> Div {
             .node_ref(field)
             .w(1.0)
             .h(1.0)
-            .opacity(0.0)
+            .opacity(0.0_f32)
             .on_submit(move |_| auth.submit())
             .on_key_down(move |e| {
                 if matches!(e.key, Key::Named(NamedKey::Escape)) {

@@ -11,8 +11,8 @@
 #   tools/dev.sh            # start the nested session
 #   shoji_wm -r             # reload src/ (from another terminal)
 #
-# The shell is the installed shojiwm-shell; after `cargo build` in crates/shell,
-# run crates/shell/target/debug/shojiwm-shell in the nested session instead.
+# The shell is the installed paravent-shell; after `cargo build` in crates/shell,
+# run crates/shell/target/debug/paravent-shell in the nested session instead.
 set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

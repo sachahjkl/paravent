@@ -377,7 +377,7 @@ function setUpToc() {
 // file uses (Keep a Changelog) and builds every node with createElement and textContent: the
 // file's text never goes through innerHTML.
 
-const CHANGELOG_ON_GITHUB = "https://github.com/sachahjkl/shojiwm-desktop/blob/main/CHANGELOG.md";
+const CHANGELOG_ON_GITHUB = "https://github.com/sachahjkl/paravent/blob/main/CHANGELOG.md";
 
 // The sections of Keep a Changelog; each one gets its own tag colour.
 const CHANGE_KINDS = ["added", "changed", "deprecated", "removed", "fixed", "security"];

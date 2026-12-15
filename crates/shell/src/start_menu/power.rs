@@ -53,7 +53,7 @@ fn power_part(
         .absolute()
         .top(0.0)
         .bottom(0.0)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(GLASS_OUTLINE)
         .fill(move || {
             let f = if pressed_fill() {
@@ -74,17 +74,23 @@ fn power_part(
             }
         })
         // The light rim inside the outline, all round.
-        .child(div().absolute().inset(0.0).border(1.0).dyn_style(move |s| {
-            let rim = if pressed_rim() {
-                RIM_PRESSED
-            } else if hot_rim() {
-                RIM_HOT
-            } else {
-                RIM_REST
-            };
-            s.rounded(corner((button_radius() - 1.0).max(0.0)))
-                .border_color(rim)
-        }));
+        .child(
+            div()
+                .absolute()
+                .inset(0.0)
+                .border(1.0_f32)
+                .dyn_style(move |s| {
+                    let rim = if pressed_rim() {
+                        RIM_PRESSED
+                    } else if hot_rim() {
+                        RIM_HOT
+                    } else {
+                        RIM_REST
+                    };
+                    s.rounded(corner((button_radius() - 1.0).max(0.0)))
+                        .border_color(rim)
+                }),
+        );
     let part = div()
         .relative()
         .flex_none()
@@ -175,7 +181,7 @@ pub(super) fn power_button() -> Div {
     .child(
         div()
             .relative()
-            .text_size(7.0)
+            .text_size(7.0_f32)
             .text_color(ARROW)
             .child(glyph::arrow(Direction::Right, 7.0)),
     )

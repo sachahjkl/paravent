@@ -3,12 +3,15 @@
 # `shojiwm` input: the compositor the flake ships.
 {
   inputs,
+  lib,
   project,
   ...
 }: {
-  perSystem = {pkgs, ...}: {
+  perSystem = {pkgs, ...}: let
+    keyRepeat = import ./greeter-key-repeat.nix {inherit lib;};
+  in {
     checks.typecheck =
-      pkgs.runCommand "shojiwm-desktop-typecheck" {
+      pkgs.runCommand "paravent-typecheck" {
         nativeBuildInputs = [pkgs.typescript];
       } ''
         cp -R ${project.configSource}/src ./src
@@ -16,6 +19,8 @@
         mkdir -p node_modules
         ln -s ${inputs.shojiwm}/packages/shoji_wm node_modules/shoji_wm
         tsc -p tsconfig.json
+        grep -Fx 'const REPEAT_RATE = ${toString keyRepeat.repeatRate.default};' src/input.ts
+        grep -Fx 'const REPEAT_DELAY = ${toString keyRepeat.repeatDelay.default};' src/input.ts
         touch "$out"
       '';
   };

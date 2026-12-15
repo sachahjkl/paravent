@@ -28,7 +28,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 /// The MIME type of a notification-area icon being dragged: its item id.
-pub const TRAY_MIME: &str = "application/x-shojiwm-desktop-tray-item";
+pub const TRAY_MIME: &str = "application/x-paravent-tray-item";
 
 /// The source layer can close after a local drop, before the platform reports its end.
 #[derive(Clone)]
@@ -372,7 +372,7 @@ fn arrow(bar: Bar, state: Memo<Arrow>) -> Div {
                 .dyn_style(move |s| {
                     let lit = ui.hovered() || open.get() || (over.get() && dragging_icon());
                     s.rounded(item_radius())
-                        .opacity(if lit { 1.0 } else { 0.0 })
+                        .opacity(if lit { 1.0 } else { 0.0_f32 })
                         .transition(Transition::ms(motion(theme().fade)))
                 }),
         )
@@ -514,7 +514,7 @@ pub(super) fn follow_overflow(bar: Bar) {
                     .fit_content()
                     .margin(overflow_margin(&bar, width.get_untracked()))
                     .output(&bar.output)
-                    .namespace("shojiwm-desktop-tray-overflow");
+                    .namespace("paravent-tray-overflow");
                 let shown = bar.clone();
                 *handle.borrow_mut() =
                     Some(open_layer(options, move || overflow(shown, hidden, width)));
@@ -791,7 +791,7 @@ fn tray_icon(bar: Bar, item: TrayItem, in_taskbar: bool) -> Div {
                     };
                     s.rounded(item_radius())
                         .bg(band)
-                        .opacity(if ui.hovered() { 1.0 } else { 0.0 })
+                        .opacity(if ui.hovered() { 1.0 } else { 0.0_f32 })
                         .transition(Transition::ms(motion(theme().fade)))
                 }),
         )

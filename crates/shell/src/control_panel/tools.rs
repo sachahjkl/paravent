@@ -7,7 +7,7 @@ use std::rc::Rc;
 const BLUE: Color = rgb(0x398bd4);
 const GREEN: Color = rgb(0x2da77b);
 fn panel() -> Div {
-    column().border(1.0).p(12.0).dyn_style(|s| {
+    column().border(1.0_f32).p(12.0_f32).dyn_style(|s| {
         s.rounded(item_radius())
             .border_color(scheme().menu_divider)
             .bg(scheme().field)
@@ -18,7 +18,7 @@ fn line() -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
+        .gap(8.0_f32)
         .self_stretch()
 }
 fn title(label: impl IntoTextSource, size: f32) -> Div {
@@ -38,9 +38,9 @@ fn chip(
         .flex()
         .items_center()
         .justify_center()
-        .px(7.0)
+        .px(7.0_f32)
         .h(27.0)
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .focusable()
         .interaction(ui)
@@ -51,7 +51,7 @@ fn chip(
             let on = active();
             s.rounded(item_radius())
                 .font_family(font())
-                .text_size(13.0)
+                .text_size(13.0_f32)
                 .text_color(if on { c.link2 } else { c.text })
                 .bg(if on {
                     c.selection
@@ -75,7 +75,7 @@ fn bar(fraction: f32, tint: Color) -> Div {
         .flex_row()
         .w_full()
         .h(5.0)
-        .rounded(2.0)
+        .rounded(2.0_f32)
         .overflow_clip()
         .dyn_style(|s| s.bg(scheme().menu_divider))
         .child(div().w(0.0).h(5.0).flex_grow(f).bg(tint))
@@ -83,7 +83,7 @@ fn bar(fraction: f32, tint: Color) -> Div {
 }
 fn usage(label: String, fraction: f32, tint: Color) -> Div {
     column()
-        .gap(3.0)
+        .gap(3.0_f32)
         .justify_center()
         .child(title(label, 12.0))
         .child(bar(fraction, tint))
@@ -128,14 +128,14 @@ struct Item {
     action: Action,
 }
 fn column() -> Div {
-    div().flex().flex_col().gap(9.0).self_stretch()
+    div().flex().flex_col().gap(9.0_f32).self_stretch()
 }
 fn row() -> Div {
     div()
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
+        .gap(8.0_f32)
         .flex_wrap()
         .self_stretch()
 }
@@ -192,9 +192,9 @@ fn folder(tool: Tool) -> io::Result<PathBuf> {
         .or_else(|| crate::settings::home().map(|h| h.join(".local/share")))
         .ok_or_else(|| io::Error::other("No data folder."))?;
     Ok(root.join(if tool == Tool::Fonts {
-        "fonts/shojiwm"
+        "fonts/paravent"
     } else {
-        "shojiwm/certificates"
+        "paravent/certificates"
     }))
 }
 fn certificate(pem: &str, details: bool) -> io::Result<String> {
@@ -485,14 +485,14 @@ impl Browser {
                 .min_w(0.0)
                 .overflow_clip(),
         );
-        let mut body = column().gap(6.0);
+        let mut body = column().gap(6.0_f32);
         if self.tool == Tool::Fonts {
             let family = item.name.clone();
             body = body
                 .child(
                     div()
                         .font_family(family.as_str())
-                        .text_size(26.0)
+                        .text_size(26.0_f32)
                         .overflow_clip()
                         .dyn_style(|s| s.text_color(scheme().text))
                         .child(
@@ -575,7 +575,7 @@ impl Browser {
                 move || {
                     dyn_view(move || {
                         let data = details.get();
-                        let mut fields = column().gap(5.0);
+                        let mut fields = column().gap(5.0_f32);
                         for detail in data.lines() {
                             let (key, value) = if let Some(v) = detail.strip_prefix("subject=") {
                                 ("Issued to", v)
@@ -601,7 +601,7 @@ impl Browser {
                 },
             ));
         }
-        panel().py(8.0).gap(3.0).child(top).child(body)
+        panel().py(8.0_f32).gap(3.0_f32).child(top).child(body)
     }
 }
 pub(super) fn page(tool: Tool) -> Div {
@@ -704,6 +704,6 @@ pub(super) fn page(tool: Tool) -> Div {
             return panel().child(note("No matches in this collection."));
         }
         rows.into_iter()
-            .fold(column().gap(5.0), |view, i| view.child(b.item(i)))
+            .fold(column().gap(5.0_f32), |view, i| view.child(b.item(i)))
     }))
 }

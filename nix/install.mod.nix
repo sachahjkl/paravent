@@ -8,7 +8,7 @@
     desktopConfig = config.packages.config;
   in {
     packages.install = pkgs.writeShellApplication {
-      name = "shojiwm-desktop-install";
+      name = "paravent-install";
       runtimeInputs = [pkgs.coreutils];
       text = ''
         config_dir="''${XDG_CONFIG_HOME:-$HOME/.config}/shojiwm"
@@ -22,13 +22,13 @@
         chmod u+w "$config_dir/package.json" "$config_dir/tsconfig.json"
 
         echo "installed the Windows 7 desktop in $config_dir"
-        echo "log out and start the ShojiWM session, or press Super+Shift+R"
+        echo "log out and start Paravent, or press Super+Shift+R"
       '';
     };
 
     apps.install = {
       type = "app";
-      program = "${config.packages.install}/bin/shojiwm-desktop-install";
+      program = "${config.packages.install}/bin/paravent-install";
     };
   };
 }

@@ -333,7 +333,7 @@ pub fn open(output: Output) {
             .exclusive(Exclusive::Fixed(height))
             .keyboard(Keyboard::None)
             .output(&output)
-            .namespace("shojiwm-desktop-taskbar"),
+            .namespace("paravent-taskbar"),
         {
             let bar = bar.clone();
             move || view(bar)
@@ -403,9 +403,9 @@ fn terminate(windows: &[Toplevel]) {
             crate::compositor::request("terminate", json!({ "windows": ids, "shell": pid })).then(
                 move |answer| {
                     match answer {
-                        Some(pids) => eprintln!("shojiwm-shell: terminate signalled {pids}"),
+                        Some(pids) => eprintln!("paravent-shell: terminate signalled {pids}"),
                         None => {
-                            eprintln!("shojiwm-shell: terminate: no answer from the compositor")
+                            eprintln!("paravent-shell: terminate: no answer from the compositor")
                         }
                     }
                     // After this callback: disposed inside it, the root would take the task's

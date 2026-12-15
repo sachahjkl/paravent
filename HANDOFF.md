@@ -1,6 +1,6 @@
 # Handoff
 
-The shell is `shojiwm-shell` (`crates/shell`, Rust on AntiWebUI). It replaced
+The shell is `paravent-shell` (`crates/shell`, Rust on AntiWebUI). It replaced
 the Quickshell shell (`shell/*.qml`), which is gone; `shell/` keeps only the
 pictures and `gtk-switch.sh`. The passes that built the QML shell (pinned
 programs, jump lists, the Start menu, the lock screen, the Control Panel,
@@ -78,8 +78,8 @@ The reference images are **not** in the repository and must not be committed.
 
 ```sh
 # once, to put the configuration in ~/.config/shojiwm
-nix run github:sachahjkl/shojiwm-desktop#install
-nix profile install github:sachahjkl/shojiwm-desktop#shell
+nix run github:sachahjkl/paravent#install
+nix profile install github:sachahjkl/paravent#shell
 
 # on this checkout, nested in the current session
 tools/dev.sh

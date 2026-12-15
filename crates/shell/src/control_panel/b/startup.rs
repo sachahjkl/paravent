@@ -263,7 +263,7 @@ pub fn page() -> Div {
             move || startup.entries.with(Vec::is_empty),
             || note("No program starts when you log on."),
         ))
-        .child(control_row(10.0).pt(8.0).child(cp_button(
+        .child(control_row(10.0).pt(8.0_f32).child(cp_button(
             move || {
                 let label = if adding.get() {
                     "Done"
@@ -317,7 +317,7 @@ fn entry_row(startup: Startup, entry: Entry) -> Div {
             "System"
         }));
     let mut row = control_row(12.0)
-        .opacity(if entry.here { 1.0 } else { 0.55 })
+        .opacity(if entry.here { 1.0 } else { 0.55_f32 })
         .child(cp_check("", checked))
         .child(shell_icon(entry.icon.clone(), 24.0))
         .child(words)
@@ -364,7 +364,7 @@ fn add_list(startup: Startup) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .w_full()
         .child(field)
         .child(for_each(
@@ -382,11 +382,11 @@ fn candidate_row(startup: Startup, app: Application) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(8.0)
+        .gap(8.0_f32)
         .w(360.0)
         .h(28.0)
-        .pl(6.0)
-        .border(1.0)
+        .pl(6.0_f32)
+        .border(1.0_f32)
         .select_none()
         .interaction(ui)
         .on_click(move |_| {

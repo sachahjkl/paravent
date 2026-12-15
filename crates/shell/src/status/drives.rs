@@ -286,17 +286,17 @@ fn panel() -> Div {
             div()
                 .flex()
                 .flex_col()
-                .p(12.0)
-                .gap(10.0)
+                .p(12.0_f32)
+                .gap(10.0_f32)
                 .child(section_title("USB drives"))
                 .child(crate::control_panel::note_text(move || message.get()))
                 .child(dyn_view(move || {
-                    let mut list = div().flex().flex_col().gap(10.0);
+                    let mut list = div().flex().flex_col().gap(10.0_f32);
                     if busy.get() {
                         return list;
                     }
                     for item in data.get() {
-                        let mut row = div().flex().flex_row().items_center().gap(8.0).child(
+                        let mut row = div().flex().flex_row().items_center().gap(8.0_f32).child(
                             div()
                                 .flex_1()
                                 .min_w(0.0)

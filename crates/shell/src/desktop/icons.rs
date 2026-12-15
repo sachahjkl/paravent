@@ -30,7 +30,7 @@ use std::time::Duration;
 
 /// What a drag of the shell's own icons carries to another program or another screen: the key of
 /// the icon it started on. The icons themselves are read from [`dragged_icons`].
-pub const ICONS_MIME: &str = "application/x-shojiwm-desktop-icons";
+pub const ICONS_MIME: &str = "application/x-paravent-icons";
 
 /// The icon sizes Ctrl+wheel steps through, up to 256 as on Windows 7. The View menu's Small,
 /// Medium and Large are 32, 48 and 64.
@@ -990,7 +990,7 @@ pub fn view(desk: Desk) -> impl IntoView {
         background(desk).into_view(),
         div()
             .absolute()
-            .border(1.0)
+            .border(1.0_f32)
             .border_color(LANDING_BORDER)
             .bg(LANDING_FILL)
             .pointer_events_none()
@@ -1020,7 +1020,7 @@ pub fn view(desk: Desk) -> impl IntoView {
             .into_view(),
         div()
             .absolute()
-            .border(1.0)
+            .border(1.0_f32)
             .border_color(BAND_BORDER)
             .bg(BAND_FILL)
             .pointer_events_none()
@@ -1212,7 +1212,7 @@ fn icon_cell(desk: Desk, item: Item) -> Div {
             div()
                 .relative()
                 .w_full()
-                .px(1.0)
+                .px(1.0_f32)
                 .overflow_clip()
                 .text_align(TextAlign::Center)
                 .dyn_style(move |s| {
@@ -1231,7 +1231,7 @@ fn icon_cell(desk: Desk, item: Item) -> Div {
                         .right(0.0)
                         .text_color(NAME_SHADOW)
                         .z_index(0)
-                        .blur(1.0)
+                        .blur(1.0_f32)
                         .child(text(shadow)),
                 )
                 .child(
@@ -1263,8 +1263,8 @@ fn icon_cell(desk: Desk, item: Item) -> Div {
                 .node_ref(field_ref)
                 .value(desk.rename_text)
                 .w_full()
-                .px(2.0)
-                .border(1.0)
+                .px(2.0_f32)
+                .border(1.0_f32)
                 .border_color(Color::BLACK)
                 .bg(Color::WHITE)
                 .text_color(Color::BLACK)
@@ -1292,10 +1292,10 @@ fn icon_cell(desk: Desk, item: Item) -> Div {
         .flex()
         .flex_col()
         .items_center()
-        .gap(4.0)
-        .pt(4.0)
-        .pb(6.0)
-        .border(1.0)
+        .gap(4.0_f32)
+        .pt(4.0_f32)
+        .pb(6.0_f32)
+        .border(1.0_f32)
         .overflow_clip()
         .select_none()
         .pointer_events_auto()
@@ -1395,7 +1395,7 @@ fn shortcut_arrow(size: f32) -> Div {
         .items_center()
         .justify_center()
         .bg(Color::WHITE)
-        .border(1.0)
+        .border(1.0_f32)
         .border_color(ARROW_BORDER)
         .text_color(ARROW_INK)
         .text_size((size - 3.0).max(1.0))

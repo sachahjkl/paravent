@@ -36,7 +36,7 @@ pub fn page(input: bool) -> Div {
         .w_full()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(note(if input {
             "The devices sound comes from. Programs record from the default one unless told \
              otherwise."

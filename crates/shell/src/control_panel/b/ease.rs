@@ -61,7 +61,7 @@ fn speed_row() -> Div {
     );
     let muted = || scheme().text_muted;
     control_row(12.0)
-        .dyn_style(|s| s.opacity(if animations() { 1.0 } else { 0.5 }))
+        .dyn_style(|s| s.opacity(if animations() { 1.0 } else { 0.5_f32 }))
         .child(tinted_text("Slower", muted))
         .child(speed_slider(speed).disabled(|| !animations()))
         .child(tinted_text("Faster", muted))
@@ -94,7 +94,7 @@ fn speed_slider(speed: Binding<f32>) -> Div {
             .top((SLIDER_HEIGHT - 4.0) / 2.0)
             .w(TRACK_WIDTH)
             .h(4.0)
-            .border(1.0)
+            .border(1.0_f32)
             .dyn_style(|st| {
                 let c = scheme();
                 st.rounded(corner(2.0))
@@ -114,7 +114,7 @@ fn speed_slider(speed: Binding<f32>) -> Div {
             .top((SLIDER_HEIGHT - THUMB_HEIGHT) / 2.0)
             .w(THUMB_WIDTH)
             .h(THUMB_HEIGHT)
-            .border(1.0)
+            .border(1.0_f32)
             .fill(move || {
                 let c = scheme();
                 let (top, bottom) = if lit() {

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://desktop.froment.software/sitemap.xml
+Sitemap: https://paravent.froment.software/sitemap.xml

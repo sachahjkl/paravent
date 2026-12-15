@@ -41,7 +41,7 @@ pub const RECENT_LIMIT: usize = 8;
 /// desktop): its `.desktop` file name. A drag of a program carries
 /// `DragData::new(ProgramDrag(id)).data(PROGRAM_MIME, id)`, so that another surface of the shell
 /// takes it.
-pub const PROGRAM_MIME: &str = "application/x-shojiwm-desktop-program";
+pub const PROGRAM_MIME: &str = "application/x-paravent-program";
 
 /// A program dragged in the shell: its `.desktop` file name.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -246,7 +246,7 @@ pub fn window_groups() -> Vec<WindowGroup> {
 
 /// The shell's own window: the Control Panel.
 fn is_control_panel(t: &Toplevel) -> bool {
-    t.title == "Control Panel" && t.app_id.to_lowercase().contains("shojiwm-shell")
+    t.title == "Control Panel" && t.app_id.to_lowercase().contains("paravent-shell")
 }
 
 /// The key of the program a window belongs to, whether windows are combined or not.

@@ -140,5 +140,5 @@ reads them once, when it starts. The preview starts again when the saver or an o
 
 ## Commands
 
-`shojiwm-shell msg screensaver preview` starts the chosen saver at once, as the Preview button
+`paravent-shell msg screensaver preview` starts the chosen saver at once, as the Preview button
 does; moving the mouse ends it.

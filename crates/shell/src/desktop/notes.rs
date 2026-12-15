@@ -1,6 +1,6 @@
 //! The sticky notes of the desktop, as Windows 7's Sticky Notes: each is a plain text file in
 //! `~/Notes`, and its screen, place, size and colour are a line of
-//! `$XDG_STATE_HOME/shojiwm-desktop/notes-layout`, in z-order. See
+//! `$XDG_STATE_HOME/paravent/notes-layout`, in z-order. See
 //! `src/md/features/sticky-notes.md`.
 //!
 //! A note is a paper sheet with a band at the top. Drag the band to move it, to another screen
@@ -1669,7 +1669,7 @@ fn note_view(note: Note, desk: Desk) -> Div {
         .flex_row()
         .items_center()
         .justify_between()
-        .px(6.0)
+        .px(6.0_f32)
         .select_none()
         .cursor(CursorIcon::Move)
         .fill(move || {
@@ -1745,8 +1745,8 @@ fn note_view(note: Note, desk: Desk) -> Div {
         .node_ref(field_ref)
         .overflow_y_scroll()
         .bg(Color::TRANSPARENT)
-        .border(0.0)
-        .text_size(14.0)
+        .border(0.0_f32)
+        .text_size(14.0_f32)
         .text_color(INK)
         .dyn_style(|s| {
             let face = format!("Segoe Print, Comic Neue, {}", font().0);
@@ -1805,8 +1805,8 @@ fn note_view(note: Note, desk: Desk) -> Div {
         .flex()
         .items_end()
         .justify_end()
-        .p(1.0)
-        .text_size(9.0)
+        .p(1.0_f32)
+        .text_size(9.0_f32)
         // Only a picture: a press on it goes to the text under it.
         .pointer_events_none()
         .dyn_style(move |s| s.text_color(colour.get().palette().grip))
@@ -1864,7 +1864,7 @@ fn note_view(note: Note, desk: Desk) -> Div {
             div()
                 .absolute()
                 .inset(0.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .fill(move || {
                     let p = colour.get().palette();
                     vertical_gradient(&[(0.0, p.sheet_top), (1.0, p.sheet_bottom)])
@@ -1895,11 +1895,11 @@ fn question(id: &str) -> Div {
         .flex_col()
         .items_center()
         .justify_center()
-        .gap(10.0)
-        .p(10.0)
+        .gap(10.0_f32)
+        .p(10.0_f32)
         .child(
             div()
-                .text_size(13.0)
+                .text_size(13.0_f32)
                 .text_color(INK)
                 .dyn_style(|s| s.font_family(font()))
                 .child("Are you sure you want to delete this note?"),
@@ -1908,7 +1908,7 @@ fn question(id: &str) -> Div {
             div()
                 .flex()
                 .flex_row()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(cp_button("Yes", move || remove(&yes)))
                 .child(cp_button("No", || store().confirming.set(String::new()))),
         )
@@ -1925,8 +1925,8 @@ fn band_button(
     let ui = Interaction::new();
     div()
         .flex_none()
-        .px(4.0)
-        .text_size(17.0)
+        .px(4.0_f32)
+        .text_size(17.0_f32)
         .cursor(CursorIcon::Pointer)
         .interaction(ui)
         .dyn_style(move |s| {
@@ -2444,7 +2444,7 @@ mod tests {
                 div().relative().w(260.0).h(200.0).child(text_area(
                     text_editor()
                         .text("ab")
-                        .text_size(14.0)
+                        .text_size(14.0_f32)
                         .on_change(move |now: &str| *seen.borrow_mut() = now.to_owned()),
                 ))
             });

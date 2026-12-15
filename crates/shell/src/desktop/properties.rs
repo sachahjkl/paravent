@@ -305,8 +305,8 @@ fn view(items: Rc<Vec<Item>>) -> Div {
                 .min_h(0.0)
                 .flex()
                 .flex_col()
-                .gap(8.0)
-                .p(14.0)
+                .gap(8.0_f32)
+                .p(14.0_f32)
                 .children(rows),
         )
         .child(
@@ -314,8 +314,8 @@ fn view(items: Rc<Vec<Item>>) -> Div {
                 .flex()
                 .flex_row()
                 .justify_end()
-                .px(14.0)
-                .pb(12.0)
+                .px(14.0_f32)
+                .pb(12.0_f32)
                 .child(cp_default_button("OK", close_window).w(75.0)),
         )
 }
@@ -326,7 +326,7 @@ fn header(icon: String, name: String) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(
             div()
                 .w(LABEL_WIDTH - 12.0)
@@ -337,10 +337,10 @@ fn header(icon: String, name: String) -> Div {
                 .flex_1()
                 .min_w(0.0)
                 .h(22.0)
-                .px(4.0)
+                .px(4.0_f32)
                 .flex()
                 .items_center()
-                .border(1.0)
+                .border(1.0_f32)
                 .overflow_clip()
                 .whitespace_nowrap()
                 .dyn_style(|s| {
@@ -391,7 +391,7 @@ fn opens_with(items: Rc<Vec<Item>>) -> Div {
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .child(shell_icon(
                     move || program.get().and_then(|p| p.icon).unwrap_or_default(),
                     16.0,

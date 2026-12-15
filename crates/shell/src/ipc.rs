@@ -1,17 +1,17 @@
 //! Commands from outside, such as the compositor's key bindings, over a socket in
-//! `$XDG_RUNTIME_DIR` (`shojiwm-shell.$WAYLAND_DISPLAY.sock`). They are the QML shell's
+//! `$XDG_RUNTIME_DIR` (`paravent-shell.$WAYLAND_DISPLAY.sock`). They are the QML shell's
 //! `quickshell ipc call <target> <function> [args]`, with the same names:
 //!
 //! ```text
-//! shojiwm-shell msg startmenu toggleOn DP-2
-//! shojiwm-shell msg launcher toggleOn DP-2
-//! shojiwm-shell msg run toggleOn DP-2
-//! shojiwm-shell msg shutdown openOn DP-2
-//! shojiwm-shell msg adminmenu toggleOn DP-2
-//! shojiwm-shell msg lock lock
-//! shojiwm-shell msg screensaver preview
-//! shojiwm-shell msg taskbar activate 3
-//! shojiwm-shell msg appearance setDark true
+//! paravent-shell msg startmenu toggleOn DP-2
+//! paravent-shell msg launcher toggleOn DP-2
+//! paravent-shell msg run toggleOn DP-2
+//! paravent-shell msg shutdown openOn DP-2
+//! paravent-shell msg adminmenu toggleOn DP-2
+//! paravent-shell msg lock lock
+//! paravent-shell msg screensaver preview
+//! paravent-shell msg taskbar activate 3
+//! paravent-shell msg appearance setDark true
 //! ```
 //!
 //! A surface registers its target with [`handle`]; the call runs on the UI thread that
@@ -118,7 +118,7 @@ impl Drop for Reply {
 
 fn socket() -> PathBuf {
     let display = std::env::var("WAYLAND_DISPLAY").unwrap_or_else(|_| "wayland-0".into());
-    crate::paths::runtime_dir().join(format!("shojiwm-shell.{display}.sock"))
+    crate::paths::runtime_dir().join(format!("paravent-shell.{display}.sock"))
 }
 
 /// Sends a command to the running shell and prints what it says.
@@ -285,7 +285,7 @@ pub fn listen() -> std::io::Result<(std::fs::File, UnixListener)> {
 pub fn serve(listener: UnixListener) {
     let calls = ui_channel(receive);
     std::thread::Builder::new()
-        .name("shojiwm-shell ipc".into())
+        .name("paravent-shell ipc".into())
         .spawn(move || {
             // Each call's number, for the UI thread to tell a gone caller's dialog.
             for (id, stream) in (1u64..).zip(listener.incoming().flatten()) {

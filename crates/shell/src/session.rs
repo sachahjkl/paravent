@@ -62,13 +62,13 @@ pub fn controls() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(6.0)
+        .gap(6.0_f32)
         .ml(44.0)
         .child(
             div()
                 .flex()
                 .flex_row()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .child(cp_button("Save open windows", save))
                 .child(show(
                     || settings().with(|s| !s.saved_session.is_empty()),

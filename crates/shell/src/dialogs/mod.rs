@@ -221,7 +221,7 @@ pub fn install() {
         layer_while(
             &output,
             move || slot(&SHUTDOWN_ON).with(|o| *o == here),
-            || dialog_layer("shojiwm-desktop-shutdown"),
+            || dialog_layer("paravent-shutdown"),
             |_| shutdown::view(),
         );
 
@@ -229,7 +229,7 @@ pub fn install() {
         layer_while(
             &output,
             move || close_group_slot().with(|(on, _, _)| *on == here),
-            || dialog_layer("shojiwm-desktop-closegroup"),
+            || dialog_layer("paravent-closegroup"),
             |_| {
                 let (_, window, ids) = close_group_slot().with_untracked(Clone::clone);
                 close_group::view(window, ids)
@@ -240,7 +240,7 @@ pub fn install() {
         layer_while(
             &output,
             move || screen_share::shown_on(&here),
-            || dialog_layer("shojiwm-desktop-screenshare"),
+            || dialog_layer("paravent-screenshare"),
             screen_share::view,
         );
 
@@ -248,7 +248,7 @@ pub fn install() {
         layer_while(
             &output,
             move || slot(&ADMIN_MENU_ON).with(|o| *o == here),
-            || dialog_layer("shojiwm-desktop-adminmenu"),
+            || dialog_layer("paravent-adminmenu"),
             |output| admin_menu::view(output.name),
         );
 
@@ -358,7 +358,7 @@ fn install_ipc() {
         }
         Ok(String::new())
     });
-    // The screen-cast portal's picker (`shojiwm-shell pick-source`): the request as one line of
+    // The screen-cast portal's picker (`paravent-shell pick-source`): the request as one line of
     // JSON; the answer, once the user has chosen, is the chosen source's id.
     ipc::handle_later("screenshare", |function, args, reply| match function {
         "pick" => screen_share::ask(first(args), reply),

@@ -13,7 +13,7 @@ use zbus::{
 
 const SERVICE: &str = "org.bluez.obex";
 const ROOT: &str = "/org/bluez/obex";
-const AGENT: &str = "/org/shojiwm/FileReceiver";
+const AGENT: &str = "/org/paravent/FileReceiver";
 const TRANSFER: &str = "org.bluez.obex.Transfer1";
 
 pub(super) enum Event {

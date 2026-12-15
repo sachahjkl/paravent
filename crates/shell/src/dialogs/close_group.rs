@@ -72,7 +72,7 @@ pub fn view(window: Place, identifiers: Vec<String>) -> Div {
     let list = div()
         .flex()
         .flex_col()
-        .gap(2.0)
+        .gap(2.0_f32)
         .children(shown.into_iter().map(|title| {
             div()
                 .whitespace_nowrap()
@@ -93,10 +93,10 @@ pub fn view(window: Place, identifiers: Vec<String>) -> Div {
             div()
                 .flex()
                 .flex_row()
-                .gap(14.0)
-                .pt(16.0)
-                .px(14.0)
-                .pb(14.0)
+                .gap(14.0_f32)
+                .pt(16.0_f32)
+                .px(14.0_f32)
+                .pb(14.0_f32)
                 .child(
                     img(asset("icons/run.png"))
                         .flex_none()
@@ -109,7 +109,7 @@ pub fn view(window: Place, identifiers: Vec<String>) -> Div {
                         .min_w(0.0)
                         .flex()
                         .flex_col()
-                        .gap(8.0)
+                        .gap(8.0_f32)
                         .child(
                             div()
                                 .font_weight(FontWeight::BOLD)

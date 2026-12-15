@@ -15,7 +15,7 @@ were put, on the screen they were put on, through a restart of the shell or of t
   backup reads it. The file name is the note's id, made from the local time of its creation:
   `2026-12-01 17.45.12.txt`, then ` (2)`, ` (3)` on a clash. The folder is made with the first
   note.
-- **Where the notes are is a second file**, `$XDG_STATE_HOME/shojiwm-desktop/notes-layout`, plain
+- **Where the notes are is a second file**, `$XDG_STATE_HOME/paravent/notes-layout`, plain
   text: one line per note, its fields split by tabs (file name, screen, x, y, width, height,
   colour name). The order of the lines is the z-order, the last on top. A connector name or a
   note file name never holds a tab, and a file name with one is not a note.

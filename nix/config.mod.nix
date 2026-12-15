@@ -14,7 +14,7 @@
       default = config.packages.config;
 
       config = pkgs.stdenvNoCC.mkDerivation {
-        pname = "shojiwm-desktop";
+        pname = "paravent";
         inherit version;
         src = project.configSource;
 
@@ -31,7 +31,7 @@
         meta =
           project.meta
           // {
-            description = "A complete Wayland desktop environment, built on ShojiWM";
+            description = "A complete desktop environment";
           };
       };
     };

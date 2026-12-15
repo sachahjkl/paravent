@@ -224,7 +224,7 @@ pub(super) fn follow(bar: Bar) {
                     .fit_content()
                     .margin(margin(&bar, place.room.get_untracked()))
                     .output(&bar.output)
-                    .namespace("shojiwm-desktop-thumbnails");
+                    .namespace("paravent-thumbnails");
                 let shown = bar.clone();
                 *handle.borrow_mut() = Some(open_layer(options, move || view(shown, place)));
             });
@@ -305,7 +305,7 @@ fn view(bar: Bar, place: Place) -> Div {
                     |t| t.id(),
                     move |t| card(cards.clone(), windows, t),
                 )
-                .exit(|s| s.opacity(0.0).w(0.0))
+                .exit(|s| s.opacity(0.0_f32).w(0.0))
                 .transition(fold()),
             ),
         )
@@ -351,12 +351,12 @@ fn card(bar: Bar, shown: Memo<Vec<Toplevel>>, window: Toplevel) -> Div {
         .top(1.0)
         .w(CLOSE_WIDTH)
         .h(CLOSE_HEIGHT)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
         .font_weight(FontWeight::BOLD)
-        .text_size(15.0)
+        .text_size(15.0_f32)
         .interaction(close_ui)
         .fill(move || {
             if close_ui.hovered() {
@@ -421,7 +421,7 @@ fn card(bar: Bar, shown: Memo<Vec<Toplevel>>, window: Toplevel) -> Div {
     let frame = div()
         .relative()
         .flex_none()
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()

@@ -122,13 +122,13 @@ fn action_row(cell: Cell, height: f32, selected: bool) -> Div {
         .flex_none()
         .h(height)
         .mx(2.0)
-        .border(1.0)
+        .border(1.0_f32)
         .flex()
         .flex_row()
         .items_center()
-        .pl(8.0)
-        .pr(8.0)
-        .gap(9.0)
+        .pl(8.0_f32)
+        .pr(8.0_f32)
+        .gap(9.0_f32)
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius()).border_color(Color::TRANSPARENT);
@@ -185,7 +185,7 @@ fn action_icon(icon: &str) -> Svg {
             svg::path(path)
                 .fill_none()
                 .stroke(SvgPaint::CurrentColor)
-                .stroke_width(1.4)
+                .stroke_width(1.4_f32)
                 .line_join(LineJoin::Round),
         )
 }

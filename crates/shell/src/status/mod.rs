@@ -415,7 +415,7 @@ fn footer(height: f32, centred: bool, content: impl IntoView) -> Div {
             if centred {
                 s.justify_center()
             } else {
-                s.justify_start().pl(10.0)
+                s.justify_start().pl(10.0_f32)
             }
         })
         .child(
@@ -434,7 +434,7 @@ fn footer(height: f32, centred: bool, content: impl IntoView) -> Div {
 /// hover's under the pointer, nothing else. `ui` is the row's interaction.
 fn lit_row_style(s: Style, chosen: bool, ui: Interaction) -> Style {
     let c = scheme();
-    let s = s.rounded(item_radius()).border(1.0);
+    let s = s.rounded(item_radius()).border(1.0_f32);
     if chosen {
         s.bg(c.selection).border_color(c.selection_border)
     } else if ui.hovered() {

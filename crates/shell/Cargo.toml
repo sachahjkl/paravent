@@ -1,12 +1,12 @@
 [package]
-name = "shojiwm-shell"
+name = "paravent-shell"
 version = "0.2.0"
 edition = "2024"
-description = "The shell of shojiwm-desktop: taskbar, Start menu, Control Panel, lock screen"
+description = "The shell of paravent: taskbar, Start menu, Control Panel, lock screen"
 license = "MIT"
 
 [[bin]]
-name = "shojiwm-shell"
+name = "paravent-shell"
 path = "src/main.rs"
 
 [dependencies]

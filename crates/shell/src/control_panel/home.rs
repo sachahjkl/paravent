@@ -117,7 +117,7 @@ pub fn home_page() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(18.0)
+        .gap(18.0_f32)
         .child(heading("Adjust your computer's settings"))
         .child(categories())
 }
@@ -136,12 +136,12 @@ fn wrapping_row() -> Div {
 fn categories() -> Div {
     wrapping_row().children(PAIRS.into_iter().map(|pair| {
         wrapping_row()
-            .flex_grow(1.0)
+            .flex_grow(1.0_f32)
             .flex_basis(2.0 * COLUMN_WIDTH + COLUMN_GAP)
             .min_w(0.0)
             .children(pair.into_iter().map(|stack| {
                 div()
-                    .flex_grow(1.0)
+                    .flex_grow(1.0_f32)
                     .flex_basis(COLUMN_WIDTH)
                     .min_w(0.0)
                     .flex()
@@ -167,7 +167,7 @@ fn category_view(category: &'static Category) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(12.0)
+        .gap(12.0_f32)
         .child(
             img(asset(&format!("icons/{}.png", category.icon)))
                 .flex_none()
@@ -180,7 +180,7 @@ fn category_view(category: &'static Category) -> Div {
                 .min_w(0.0)
                 .flex()
                 .flex_col()
-                .gap(4.0)
+                .gap(4.0_f32)
                 .child(name)
                 .children(links),
         )
@@ -194,7 +194,7 @@ pub fn search_page() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(heading_text(move || {
             let typed = query.with(|q| q.trim().to_owned());
             if found.with(Vec::is_empty) {
@@ -213,7 +213,7 @@ pub fn search_page() -> Div {
                     .flex()
                     .flex_col()
                     .items_start()
-                    .gap(2.0)
+                    .gap(2.0_f32)
                     .child(cp_link_marked(task.text, &found.marks, true, move || {
                         state::go(task.page)
                     }))

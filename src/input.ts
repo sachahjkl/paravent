@@ -1,6 +1,9 @@
 import { COMPOSITOR } from "shoji_wm";
 import type { InputDeviceConfig } from "shoji_wm/types";
 
+const REPEAT_RATE = 50;
+const REPEAT_DELAY = 200;
+
 type Action = "terminal" | "files" | "browser" | "run" | "tasks";
 const bindings: Record<Action, [string, string]> = {
   terminal: ["Super+Return", "Ctrl+Alt+T"],
@@ -11,7 +14,7 @@ const bindings: Record<Action, [string, string]> = {
 };
 
 export function installInput(actions: Record<Action, () => void>) {
-  const choice = COMPOSITOR.env.get("SHOJIWM_DESKTOP_NUM_LOCK");
+  const choice = COMPOSITOR.env.get("PARAVENT_NUM_LOCK");
   const numLock = choice === "on" || choice === "off" ? choice : "restore";
   let devices: InputDeviceConfig = { keyboard: { numLock } };
   COMPOSITOR.input.configure((input) => {
@@ -42,8 +45,8 @@ export function installInput(actions: Record<Action, () => void>) {
     devices = {
       keyboard: {
         numLock,
-        repeatRate: repeat("repeatRate", 200, 50),
-        repeatDelay: repeat("repeatDelay", 2000, 200),
+        repeatRate: repeat("repeatRate", 200, REPEAT_RATE),
+        repeatDelay: repeat("repeatDelay", 2000, REPEAT_DELAY),
       },
       pointer: {
         pointerAccel: pick("speed", speed),

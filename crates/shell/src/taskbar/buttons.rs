@@ -282,7 +282,7 @@ fn flat_layer(colour: fn() -> Color, shown: impl Fn() -> bool + 'static) -> Div 
         let on = shown();
         s.rounded(corner(item_radius()))
             .bg(colour())
-            .opacity(if on { 1.0 } else { 0.0 })
+            .opacity(if on { 1.0 } else { 0.0_f32 })
             .transition(Transition::ms(motion(if on {
                 t.hover_in
             } else {
@@ -362,14 +362,14 @@ fn plate(kind: Plate, shown: impl Fn() -> bool + 'static) -> Div {
         .top(1.0)
         .right(1.0)
         .bottom(1.0)
-        .border(1.0)
+        .border(1.0_f32)
         .fill(move || glossy(kind.colours().0))
         .dyn_style(move |s| {
             let t = theme();
             let on = style_shown() && !t.task_flat;
             s.rounded(corner((item_radius() - 1.0).max(0.0)))
                 .border_color(kind.colours().1)
-                .opacity(if on { 1.0 } else { 0.0 })
+                .opacity(if on { 1.0 } else { 0.0_f32 })
                 .transition(Transition::ms(motion(if on {
                     t.hover_in
                 } else {
@@ -441,7 +441,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         div()
             .absolute()
             .top(0.0)
-            .border(1.0)
+            .border(1.0_f32)
             .z_index(-1 - i as i32)
             .dyn_style(move |s| {
                 let t = theme();
@@ -481,7 +481,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .absolute()
         .left(0.0)
         .bottom(0.0)
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let t = theme();
             let gone = idle() && !ui.hovered() && !ui.pressed();
@@ -493,7 +493,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                 } else {
                     t.button_outline
                 })
-                .opacity(if gone { 0.0 } else { 1.0 })
+                .opacity(if gone { 0.0 } else { 1.0_f32 })
                 .transition(Transition::ms(motion(t.fade)))
         })
         .child(plate(Plate::Rest, || true))
@@ -599,7 +599,7 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .dyn_style(move |s| {
             let s = s
                 .w(body_w())
-                .translate_y(if ui.pressed() { 1.0 } else { 0.0 });
+                .translate_y(if ui.pressed() { 1.0 } else { 0.0_f32 });
             if icon_only() { s } else { s.hidden() }
         })
         .child(shell_icon(
@@ -657,8 +657,8 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
         .z_index(2)
         .h(BADGE_HEIGHT)
         .min_w(BADGE_HEIGHT)
-        .px(4.0)
-        .border(1.0)
+        .px(4.0_f32)
+        .border(1.0_f32)
         .border_color(BADGE_BORDER)
         .flex()
         .items_center()

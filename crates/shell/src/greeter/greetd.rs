@@ -134,12 +134,12 @@ impl Greetd {
         let to_ui = ui_channel(on_response);
         let (requests, received) = channel::<Request>();
         std::thread::Builder::new()
-            .name("shojiwm-shell greetd".into())
+            .name("paravent-shell greetd".into())
             .spawn(move || {
                 let mut stream =
                     UnixStream::connect(&path).map_err(|e| format!("cannot reach greetd: {e}"));
                 if let Err(e) = &stream {
-                    eprintln!("shojiwm-shell greeter: {e}");
+                    eprintln!("paravent-shell greeter: {e}");
                 }
                 for request in received {
                     let response = stream

@@ -1,7 +1,7 @@
 //! Whether the session is locked, and everything that locks it (QML `LockState` and the
 //! `WlSessionLock` of `shell.qml`):
 //!
-//! - the Lock entry of the Start menu's power button, and Super+L (`shojiwm-shell msg lock
+//! - the Lock entry of the Start menu's power button, and Super+L (`paravent-shell msg lock
 //!   lock`);
 //! - `loginctl lock-session`, and anything else that asks logind, such as an idle daemon;
 //! - going to sleep, when the Control Panel says so (`lock_on_suspend`);
@@ -74,7 +74,7 @@ pub fn lock() {
         let stale = Cell::new(untrack(|| watched.state()) == LockState::Refused);
         effect(move || match watched.state() {
             LockState::Refused if !stale.get() => {
-                eprintln!("shojiwm-shell: the compositor would not lock the session");
+                eprintln!("paravent-shell: the compositor would not lock the session");
                 set_timeout(Duration::ZERO, finish);
             }
             LockState::Refused => {}
@@ -140,7 +140,7 @@ fn authenticate(password: String) {
     auth.message.set(String::new());
     let user = login_name();
     let started = std::thread::Builder::new()
-        .name("shojiwm-shell pam".into())
+        .name("paravent-shell pam".into())
         .spawn(move || to_ui.send(pam::authenticate(&user, password)));
     if started.is_err() {
         auth.fail(NOT_CHECKED);
@@ -166,7 +166,7 @@ fn answered(result: Result<(), Refused>) {
         // Such as faillock's: the account is locked for a while.
         Err(Refused::Told(why)) => auth.fail(why),
         Err(Refused::Other(why)) => {
-            eprintln!("shojiwm-shell: PAM: {why}");
+            eprintln!("paravent-shell: PAM: {why}");
             auth.fail(NOT_CHECKED);
         }
     }

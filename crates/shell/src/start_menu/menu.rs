@@ -155,7 +155,7 @@ fn glass() -> Div {
             div()
                 .absolute()
                 .inset(1.0)
-                .border(1.0)
+                .border(1.0_f32)
                 .fill(|| {
                     let c = scheme();
                     vertical_gradient(&[
@@ -374,14 +374,14 @@ fn home_list(menu: Menu) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(1.0)
-        .child(div().flex().flex_col().gap(1.0).child(for_each(
+        .gap(1.0_f32)
+        .child(div().flex().flex_col().gap(1.0_f32).child(for_each(
             move || pinned.get(),
             program_key,
             move |app| program_row(&pinned_menu, app, true),
         )))
         .child(divider)
-        .child(div().flex().flex_col().gap(1.0).child(for_each(
+        .child(div().flex().flex_col().gap(1.0_f32).child(for_each(
             move || frequent.get(),
             program_key,
             move |app| program_row(&menu, app, false),
@@ -393,7 +393,7 @@ fn home_list(menu: Menu) -> Div {
 /// programs change.
 fn folder_list(open_folder: Signal<String>) -> Div {
     let folders = memo(crate::apps::folders);
-    div().flex().flex_col().gap(1.0).child(for_each(
+    div().flex().flex_col().gap(1.0_f32).child(for_each(
         move || folders.get(),
         |folder: &Folder| {
             let programs: Vec<(String, String, Option<String>)> =
@@ -524,7 +524,7 @@ fn search_box(menu: Menu) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .border(1.0)
+        .border(1.0_f32)
         .dyn_style(move |s| {
             let t = theme();
             let c = scheme();

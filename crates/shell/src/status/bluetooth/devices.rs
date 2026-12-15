@@ -9,7 +9,7 @@ pub(super) fn list(advanced: bool) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(3.0)
+        .gap(3.0_f32)
         .child(section_title("Devices"))
         .child(show(
             move || paths.with(Vec::is_empty),
@@ -69,7 +69,7 @@ fn device_row(path: String, expanded: Signal<String>, advanced: bool) -> Div {
             .unwrap_or_else(|| asset("bluetooth.svg"))
     });
     let head = row()
-        .p(6.0)
+        .p(6.0_f32)
         .cursor(CursorIcon::Pointer)
         .on_click(move |_| {
             expanded.set(if untrack(|| open.get()) {
@@ -227,9 +227,9 @@ fn actions(found: Device) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(7.0)
-        .px(9.0)
-        .pb(9.0)
+        .gap(7.0_f32)
+        .px(9.0_f32)
+        .pb(9.0_f32)
         .child(small_text(
             move || found.with(|d| d.as_ref().map(|d| d.address.clone()).unwrap_or_default()),
             || scheme().text_muted,
@@ -246,7 +246,7 @@ fn actions(found: Device) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(8.0)
+                .gap(8.0_f32)
                 .dyn_style(visible(move || {
                     working.get().is_none() && form.get() == Form::Main
                 }))
@@ -257,7 +257,7 @@ fn actions(found: Device) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .dyn_style(visible(move || form.get() == Form::Rename))
                 .child(field(name, "Device name", false))
                 .child(
@@ -271,7 +271,7 @@ fn actions(found: Device) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .dyn_style(visible(move || form.get() == Form::Forget))
                 .child(body_text(
                     "Forget this device and remove its pairing?",

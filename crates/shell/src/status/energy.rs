@@ -50,9 +50,9 @@ fn profiles() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(5.0)
+        .gap(5.0_f32)
         .child(dyn_view(move || {
-            let mut list = div().flex().flex_col().gap(5.0);
+            let mut list = div().flex().flex_col().gap(5.0_f32);
             if !service.available() {
                 return list;
             }
@@ -98,8 +98,8 @@ fn panel() -> Div {
             div()
                 .flex()
                 .flex_col()
-                .p(12.0)
-                .gap(8.0)
+                .p(12.0_f32)
+                .gap(8.0_f32)
                 .child(section_title("Power options"))
                 .child(show(
                     || battery().available(),
@@ -107,7 +107,7 @@ fn panel() -> Div {
                         div()
                             .flex()
                             .flex_col()
-                            .gap(6.0)
+                            .gap(6.0_f32)
                             .child(body_text(summary, || scheme().text))
                             .child(crate::control_panel::note_text(|| {
                                 let b = battery();

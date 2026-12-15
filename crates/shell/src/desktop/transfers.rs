@@ -142,7 +142,7 @@ fn save(address: &str, target: &Path, stop: &Receiver<()>, job: &Job) -> io::Res
     if std::fs::symlink_metadata(target).is_ok() {
         return Err(io::ErrorKind::AlreadyExists.into());
     }
-    let part = dir.join(format!(".shojiwm-{}-{}.part", std::process::id(), job.0));
+    let part = dir.join(format!(".paravent-{}-{}.part", std::process::id(), job.0));
     let file = std::fs::OpenOptions::new()
         .create_new(true)
         .write(true)
@@ -198,13 +198,13 @@ fn save(address: &str, target: &Path, stop: &Receiver<()>, job: &Job) -> io::Res
 
 pub(crate) fn list() -> Div {
     div().child(dyn_view(|| {
-        let mut rows = div().flex().flex_col().gap(8.0);
+        let mut rows = div().flex().flex_col().gap(8.0_f32);
         let entries = history().get();
         if entries.is_empty() {
             return div().child(note("No transfers yet."));
         }
         for entry in entries {
-            let mut row = div().flex().flex_row().items_center().gap(8.0).child(
+            let mut row = div().flex().flex_row().items_center().gap(8.0_f32).child(
                 note(format!("{}\n{}", entry.label, entry.status))
                     .flex_1()
                     .min_w(0.0),

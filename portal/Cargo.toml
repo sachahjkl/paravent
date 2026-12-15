@@ -1,8 +1,8 @@
 [package]
-name = "xdg-desktop-portal-shojiwm-desktop"
+name = "xdg-desktop-portal-paravent"
 version = "0.1.0"
 edition = "2024"
-description = "The GlobalShortcuts portal for the Windows 7 configuration of ShojiWM"
+description = "The GlobalShortcuts portal for Paravent"
 license = "MIT"
 
 [dependencies]

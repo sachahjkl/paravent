@@ -223,7 +223,7 @@ pub fn icon(output_name: &str) -> Div {
 fn panel() -> Div {
     popup_frame()
         .w(342.0)
-        .child(content(false).p(12.0))
+        .child(content(false).p(12.0_f32))
         .child(footer(
             32.0,
             true,
@@ -236,14 +236,14 @@ pub(crate) fn page() -> Div {
         .flex()
         .flex_col()
         .w_full()
-        .gap(16.0)
+        .gap(16.0_f32)
         .child(crate::control_panel::heading("Bluetooth"))
         .child(exchange::controls())
         .child(content(true))
 }
 
 fn row() -> Div {
-    div().flex().flex_row().items_center().gap(8.0)
+    div().flex().flex_row().items_center().gap(8.0_f32)
 }
 
 fn visible(when: impl Fn() -> bool + 'static) -> impl Fn(Style) -> Style {
@@ -316,7 +316,7 @@ fn selector() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(4.0)
+        .gap(4.0_f32)
         .dyn_style(visible(|| bluetooth().adapters().len() > 1))
         .child(section_title("Choose an adapter"))
         .child(for_each(
@@ -329,7 +329,7 @@ fn selector() -> Div {
                     scheme().text
                 }))
                 .interaction(ui)
-                .p(5.0)
+                .p(5.0_f32)
                 .dyn_style(move |s| {
                     lit_row_style(s, adapter().is_some_and(|v| v.path() == path), ui)
                 })
@@ -426,7 +426,7 @@ fn content(advanced: bool) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(if advanced { 12.0 } else { 9.0 })
+        .gap(if advanced { 12.0 } else { 9.0_f32 })
         .child(header(advanced))
         .child(selector())
         .child(search_controls())
@@ -451,9 +451,9 @@ fn field(value: Signal<String>, placeholder: &'static str, secret: bool) -> Div 
         .flex()
         .flex_row()
         .items_center()
-        .border(1.0)
+        .border(1.0_f32)
         .h(27.0)
-        .px(6.0)
+        .px(6.0_f32)
         .dyn_style(|s| {
             s.bg(scheme().field)
                 .border_color(scheme().field_border)

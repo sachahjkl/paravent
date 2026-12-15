@@ -8,7 +8,7 @@
 in {
   _module.args.project = {
     meta = {
-      homepage = "https://github.com/sachahjkl/shojiwm-desktop";
+      homepage = "https://github.com/sachahjkl/paravent";
       license = lib.licenses.mit;
       platforms = lib.platforms.linux;
     };

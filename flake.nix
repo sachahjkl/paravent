@@ -1,8 +1,13 @@
 {
-  description = "A complete Wayland desktop environment, built on ShojiWM";
+  description = "A complete desktop environment";
+
+  nixConfig = {
+    extra-substituters = ["https://cache.froment.software"];
+    extra-trusted-public-keys = ["homelab-cache-1:ZaUHSv8slKsAKc9kd0AGI8p1HUjUumfho7ShgUVlnUg="];
+  };
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.2605";
+    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.2611";
 
     flake-parts = {
       url = "https://flakehub.com/f/hercules-ci/flake-parts/0.1";
@@ -23,37 +28,23 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # The author's programs the desktop uses by default for its roles
-    # (services.shojiwm-desktop.programs): task manager, file manager,
-    # clipboard history, screen capture. git+https: a github: URL leaves their
-    # gui_toolkit submodule out.
+    # Keep the releases' Nixpkgs pins to use their cached packages.
+    # The Git URLs include the submodules that the packages build from.
     inspecteur = {
-      url = "git+https://github.com/sachahjkl/inspecteur?submodules=1";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        git-hooks.follows = "git-hooks";
-      };
+      url = "git+https://github.com/sachahjkl/inspecteur?ref=refs/tags/v0.36.0&submodules=1";
+      inputs.git-hooks.follows = "git-hooks";
     };
     classeur = {
-      url = "git+https://github.com/sachahjkl/classeur?submodules=1";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        git-hooks.follows = "git-hooks";
-      };
+      url = "git+https://github.com/sachahjkl/classeur?ref=refs/tags/v0.67.0&submodules=1";
+      inputs.git-hooks.follows = "git-hooks";
     };
     papier = {
-      url = "git+https://github.com/sachahjkl/papier?submodules=1";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        git-hooks.follows = "git-hooks";
-      };
+      url = "git+https://github.com/sachahjkl/papier?ref=refs/tags/v0.47.1&submodules=1";
+      inputs.git-hooks.follows = "git-hooks";
     };
     cliche = {
-      url = "git+https://github.com/sachahjkl/cliche?submodules=1";
-      inputs = {
-        nixpkgs.follows = "nixpkgs";
-        git-hooks.follows = "git-hooks";
-      };
+      url = "git+https://github.com/sachahjkl/cliche?ref=refs/tags/v0.38.4&submodules=1";
+      inputs.git-hooks.follows = "git-hooks";
     };
 
     # The toolkit whose changelog package tools/desktoptool uses (-collection:gt=<it>/src). The

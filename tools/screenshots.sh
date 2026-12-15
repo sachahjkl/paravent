@@ -119,7 +119,7 @@ if [ "${1:-}" != "--inner" ]; then
         'cargo build --manifest-path "$1/crates/shell/Cargo.toml" &&
          printf "%s\n" "$LD_LIBRARY_PATH" >"$2"' \
         bash "$repo" "$env_file"
-      SHOTS_SHELL_BIN="$repo/crates/shell/target/debug/shojiwm-shell"
+      SHOTS_SHELL_BIN="$repo/crates/shell/target/debug/paravent-shell"
       SHOTS_SHELL_LIBS="$(cat "$env_file")"
       export SHOTS_SHELL_BIN SHOTS_SHELL_LIBS
       shell=("nixpkgs#util-linux" "nixpkgs#xdg-utils")
@@ -175,7 +175,7 @@ if [ "${1:-}" != "--inner" ]; then
     "${shell[@]}" \
     -c env -u DBUS_SESSION_BUS_ADDRESS -u DBUS_SYSTEM_BUS_ADDRESS -u WAYLAND_DISPLAY \
     -u DISPLAY -u PIPEWIRE_REMOTE -u PIPEWIRE_RUNTIME_DIR -u XDG_SESSION_ID \
-    -u SHOJIWM_SOCKET -u SHOJIWM_DESKTOP_KEYS -u SHOJIWM_DESKTOP_SOCKET \
+    -u SHOJIWM_SOCKET -u PARAVENT_KEYS -u PARAVENT_SOCKET \
     bash "${BASH_SOURCE[0]}" --inner
 fi
 
@@ -191,7 +191,7 @@ fi
 
 say() { printf '==> %s\n' "$*"; }
 
-work="$(mktemp -d /tmp/shojiwm-desktop-shots.XXXXXX)"
+work="$(mktemp -d /tmp/paravent-shots.XXXXXX)"
 screen="1600x1000"
 
 # The time now, in milliseconds, into now_ms: no process, so a wait can look often.
@@ -225,10 +225,10 @@ wait_for() {
 
 say "collecting libraries, fonts, icons and the GTK themes"
 libs="$(nix build --no-link --print-out-paths \
-  "nixpkgs#xorg.libX11" \
-  "nixpkgs#xorg.libXcursor" \
-  "nixpkgs#xorg.libXrandr" \
-  "nixpkgs#xorg.libXi" \
+  "nixpkgs#libx11" \
+  "nixpkgs#libxcursor" \
+  "nixpkgs#libxrandr" \
+  "nixpkgs#libxi" \
   "nixpkgs#libglvnd")"
 for path in $libs; do
   [ -d "$path/lib" ] && LD_LIBRARY_PATH="$path/lib:${LD_LIBRARY_PATH:-}"
@@ -278,6 +278,7 @@ export HOME="$work"
 # picture by $USER, and this one has neither.
 export USER=alex LOGNAME=alex
 export XDG_CONFIG_HOME="$work/.config"
+export XDG_CACHE_HOME="$work/.cache"
 export XDG_STATE_HOME="$work/.local/state"
 export XDG_DATA_HOME="$work/.local/share"
 # A runtime folder of its own and no Wayland display: run from a desktop
@@ -297,7 +298,7 @@ export GVFS_DISABLE_FUSE=1
 export DBUS_SYSTEM_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/system_bus_socket"
 # The bus started before these were set: the services it starts (dconf above all) must
 # write into this session's home, not into the desktop's own settings.
-dbus-update-activation-environment HOME USER LOGNAME XDG_CONFIG_HOME XDG_STATE_HOME \
+dbus-update-activation-environment HOME USER LOGNAME XDG_CONFIG_HOME XDG_CACHE_HOME XDG_STATE_HOME \
   XDG_DATA_HOME XDG_RUNTIME_DIR LANG LOCALE_ARCHIVE GVFS_DISABLE_FUSE DCONF_PROFILE \
   DBUS_SYSTEM_BUS_ADDRESS TZ TZDIR
 chmod 700 "$XDG_RUNTIME_DIR"
@@ -392,8 +393,8 @@ done
 # The notification history the bell's panel reads at start: three sample notifications, two
 # of them not seen yet.
 now_s="$(date +%s)"
-mkdir -p "$XDG_STATE_HOME/shojiwm-desktop"
-cat >"$XDG_STATE_HOME/shojiwm-desktop/notifications.json" <<JSON
+mkdir -p "$XDG_STATE_HOME/paravent"
+cat >"$XDG_STATE_HOME/paravent/notifications.json" <<JSON
 {"unread": 2, "entries": [
   {"app": "Calendar", "icon": "x-office-calendar", "summary": "Team meeting in 15 minutes", "body": "Room 2, with Sam and Robin.", "time": $(((now_s - 120) * 1000))},
   {"app": "Downloads", "icon": "folder-download", "summary": "Download complete", "body": "holiday-photos.zip (48 MB) is in your Downloads folder.", "time": $(((now_s - 1500) * 1000))},
@@ -666,7 +667,7 @@ say "Xvfb is on $display"
 
 say "starting ShojiWM (nested backend, software rendering)"
 export LIBGL_ALWAYS_SOFTWARE=1
-# The compositor starts shojiwm-shell; wgpu draws it with Vulkan in software
+# The compositor starts paravent-shell; wgpu draws it with Vulkan in software
 # (lavapipe).
 {
   # The shell runs in a namespace of its own when bubblewrap can make one: a made-up host
@@ -688,10 +689,10 @@ export LIBGL_ALWAYS_SOFTWARE=1
     shell_bin="$SHOTS_SHELL_BIN"
     shell_libs="export LD_LIBRARY_PATH=\"$SHOTS_SHELL_LIBS\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}\""
   else
-    shell_bin="$(command -v shojiwm-shell)"
+    shell_bin="$(command -v paravent-shell)"
     shell_libs=""
   fi
-  stub shojiwm-shell <<SH
+  stub paravent-shell <<SH
 #!/bin/sh
 $shell_libs
 export XDG_CONFIG_DIRS="$work/xdg"
@@ -907,14 +908,14 @@ shell_call() {
     settle 400 0 3000
   fi
   mark
-  shojiwm-shell msg "$@" || true
+  paravent-shell msg "$@" || true
 }
 
 # Whether the shell is still up. It is the first thing to check when a
 # picture comes out without a taskbar. The shell runs from bin/ (Nix) or
 # target/debug/ (cargo).
 alive() {
-  if pgrep -f '/shojiwm-shell$' >/dev/null; then
+  if pgrep -f '/paravent-shell$' >/dev/null; then
     say "shell: up ($1)"
   else
     say "shell: GONE ($1)"
@@ -960,7 +961,7 @@ term() {
 
 say "waiting for the shell"
 # The Control Panel's target is among the last the shell installs.
-wait_for "the shell" 60 shojiwm-shell msg controlpanel close || true
+wait_for "the shell" 60 paravent-shell msg controlpanel close || true
 settle 800 1 20000
 
 term "Documents" 600x360 "printf 'C:\\\\Users\\\\sacha> dir\\n\\n  Documents\\n  Pictures\\n  Music\\n\\n'; sleep 3600"
@@ -1395,7 +1396,7 @@ share_request='{"app_id":"foot","prefer":"output","sources":[
   {"id":"winit","kind":"output","name":"winit","description":"Nested screen","width":1280,"height":800},
   {"id":"window-1","kind":"window","app_id":"foot","title":"Documents"},
   {"id":"window-2","kind":"window","app_id":"foot","title":"Notes"}]}'
-printf '%s\n' "$share_request" | shojiwm-shell pick-source >/dev/null 2>&1 &
+printf '%s\n' "$share_request" | paravent-shell pick-source >/dev/null 2>&1 &
 pick_pid=$!
 pids+=("$pick_pid")
 shot "share-screen"

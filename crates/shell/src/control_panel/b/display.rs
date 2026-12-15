@@ -442,7 +442,7 @@ pub fn page() -> Div {
             || {
                 note(
                     "The compositor did not list the screens. This page works only in a \
-                     shojiwm-desktop session.",
+                     paravent session.",
                 )
             },
         ))
@@ -470,7 +470,7 @@ pub fn page() -> Div {
             move || !d.confirming(),
             move || {
                 control_row(10.0)
-                    .pt(4.0)
+                    .pt(4.0_f32)
                     .child(cp_button("Apply", move || d.apply()))
                     .child(show(
                         || settings().with(|s| !s.display_choices.is_empty()),
@@ -479,7 +479,7 @@ pub fn page() -> Div {
             },
         ))
         .child(note(
-            "Your choices replace the session's layout (SHOJIWM_DESKTOP_OUTPUTS) for the screens \
+            "Your choices replace the session's layout (PARAVENT_OUTPUTS) for the screens \
              you change; the screens are then placed side by side, left to right.",
         ))
 }
@@ -577,7 +577,7 @@ fn layout_picture(d: Display) -> Div {
         .relative()
         .w_full()
         .h(LAYOUT_HEIGHT)
-        .border(1.0)
+        .border(1.0_f32)
         .overflow_clip()
         .on_resized(move |w, _| frame_width.set(w))
         .dyn_style(|s| {
@@ -648,7 +648,7 @@ fn screen_tile(d: Display, index: usize, name: String, x: f32, y: f32, w: f32, h
         .dyn_style(move |s| {
             let on = chosen.get();
             s.rounded(corner(2.0))
-                .border(if on { 2.0 } else { 1.0 })
+                .border(if on { 2.0 } else { 1.0_f32 })
                 .border_color(if on {
                     scheme().field_focus
                 } else {
@@ -724,7 +724,7 @@ fn choices(d: Display) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(10.0)
+        .gap(10.0_f32)
         .child(row("Display:", screen_combo))
         .child(row("Resolution:", size_combo))
         .child(row("Refresh rate:", rate_combo))
@@ -737,12 +737,12 @@ fn confirm_box(d: Display) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .gap(12.0)
+        .gap(12.0_f32)
         .w_full()
         .min_h(FIELD_HEIGHT + 20.0)
-        .px(12.0)
-        .py(10.0)
-        .border(1.0)
+        .px(12.0_f32)
+        .py(10.0_f32)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let dark = dark_look();
             s.rounded(corner(3.0))

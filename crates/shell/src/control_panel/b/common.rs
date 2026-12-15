@@ -61,8 +61,8 @@ pub fn cp_field(input: TextInput, width: f32, border: impl Fn(bool) -> Color + '
         .flex_none()
         .w(width)
         .h(FIELD_HEIGHT)
-        .px(6.0)
-        .border(1.0)
+        .px(6.0_f32)
+        .border(1.0_f32)
         .overflow_clip()
         .dyn_style(move |s| {
             s.rounded(field_radius())

@@ -769,7 +769,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "xdg-desktop-portal-shojiwm-desktop"
+name = "xdg-desktop-portal-paravent"
 version = "0.1.0"
 dependencies = [
  "serde",

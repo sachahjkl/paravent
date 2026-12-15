@@ -5,7 +5,7 @@
 //! programs make on the session bus and prints each one as a line of JSON. Notifications that
 //! only show a level (volume, brightness: the `x-canonical-private-synchronous` or
 //! `x-dunst-stack-tag` hints) and the transient ones stay out of the list. The list is kept in
-//! `$XDG_STATE_HOME/shojiwm-desktop/notifications.json`, so it outlives a restart of the shell
+//! `$XDG_STATE_HOME/paravent/notifications.json`, so it outlives a restart of the shell
 //! and a new session.
 
 use super::{
@@ -91,8 +91,10 @@ impl ActionKey {
     fn from_notify(message: &Value, actions: &Value) -> Option<Self> {
         let has_default = actions
             .as_array()?
-            .chunks_exact(2)
-            .any(|pair| pair[0].as_str() == Some("default") && pair[1].is_string());
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .any(|[key, label]| key.as_str() == Some("default") && label.is_string());
         if !has_default {
             return None;
         }
@@ -278,7 +280,7 @@ fn save() {
 fn start_writer() -> Sender<Saved> {
     let (sender, received) = std::sync::mpsc::channel::<Saved>();
     let _ = std::thread::Builder::new()
-        .name("shojiwm-shell notifications".into())
+        .name("paravent-shell notifications".into())
         .spawn(move || {
             while let Ok(mut saved) = received.recv() {
                 while let Ok(newer) = received.try_recv() {
@@ -443,7 +445,7 @@ fn start_action_worker() {
     let (send, receive) = std::sync::mpsc::channel();
     ACTION_REQUESTS.with(|slot| *slot.borrow_mut() = Some(send));
     let _ = std::thread::Builder::new()
-        .name("shojiwm-shell history actions".into())
+        .name("paravent-shell history actions".into())
         .spawn(move || {
             let connect = || {
                 Builder::session()?
@@ -592,7 +594,7 @@ fn set_presentation(on: bool) {
                 .args([
                     "--what=idle:sleep",
                     "--mode=block",
-                    "--who=ShojiWM",
+                    "--who=Paravent",
                     "--why=Presentation",
                 ])
                 .arg(std::env::current_exe().map_err(|e| e.to_string())?)
@@ -630,7 +632,7 @@ pub(crate) fn presentation_control() -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(4.0)
+        .gap(4.0_f32)
         .child(cp_check(
             "Presentation mode",
             Binding::new(presenting, set_presentation),
@@ -718,8 +720,8 @@ pub fn icon(output_name: &str) -> Div {
         .top(2.0)
         .h(12.0)
         .min_w(12.0)
-        .px(3.0)
-        .border(1.0)
+        .px(3.0_f32)
+        .border(1.0_f32)
         .flex()
         .items_center()
         .justify_center()
@@ -727,7 +729,7 @@ pub fn icon(output_name: &str) -> Div {
         .fill(|| vertical_gradient(&[(0.0, COUNT_TOP), (1.0, COUNT_BOTTOM)]))
         .dyn_style(move |s| {
             let s = s
-                .rounded(6.0)
+                .rounded(6.0_f32)
                 .border_color(COUNT_OUTLINE)
                 .font_family(font())
                 .text_size(COUNT_SIZE)
@@ -828,14 +830,14 @@ fn panel() -> Div {
         div()
             .flex()
             .flex_col()
-            .gap(2.0)
+            .gap(2.0_f32)
             .children(entries.into_iter().map(card).collect::<Vec<_>>())
     });
     let empty = div()
         .flex()
         .items_center()
         .h(40.0)
-        .pl(16.0)
+        .pl(16.0_f32)
         .dyn_style(move |s| {
             if h.entries.with(Vec::is_empty) {
                 s
@@ -867,7 +869,7 @@ fn panel() -> Div {
                 }),
         )
         .child(empty)
-        .child(presentation_control().px(10.0))
+        .child(presentation_control().px(10.0_f32))
         .child(div().flex_1().min_h(8.0))
         .child(footer(
             32.0,
@@ -909,12 +911,12 @@ fn card(entry: Entry) -> Div {
         .min_w(0.0)
         .flex()
         .flex_col()
-        .gap(1.0)
+        .gap(1.0_f32)
         .child(
             div()
                 .flex()
                 .flex_row()
-                .gap(6.0)
+                .gap(6.0_f32)
                 .child(
                     one_line(body_text(title, || scheme().text).font_weight(FontWeight::BOLD))
                         .flex_1(),
@@ -945,13 +947,13 @@ fn card(entry: Entry) -> Div {
         .flex()
         .flex_row()
         .items_start()
-        .gap(8.0)
+        .gap(8.0_f32)
         .min_h(44.0)
-        .pl(8.0)
-        .pr(28.0)
-        .pt(7.0)
-        .pb(7.0)
-        .border(1.0)
+        .pl(8.0_f32)
+        .pr(28.0_f32)
+        .pt(7.0_f32)
+        .pb(7.0_f32)
+        .border(1.0_f32)
         .interaction(ui)
         .on_click(move |_| open_card(id))
         .dyn_style(move |s| {
@@ -968,7 +970,7 @@ fn card(entry: Entry) -> Div {
             div()
                 .flex_none()
                 .w(24.0)
-                .pt(1.0)
+                .pt(1.0_f32)
                 .child(shell_icon(move || icon.get(), 24.0)),
         )
         .child(words)
@@ -977,14 +979,14 @@ fn card(entry: Entry) -> Div {
                 .absolute()
                 .right(8.0)
                 .top(4.0)
-                .px(2.0)
+                .px(2.0_f32)
                 .interaction(cross)
                 .on_click(move |e| {
                     e.stop_propagation();
                     remove(id);
                 })
                 .dyn_style(move |s| {
-                    let s = s.text_size(16.0).text_color(if cross.hovered() {
+                    let s = s.text_size(16.0_f32).text_color(if cross.hovered() {
                         ERROR_RED
                     } else {
                         scheme().text_muted

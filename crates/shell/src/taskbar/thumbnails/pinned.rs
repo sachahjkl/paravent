@@ -58,7 +58,7 @@ pub(super) fn follow(bar: Bar) {
             .fit_content()
             .margin(margin)
             .output(&output)
-            .namespace("shojiwm-desktop-pinned-preview");
+            .namespace("paravent-pinned-preview");
         let handle = untrack(|| {
             open_layer(options, move || {
                 let height = width * 0.5625;
@@ -78,8 +78,8 @@ pub(super) fn follow(bar: Bar) {
                     }
                 };
                 popup_frame()
-                    .p(7.0)
-                    .gap(6.0)
+                    .p(7.0_f32)
+                    .gap(6.0_f32)
                     .child(
                         div()
                             .w(width)

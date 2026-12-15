@@ -42,7 +42,7 @@ pub fn popup_frame() -> Div {
     div()
         .flex()
         .flex_col()
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .fill(|| {
             let c = scheme();
@@ -65,7 +65,7 @@ fn tooltip_box() -> Div {
     div()
         .flex()
         .flex_col()
-        .border(1.0)
+        .border(1.0_f32)
         .select_none()
         .fill(|| {
             let c = scheme();
@@ -95,7 +95,7 @@ fn tooltip_box() -> Div {
 /// The box of a tooltip ([`tooltip_box`]), its lines kept as they are. For a tooltip with more
 /// than a line of text in it; see [`shell_tooltip`] for one of text.
 pub fn tooltip_frame() -> Div {
-    tooltip_box().px(8.0).py(5.0).whitespace_nowrap()
+    tooltip_box().px(8.0_f32).py(5.0_f32).whitespace_nowrap()
 }
 
 /// `target` with a tooltip of `label` (lines split by `\n`): it shows once the pointer has
@@ -142,7 +142,7 @@ pub fn rich_tooltip(
         || true,
         move || {
             tooltip_box()
-                .p(8.0)
+                .p(8.0_f32)
                 .max_w(max_width)
                 .child(content())
                 .access(|a| a.role(Role::Tooltip))

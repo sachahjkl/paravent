@@ -6,7 +6,7 @@
   perSystem = {pkgs, ...}: {
     packages.shojiwm = pkgs.callPackage "${inputs.shojiwm}/nix/package.nix" {
       libgbm = pkgs.libgbm or pkgs.mesa;
-      xwayland = pkgs.xwayland or (pkgs.xorg.xwayland or null);
+      inherit (pkgs) xwayland;
     };
   };
 }

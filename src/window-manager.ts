@@ -88,7 +88,7 @@ export const WIN_PLACED = createWindowState<boolean>("placed", {
 
 // The close's curve played backwards: opening is the close in reverse.
 /** The app id of the desktop shell's own windows (`crates/shell`, `main.rs`). */
-const SHELL_APP_ID = "shojiwm-shell";
+const SHELL_APP_ID = "paravent-shell";
 const OPEN_EASING = cubicBezier(0, 0, 0.6, 1);
 const CLOSE_EASING = cubicBezier(0.4, 0, 1, 1);
 const MINIMIZE_CHANNEL = "desktop.minimize";

@@ -12,7 +12,7 @@
 //! Everything comes from PipeWire through `audio()`, follows it live, and every change applies
 //! at once. There are no level meters: AntiWebUI does not read the sound itself.
 //!
-//! `shojiwm-shell msg sound open [page]` and `close` drive it; the pages are `playback`,
+//! `paravent-shell msg sound open [page]` and `close` drive it; the pages are `playback`,
 //! `recording`, `outputs`, `inputs` and `configuration`.
 
 mod cards;
@@ -232,9 +232,9 @@ fn card_box() -> Div {
         .w_full()
         .flex()
         .flex_col()
-        .gap(6.0)
-        .p(10.0)
-        .border(1.0)
+        .gap(6.0_f32)
+        .p(10.0_f32)
+        .border(1.0_f32)
         .dyn_style(|s| {
             let c = scheme();
             s.rounded(crate::theme::item_radius())
@@ -353,7 +353,7 @@ fn window_view() -> Div {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(10.0)
+                    .gap(10.0_f32)
                     .px(PAGE_PAD_X)
                     .pt(PAGE_PAD_TOP)
                     .pb(PAGE_PAD_BOTTOM)
@@ -414,9 +414,9 @@ fn side_pane() -> Div {
         .w(SIDE_WIDTH)
         .flex()
         .flex_col()
-        .gap(9.0)
-        .p(16.0)
-        .border_r(1.0)
+        .gap(9.0_f32)
+        .p(16.0_f32)
+        .border_r(1.0_f32)
         .overflow_clip()
         .fill(|| {
             let c = scheme();
@@ -425,7 +425,7 @@ fn side_pane() -> Div {
         .dyn_style(|s| s.border_color(scheme().menu_divider))
         .child(
             row(10.0)
-                .pb(6.0)
+                .pb(6.0_f32)
                 .child(picture("sound", HEADER_ICON))
                 .child(text(TITLE).whitespace_nowrap().dyn_style(|s| {
                     s.font_family(font())
