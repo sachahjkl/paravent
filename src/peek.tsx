@@ -216,6 +216,7 @@ export function createPeek(
       colors?: unknown;
       innerGap?: unknown;
       outerGap?: unknown;
+      focusFollowsMouse?: unknown;
     };
     const tiled = layout.tiling === true;
     const workspaces = tiled || layout.workspaces === true;
@@ -225,6 +226,7 @@ export function createPeek(
         ? Math.min(64, Math.max(0, value))
         : 4;
     manager.setTilingGaps(gap(layout.innerGap), gap(layout.outerGap));
+    manager.focusFollowsMouse = layout.focusFollowsMouse !== false;
     if (workspaces && !manager.desktopsEnabled) switcher.enableDesktops(true);
     if (manager.tiling.peek() !== tiled) manager.setTiling(tiled);
     if (!workspaces && manager.desktopsEnabled) switcher.enableDesktops(false);

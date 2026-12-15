@@ -147,6 +147,7 @@ pub struct Settings {
     pub pinned_preview: bool,
     pub virtual_desktops: bool,
     pub tiling: bool,
+    pub tiling_focus_follows_mouse: bool,
     pub tiling_colors: TilingColors,
     pub tiling_inner_gap: u32,
     pub tiling_outer_gap: u32,
@@ -276,6 +277,7 @@ impl Default for Settings {
             pinned_preview: true,
             virtual_desktops: false,
             tiling: false,
+            tiling_focus_follows_mouse: true,
             tiling_colors: TilingColors::default(),
             tiling_inner_gap: TILING_GAP_DEFAULT,
             tiling_outer_gap: TILING_GAP_DEFAULT,
@@ -395,6 +397,7 @@ const KEYS: &[&str] = &[
     "pinnedPreview",
     "virtualDesktops",
     "tiling",
+    "tilingFocusFollowsMouse",
     "tilingColors",
     "tilingInnerGap",
     "tilingOuterGap",
@@ -552,6 +555,7 @@ impl Settings {
         set!(pinned_preview, b("pinnedPreview"));
         set!(virtual_desktops, b("virtualDesktops"));
         s.apply_tiling(b("tiling").unwrap_or_default());
+        set!(tiling_focus_follows_mouse, b("tilingFocusFollowsMouse"));
         set!(
             tiling_colors,
             obj.get("tilingColors").map(TilingColors::from_json)
@@ -692,6 +696,7 @@ impl Settings {
             "pinnedPreview": self.pinned_preview,
             "virtualDesktops": self.virtual_desktops,
             "tiling": self.tiling,
+            "tilingFocusFollowsMouse": self.tiling_focus_follows_mouse,
             "tilingColors": self.tiling_colors.to_json(),
             "tilingInnerGap": self.tiling_inner_gap,
             "tilingOuterGap": self.tiling_outer_gap,
@@ -1293,6 +1298,21 @@ mod tests {
         let saved = settings.to_json();
         assert_eq!(saved["tiling"], false);
         assert_eq!(saved["virtualDesktops"], true);
+    }
+
+    #[test]
+    fn tiling_focus_defaults_to_pointer_and_keeps_an_explicit_click_choice() {
+        assert!(Settings::from_json(&json!({})).tiling_focus_follows_mouse);
+        assert!(
+            Settings::from_json(&json!({"tilingFocusFollowsMouse": null}))
+                .tiling_focus_follows_mouse
+        );
+
+        let mut settings = Settings::from_json(&json!({"tilingFocusFollowsMouse": true}));
+        settings.tiling_focus_follows_mouse = false;
+        let saved = settings.to_json();
+        assert_eq!(saved["tilingFocusFollowsMouse"], false);
+        assert_eq!(Settings::from_json(&saved), settings);
     }
 
     #[test]

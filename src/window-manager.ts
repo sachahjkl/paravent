@@ -401,6 +401,8 @@ export class FloatingWindowManager {
    */
   private closing = new Set<string>();
   private currentOutput: string | undefined;
+  public focusFollowsMouse = true;
+  private pointerWindow?: string;
   /** Windows that "show desktop" minimised, so the next call restores them. */
   private hiddenByShowDesktop: string[] = [];
   /**
@@ -1970,6 +1972,31 @@ export class FloatingWindowManager {
     if (event.outputName) {
       this.currentOutput = event.outputName;
     }
+    if (!event.delta.x && !event.delta.y) return;
+    const id =
+      event.target.kind === "window" ? event.target.windowId : undefined;
+    if (id === this.pointerWindow) return;
+    this.pointerWindow = id;
+    if (
+      !id ||
+      !this.tiling.peek() ||
+      !this.focusFollowsMouse ||
+      this.tileGesture ||
+      this.resizeMode ||
+      this.moveDrag ||
+      this.tabDrag ||
+      this.closing.has(id)
+    )
+      return;
+    const window = this.windowsById.get(id);
+    if (
+      window &&
+      !window.isFocused.peek() &&
+      window.state[WIN_DESKTOP].peek() === this.desktop.peek() &&
+      !window.state[WIN_MINIMIZED].peek() &&
+      !this.groups.isAwayPeek(id)
+    )
+      window.focus();
   }
 
   // ----- move and resize --------------------------------------------------

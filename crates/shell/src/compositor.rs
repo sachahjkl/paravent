@@ -319,6 +319,7 @@ pub fn share_settings() {
             json!({
                 "tiling": s.tiling,
                 "workspaces": s.virtual_desktops,
+                "focusFollowsMouse": s.tiling_focus_follows_mouse,
                 "colors": s.tiling_colors.to_json(),
                 "innerGap": s.tiling_inner_gap,
                 "outerGap": s.tiling_outer_gap,

@@ -330,7 +330,7 @@ pub fn placement_page() -> Div {
             || crate::compositor::active_workspace().is_some(),
             workspace_controls,
         ))
-        .child(tiling_gaps())
+        .child(tiling_controls())
         .child(option(
             "folder",
             "Restore a saved session at sign-in",
@@ -434,7 +434,7 @@ fn workspace_controls() -> Div {
         }))
 }
 
-fn tiling_gaps() -> Div {
+fn tiling_controls() -> Div {
     let set_both = |gap| {
         change(|s| {
             s.tiling_inner_gap = gap;
@@ -443,7 +443,15 @@ fn tiling_gaps() -> Div {
     };
     page(8.0)
         .self_stretch()
-        .child(sub_heading("Tiling Gaps"))
+        .child(sub_heading("Tiling"))
+        .child(row(12.0).child(note("Focus:")).child(cp_combo(
+            labels(&["Pointer", "Click"]),
+            choice(
+                vec![true, false],
+                |s| s.tiling_focus_follows_mouse,
+                |s, value| s.tiling_focus_follows_mouse = value,
+            ),
+        )))
         .child(tiling_gap_slider(
             "Between tiles",
             |s| s.tiling_inner_gap,
