@@ -23,7 +23,6 @@
   cfg = config.services.paravent-greeter;
   vt = toString config.services.greetd.settings.terminal.vt;
   transitionPath = "/run/paravent-login";
-  launchMark = "paravent-greeter-launched";
   greeterJournal = "${pkgs.systemd}/bin/systemd-cat -t paravent-greeter --";
   sessions = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
 
@@ -38,7 +37,7 @@
     # The pictures of the log-on screen are the configuration's.
     export PARAVENT_SHELL_DIR=${package}/shell
     if ${lib.getExe shell} greeter; then
-      ${pkgs.coreutils}/bin/touch "$XDG_RUNTIME_DIR/${launchMark}"
+      ${pkgs.coreutils}/bin/touch "$PARAVENT_GREETER_RUN_DIR/launched"
       # Start painting independently. greetd cannot run the session until we exit.
       printf 'start' > ${transitionPath}
     fi
@@ -104,24 +103,64 @@
   '';
 
   greeterOrText = pkgs.writeShellScript "paravent-greeter-or-text" ''
-    mark="$XDG_RUNTIME_DIR/${launchMark}"
-    ${pkgs.coreutils}/bin/rm -f "$mark"
+    runDir=$(${pkgs.coreutils}/bin/mktemp -d "$XDG_RUNTIME_DIR/paravent-greeter.XXXXXXXX") \
+      || exec ${textLogon}
+    export PARAVENT_GREETER_RUN_DIR="$runDir"
+    export PARAVENT_GREETER_PRESENTED="$runDir/presented"
+    compositor=
+    watcher=
+    cleanup() {
+      if [ -n "$watcher" ]; then
+        kill "$watcher" 2>/dev/null || true
+        wait "$watcher" 2>/dev/null || true
+      fi
+      if [ -n "$compositor" ]; then
+        kill -KILL -- "-$compositor" 2>/dev/null || true
+        wait "$compositor" 2>/dev/null || true
+      fi
+      ${pkgs.coreutils}/bin/rm -f "$runDir/presented" "$runDir/launched"
+      ${pkgs.coreutils}/bin/rmdir "$runDir"
+    }
+    trap cleanup EXIT
+    trap 'exit 1' HUP INT TERM
     # This compositor hosts only the login screen, not a desktop session.
     # Hide the console cursor between compositors. Restore it for agreety.
     printf '\033[?25l'
+    unset WAYLAND_DEBUG
     export XCURSOR_THEME=${lib.escapeShellArg cfg.cursor.theme}
     export XCURSOR_SIZE=${toString cfg.cursor.size}
     ${lib.optionalString (cfg.cursor.package != null) ''
       export XCURSOR_PATH="${cfg.cursor.package}/share/icons''${XCURSOR_PATH:+:$XCURSOR_PATH}"
     ''}
-    # Hyprland writes its banner and log to its output: to the journal
-    # (journalctl -t paravent-greeter), not over the log-on screen's
-    # terminal before it draws. By its full path: start-hyprland looks for
-    # Hyprland on PATH, where only a system that installs it has one.
+    # Keep the compositor and its children together without leaving the seat.
+    # Start Hyprland directly so a compositor crash takes the text path.
+    set -m
     HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 \
-      ${greeterJournal} \
-      ${pkgs.hyprland}/bin/start-hyprland --path ${lib.getExe pkgs.hyprland} -- --config ${hyprlandConfig}
-    if [ -e "$mark" ]; then
+      ${greeterJournal} ${lib.getExe pkgs.hyprland} --config ${hyprlandConfig} &
+    compositor=$!
+    set +m
+    ${pkgs.coreutils}/bin/sleep ${toString cfg.startupTimeout} &
+    watcher=$!
+    wait -n -f -p finished "$compositor" "$watcher" || true
+    if [ "''${finished:-}" = "$watcher" ]; then
+      watcher=
+      if [ -s "$PARAVENT_GREETER_PRESENTED" ]; then
+        wait "$compositor" || true
+      else
+        printf 'Timed out waiting for the first frame\n' | ${greeterJournal}
+        kill -TERM -- "-$compositor" 2>/dev/null || true
+        ${pkgs.coreutils}/bin/sleep 2 &
+        watcher=$!
+        wait -n -f "$compositor" "$watcher" 2>/dev/null || true
+      fi
+    fi
+    launched=false
+    if [ -e "$runDir/launched" ]; then
+      launched=true
+    fi
+    cleanup
+    trap - EXIT
+    if "$launched"; then
       exit 0
     fi
     exec ${textLogon}
@@ -157,6 +196,12 @@
 in {
   options.services.paravent-greeter = {
     enable = lib.mkEnableOption "the Paravent log-on screen through greetd";
+
+    startupTimeout = lib.mkOption {
+      type = lib.types.ints.positive;
+      default = 15;
+      description = "Seconds to wait for the first graphical log-on frame before offering text log-on.";
+    };
 
     users = lib.mkOption {
       type = lib.types.nonEmptyListOf lib.types.str;

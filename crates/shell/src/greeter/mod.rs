@@ -11,6 +11,7 @@
 //!   (`share/wayland-sessions`);
 //! - `PARAVENT_GREETER_DEFAULT_SESSION`: the session chosen the first time, by file name
 //!   without `.desktop`. Each account's last session takes precedence.
+//! - `PARAVENT_GREETER_PRESENTED`: the file to write after the main screen presents the log-on.
 //!
 //! When PAM asks more than the password (a one-time code), the field shows the question and
 //! what is typed next answers it.
@@ -651,6 +652,9 @@ fn surface(primary: Memo<bool>, greeter: Greeter) -> Div {
 /// The log-on screen, until greetd has started a session: `Ok` then, an error when it left
 /// without (greetd's command then offers its text log-on).
 pub fn run() -> Result<(), String> {
+    let presented = Rc::new(Cell::new(
+        std::env::var_os("PARAVENT_GREETER_PRESENTED").map(PathBuf::from),
+    ));
     let logins = std::env::var("PARAVENT_GREETER_USERS")
         .ok()
         .and_then(|value| serde_json::from_str::<Vec<String>>(&value).ok())
@@ -681,13 +685,35 @@ pub fn run() -> Result<(), String> {
             for_each_output(move |output| {
                 let output_name = output.name.clone();
                 let primary = memo(move || crate::desktop::primary_output_name() == output_name);
+                let presented = presented.clone();
                 let layer = open_layer(
                     LayerOptions::new()
                         .layer(Layer::Overlay)
                         .anchor(Anchor::ALL)
                         .exclusive(Exclusive::Ignore)
                         .namespace("paravent-greeter"),
-                    move || surface(primary, greeter),
+                    move || {
+                        effect(move || {
+                            if primary.get() {
+                                let presented = presented.clone();
+                                on_next_presentation(move || {
+                                    if untrack(|| primary.get())
+                                        && let Some(path) = presented.take()
+                                    {
+                                        crate::background::off_thread(
+                                            move || std::fs::write(path, b"presented\n"),
+                                            |result| {
+                                                if let Err(error) = result {
+                                                    eprintln!("paravent-shell greeter: cannot report presentation: {error}");
+                                                }
+                                            },
+                                        );
+                                    }
+                                });
+                            }
+                        });
+                        surface(primary, greeter)
+                    },
                 );
                 // The keyboard goes to the main screen's password field alone.
                 effect(move || {

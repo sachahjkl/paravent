@@ -357,9 +357,10 @@ a short fact in French. The animation uses the Linux console framebuffer
 (`/dev/fb0`, XRGB8888). It stops when the desktop takes the display, you
 switch terminals, or 30 seconds pass. The session starts independently.
 
-If the log-on screen leaves without starting a session (a crash, or
-Ctrl+Alt+Delete on a log-on screen that drew nothing), greetd shows its text
-log-on, which starts the default session. Keep `/var/lib/greeter` if your
+If the graphical log-on crashes or does not show a frame within 15 seconds,
+greetd offers its text log-on. Set `startupTimeout` to change the deadline.
+Press Ctrl+Alt+Delete to leave the graphical log-on early.
+The text log-on starts the default session. Keep `/var/lib/greeter` if your
 root is not persistent: the last account and each account's last session live there.
 
 Elsewhere, run `paravent-shell greeter` in a compositor with wlr-layer-shell

@@ -25,7 +25,18 @@
     ];
   };
 
-  perSystem = {pkgs, ...}: {
+  perSystem = {
+    config,
+    pkgs,
+    ...
+  }: let
+    testModule = shell:
+      import ./greeter.nix {
+        package = config.packages.default;
+        inherit (config.packages) login;
+        inherit shell;
+      };
+  in {
     packages.login = import ./login.nix {inherit pkgs;};
 
     # The log-on screen in a VM: greetd, Hyprland, paravent-shell greeter, a password,
@@ -33,6 +44,14 @@
     checks.greeter = import ../tests/greeter.nix {
       inherit pkgs;
       module = self.nixosModules.greeter;
+      tracedModule = testModule (pkgs.writeShellScriptBin "paravent-shell" ''
+        export WAYLAND_DEBUG=client
+        exec ${pkgs.lib.getExe config.packages.shell} "$@"
+      '');
+      stalledModule = testModule (pkgs.writeShellScriptBin "paravent-shell" ''
+        printf 'Test greeter is waiting without a frame\n'
+        exec ${pkgs.coreutils}/bin/sleep infinity
+      '');
     };
   };
 }

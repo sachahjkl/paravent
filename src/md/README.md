@@ -44,6 +44,12 @@ directory that the system already keeps across boots.
   The greeter launches its own Hyprland by store path and uses only Wayland.
   Hyprland discards the output of the commands it starts, so the greeter
   opens its own journal stream.
+  The login supervisor waits for a presentation of the layer that takes the
+  keyboard. A socket, surface, or blank secondary output does not count.
+  The greeter reports the compositor's presentation feedback once through a
+  private file. The supervisor never needs the Wayland input trace.
+  If the compositor exits or the deadline passes, stop its process group
+  before offering the text login.
   The login compositor loads the cursor from the store. The client requests
   cursor shapes through Wayland, so both use the same theme and logical size.
   The login compositor supplies key repeat before it knows the user's settings.

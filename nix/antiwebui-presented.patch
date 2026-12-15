@@ -1,0 +1,230 @@
+diff --git a/src/anti-webui-app/src/runner.rs b/src/anti-webui-app/src/runner.rs
+index ca36db2..a90c0bc 100644
+--- a/src/anti-webui-app/src/runner.rs
++++ b/src/anti-webui-app/src/runner.rs
+@@ -227,6 +227,12 @@ impl Runner {
+     }
+
+     fn on_event(&mut self, ctx: &mut impl Host, event: WindowEvent) {
++        if let WindowEvent::FramePresented(token) = event {
++            if self.ui.presented(token) {
++                self.process(ctx);
++            }
++            return;
++        }
+         if let WindowEvent::Resized { size, scale } = &event {
+             self.logical = SizeI::new(
+                 scale.logical_ceil(size.width),
+@@ -292,6 +298,7 @@ impl Runner {
+         self.handle_requests(ctx);
+         let mut frame = self.ui.paint_frame(now);
+         let trace = self.pacing.trace();
++        self.ui.set_frame_token(trace.token);
+         self.overlay.paint(
+             &mut frame.window,
+             self.ui.scale(),
+diff --git a/src/anti-webui-core/src/event.rs b/src/anti-webui-core/src/event.rs
+index c4376ea..c24405b 100644
+--- a/src/anti-webui-core/src/event.rs
++++ b/src/anti-webui-core/src/event.rs
+@@ -261,6 +261,8 @@ pub enum DragResult {
+ /// Events sent by the platform layer to a window. Coordinates are physical pixels.
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum WindowEvent {
++    /// The compositor reported a presentation of this window's main surface.
++    FramePresented(u64),
+     /// The buffer size or the scale changed.
+     Resized {
+         size: SizeI,
+diff --git a/src/anti-webui-core/src/lib.rs b/src/anti-webui-core/src/lib.rs
+index 971ad62..f70149a 100644
+--- a/src/anti-webui-core/src/lib.rs
++++ b/src/anti-webui-core/src/lib.rs
+@@ -92,9 +92,9 @@ pub mod prelude {
+     pub use crate::window::{
+         CloseRequest, DecorationMode, Decorations, GpuBackend, GpuInfo, GpuKind, GpuPresent,
+         ResizeEdge, UiThreadHandle, WindowHandle, WindowId, WindowOptions, close_window,
+-        current_window, gpu_info, minimize_window, on_close_request, open_window, quit,
+-        request_close_window, set_window_maximized, set_window_title, show_window_menu,
+-        spawn_ui_thread, spawn_window, start_window_move, start_window_resize,
++        current_window, gpu_info, minimize_window, on_close_request, on_next_presentation,
++        open_window, quit, request_close_window, set_window_maximized, set_window_title,
++        show_window_menu, spawn_ui_thread, spawn_window, start_window_move, start_window_resize,
+         toggle_window_maximized, window_active, window_decorations, window_maximized,
+     };
+     pub use anti_webui_style::*;
+diff --git a/src/anti-webui-core/src/ui.rs b/src/anti-webui-core/src/ui.rs
+index 5ada866..3df6761 100644
+--- a/src/anti-webui-core/src/ui.rs
++++ b/src/anti-webui-core/src/ui.rs
+@@ -816,6 +816,18 @@ impl Ui {
+         with_doc(|d| d.scale)
+     }
+
++    #[doc(hidden)]
++    pub fn set_frame_token(&mut self, token: u64) {
++        crate::window::activate(self.window);
++        crate::window::set_frame_token(token);
++    }
++
++    #[doc(hidden)]
++    pub fn presented(&mut self, token: u64) -> bool {
++        crate::window::activate(self.window);
++        crate::window::tell_presented(token)
++    }
++
+     pub fn handle_event(&mut self, event: WindowEvent) {
+         crate::window::activate(self.window);
+         // A modal window it opened has the input until it closes.
+@@ -834,6 +846,9 @@ impl Ui {
+             return;
+         }
+         match event {
++            WindowEvent::FramePresented(token) => {
++                crate::window::tell_presented(token);
++            }
+             WindowEvent::Resized { size, scale } => self.resize(size, scale),
+             WindowEvent::PointerMoved {
+                 position,
+diff --git a/src/anti-webui-core/src/window.rs b/src/anti-webui-core/src/window.rs
+index 5230c5a..3d47297 100644
+--- a/src/anti-webui-core/src/window.rs
++++ b/src/anti-webui-core/src/window.rs
+@@ -349,6 +349,7 @@ impl CloseRequest {
+ }
+
+ type CloseHandler = Rc<dyn Fn(&CloseRequest)>;
++type PresentationHandler = (u64, Box<dyn FnOnce()>);
+
+ /// What the platform says of the window, and the signals that follow it.
+ #[derive(Clone, Copy, Default)]
+@@ -372,6 +373,8 @@ pub(crate) struct Info {
+     pub(crate) blocked: u32,
+     close_handlers: Vec<(u64, CloseHandler)>,
+     next_handler: u64,
++    last_frame_token: u64,
++    next_presentation: Option<PresentationHandler>,
+     shown: Shown,
+     signals: Option<ShownSignals>,
+     /// What draws the window, once something does.
+@@ -1193,6 +1196,39 @@ pub fn on_close_request(f: impl Fn(&CloseRequest) + 'static) {
+     });
+ }
+
++/// Runs once when the compositor presents a frame prepared after this registration.
++/// This currently requires Wayland presentation feedback. A new registration replaces the old one.
++pub fn on_next_presentation(f: impl FnOnce() + 'static) {
++    INFO.with(|info| {
++        let mut info = info.borrow_mut();
++        info.next_presentation = Some((info.last_frame_token, Box::new(f)));
++    });
++}
++
++pub(crate) fn set_frame_token(token: u64) {
++    INFO.with(|info| info.borrow_mut().last_frame_token = token);
++}
++
++pub(crate) fn tell_presented(token: u64) -> bool {
++    let callback = INFO.with(|info| {
++        let mut info = info.borrow_mut();
++        if info
++            .next_presentation
++            .as_ref()
++            .is_some_and(|(previous, _)| token > *previous)
++        {
++            info.next_presentation.take()
++        } else {
++            None
++        }
++    });
++    if let Some((_, callback)) = callback {
++        callback();
++        return true;
++    }
++    false
++}
++
+ /// Who draws the frame of the window. Reading it tracks it.
+ pub fn window_decorations() -> Decorations {
+     shown_signals().0.get()
+diff --git a/src/anti-webui-core/tests/windows.rs b/src/anti-webui-core/tests/windows.rs
+index 393434e..62dfce3 100644
+--- a/src/anti-webui-core/tests/windows.rs
++++ b/src/anti-webui-core/tests/windows.rs
+@@ -16,6 +16,29 @@ const SIZE: SizeI = SizeI {
+     height: 300,
+ };
+
++#[test]
++fn presentation_callback_runs_once_for_its_window() {
++    let presented = Rc::new(Cell::new(0));
++    let count = presented.clone();
++    let mut window = Ui::new(move || {
++        on_next_presentation(move || count.set(count.get() + 1));
++        div()
++    });
++    let mut other = Ui::new(div);
++    show(&mut window);
++    other.handle_event(WindowEvent::FramePresented(1));
++    assert_eq!(presented.get(), 0);
++    window.set_frame_token(1);
++    let count = presented.clone();
++    on_next_presentation(move || count.set(count.get() + 1));
++    window.handle_event(WindowEvent::FramePresented(1));
++    assert_eq!(presented.get(), 0);
++    window.set_frame_token(2);
++    window.handle_event(WindowEvent::FramePresented(2));
++    window.handle_event(WindowEvent::FramePresented(2));
++    assert_eq!(presented.get(), 1);
++}
++
+ fn show(ui: &mut Ui) {
+     ui.handle_event(WindowEvent::Resized {
+         size: SIZE,
+diff --git a/src/anti-webui-wayland/src/present.rs b/src/anti-webui-wayland/src/present.rs
+index e99287a..128672d 100644
+--- a/src/anti-webui-wayland/src/present.rs
++++ b/src/anti-webui-wayland/src/present.rs
+@@ -159,7 +159,7 @@ impl State {
+         else {
+             return false;
+         };
+-        presentation.feedback(wl, &self.qh, token);
++        presentation.feedback(wl, &self.qh, (token, surface));
+         true
+     }
+
+@@ -308,12 +308,12 @@ impl Dispatch<wp_presentation::WpPresentation, ()> for State {
+     }
+ }
+
+-impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for State {
++impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, (u64, SurfaceId)> for State {
+     fn event(
+         state: &mut Self,
+         _: &wp_presentation_feedback::WpPresentationFeedback,
+         event: wp_presentation_feedback::Event,
+-        token: &u64,
++        &(token, surface): &(u64, SurfaceId),
+         _: &Connection,
+         _: &QueueHandle<Self>,
+     ) {
+@@ -339,10 +339,15 @@ impl Dispatch<wp_presentation_feedback::WpPresentationFeedback, u64> for State {
+             wp_presentation_feedback::Event::Discarded => None,
+             _ => return,
+         };
+-        state.present.presentations.push(Presentation {
+-            token: *token,
+-            shown,
+-        });
++        if shown.is_some() && surface == SurfaceId::Window {
++            state
++                .events
++                .push(anti_webui_core::event::WindowEvent::FramePresented(token));
++        }
++        state
++            .present
++            .presentations
++            .push(Presentation { token, shown });
+     }
+ }

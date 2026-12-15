@@ -30,6 +30,14 @@
         lockFile = ../crates/shell/Cargo.lock;
         allowBuiltinFetchGit = true;
       };
+      # Use the toolkit's presentation hook until the dependency includes it.
+      postPatch = ''
+        substitute ${./antiwebui-presented.patch} presentation.patch \
+          --replace-fail /anti-webui-app/ /anti-webui-app-0.1.0/ \
+          --replace-fail /anti-webui-core/ /anti-webui-core-0.1.0/ \
+          --replace-fail /anti-webui-wayland/ /anti-webui-wayland-0.1.0/
+        patch --batch --fuzz=0 --directory "$cargoDepsCopy" -p2 < presentation.patch
+      '';
       nativeBuildInputs = [pkgs.pkg-config pkgs.makeWrapper];
       buildInputs = project.shellLibraries pkgs;
       postFixup = ''
