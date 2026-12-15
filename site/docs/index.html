@@ -538,9 +538,9 @@ paravent-shell msg lock lock</code></pre>
   the screen first shows the account list and selects the last account used. Use the arrow keys or Tab and Enter, or
   click an account. Press Escape at the password field to return to the list. Each account keeps its own last session.</p>
 <h3>NixOS module</h3>
-<p><code>nixosModules.greeter</code> enables greetd, starts a Hyprland of its own with your screens, and runs the log-on
-  screen in it. When a session starts, that Hyprland exits and greetd runs the session. If the log-on screen exits
-  without starting a session (a crash, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd>), greetd shows its text
+<p><code>nixosModules.greeter</code> enables greetd, starts a ShojiWM of its own with your screens and no X11 server, and runs
+  the log-on screen in it. When a session starts, that ShojiWM exits and greetd runs the session. If the log-on screen
+  exits without starting a session (a crash, no picture within <code>startupTimeout</code>, or <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Delete</kbd>), greetd shows its text
   log-on (agreety), which starts the default session.</p>
 <div class="table-box"><table>
 <thead><tr><th>Option of <code>services.paravent-greeter</code></th><th>Default</th><th>Meaning</th></tr></thead>
@@ -549,7 +549,10 @@ paravent-shell msg lock lock</code></pre>
 <tr><td><code>users</code></td><td><code>services.paravent.users</code>, if set</td><td class="wrap-ok">One or more normal accounts to show, in order.</td></tr>
 <tr><td><code>defaultSession</code></td><td><code>services.displayManager.defaultSession</code></td><td class="wrap-ok">The session chosen the first time, and the one the text log-on starts: the <code>.desktop</code> file name without the extension, for example <code>shojiwm-uwsm</code>.</td></tr>
 <tr><td><code>mainScreen</code></td><td><code>""</code></td><td class="wrap-ok">Connector of the screen with the log-on box. Empty: the first screen.</td></tr>
-<tr><td><code>monitors</code></td><td><code>[]</code></td><td class="wrap-ok">The screens, as Hyprland monitor rules: a list of <code>{ output; mode ? "preferred"; position ? "auto"; scale ? 1; }</code>. Empty: Hyprland's defaults.</td></tr>
+<tr><td><code>monitors</code></td><td><code>[]</code></td><td class="wrap-ok">The screens: a list of <code>{ output; mode ? "preferred"; position ? "auto"; scale ? 1; }</code>. <code>mode</code> is <code>preferred</code> or <code>WIDTHxHEIGHT[@HZ]</code>, <code>position</code> is <code>auto</code> or <code>XxY</code>. Empty: each screen's best mode.</td></tr>
+<tr><td><code>cursor.package</code>, <code>cursor.theme</code>, <code>cursor.size</code></td><td>Adwaita, <code>32</code></td><td class="wrap-ok">The pointer's theme, and its size in logical pixels.</td></tr>
+<tr><td><code>startupTimeout</code></td><td><code>15</code></td><td class="wrap-ok">Seconds to wait for the first picture before the text log-on.</td></tr>
+<tr><td><code>startUserManagersAtBoot</code></td><td><code>null</code></td><td class="wrap-ok"><code>true</code> starts the accounts' user services at boot, for a faster log-on. The desktop still waits for the password.</td></tr>
 <tr><td><code>keyboard.layout</code></td><td><code>services.xserver.xkb.layout</code></td><td class="wrap-ok">Keyboard layout.</td></tr>
 <tr><td><code>keyboard.variant</code></td><td><code>services.xserver.xkb.variant</code></td><td class="wrap-ok">Keyboard variant.</td></tr>
 <tr><td><code>keyboard.options</code></td><td><code>services.xserver.xkb.options</code></td><td class="wrap-ok">Keyboard options.</td></tr>
@@ -559,7 +562,7 @@ paravent-shell msg lock lock</code></pre>
 </table></div>
 <p>The module sets the greeter account's home to <code>/var/lib/greeter</code>. The last session chosen is in
   <code>/var/lib/greeter/.local/state/paravent/greeter.json</code>. If your root is not persistent, keep
-  <code>/var/lib/greeter</code>. Hyprland's log goes to the journal: <code>journalctl -t paravent-greeter</code>.</p>
+  <code>/var/lib/greeter</code>. The log goes to the journal: <code>journalctl -t paravent-greeter</code>.</p>
 <h3>Other systems</h3>
 <p>Run <code>paravent-shell greeter</code> as the greeter account, inside a compositor with wlr-layer-shell that greetd
   starts. Stop the compositor when the greeter exits. The greeter reads:</p>

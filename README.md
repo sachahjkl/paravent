@@ -325,7 +325,7 @@ the password field to return to the list. Each account keeps its own last
 session. If PAM asks a second question after the password (a one-time
 code), the field asks it.
 
-On NixOS, `nixosModules.greeter` sets it up: greetd, a Hyprland of its own
+On NixOS, `nixosModules.greeter` sets it up: greetd, a separate ShojiWM
 with your screens, and the greeter account. The account list defaults to
 `services.paravent.users` when you configure that option.
 
@@ -361,7 +361,9 @@ If the graphical log-on crashes or does not show a frame within 15 seconds,
 greetd offers its text log-on. Set `startupTimeout` to change the deadline.
 Press Ctrl+Alt+Delete to leave the graphical log-on early.
 The text log-on starts the default session. Keep `/var/lib/greeter` if your
-root is not persistent: the last account and each account's last session live there.
+root is not persistent: the last account, each account's last session and the
+graphics cache live there. The cache can start empty. If its directory is
+unusable, the greeter uses a temporary cache.
 
 Elsewhere, run `paravent-shell greeter` in a compositor with wlr-layer-shell
 that greetd starts as the greeter account, and stop the compositor when the
@@ -374,6 +376,7 @@ greeter exits. It reads:
 | `PARAVENT_GREETER_DEFAULT_SESSION` | The session chosen the first time: its file name without `.desktop`.                            |
 | `PARAVENT_PRIMARY_SCREEN`          | The connector of the main screen (`HDMI-A-1`). Without it, the first screen.                    |
 | `PARAVENT_SHELL_DIR`               | The folder of the pictures: the configuration's `shell`. Without it, `~/.config/shojiwm/shell`. |
+| `PARAVENT_GREETER_PRESENTED`       | The optional file that receives `presented` after the main screen presents the log-on.          |
 
 The account picture is AccountsService's (`/var/lib/AccountsService/icons/`):
 the greeter cannot read `~/.face`. To try it without logging out, run it
@@ -386,7 +389,7 @@ PARAVENT_GREETER_USERS='["user"]' PARAVENT_GREETER_SESSIONS=/run/current-system/
 ```
 
 `checks.<system>.greeter` runs the module end to end in VMs: a password
-typed into the log-on screen starts the session, the greeter's Hyprland
+typed into the log-on screen starts the session, the greeter's compositor
 leaves and the session chosen is kept; and a log-on screen killed gives way
 to the text log-on, which starts the default session.
 

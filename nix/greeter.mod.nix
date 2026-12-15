@@ -20,7 +20,7 @@
       in
         import ./greeter.nix {
           package = packages.default;
-          inherit (packages) shell login;
+          inherit (packages) shell login shojiwm;
         } {inherit config lib pkgs;})
     ];
   };
@@ -33,16 +33,17 @@
     testModule = shell:
       import ./greeter.nix {
         package = config.packages.default;
-        inherit (config.packages) login;
+        inherit (config.packages) login shojiwm;
         inherit shell;
       };
   in {
     packages.login = import ./login.nix {inherit pkgs;};
 
-    # The log-on screen in a VM: greetd, Hyprland, paravent-shell greeter, a password,
+    # The log-on screen in a VM: greetd, ShojiWM, paravent-shell greeter, a password,
     # and the session it starts.
     checks.greeter = import ../tests/greeter.nix {
       inherit pkgs;
+      shojiwm = pkgs.lib.getExe config.packages.shojiwm;
       module = self.nixosModules.greeter;
       tracedModule = testModule (pkgs.writeShellScriptBin "paravent-shell" ''
         export WAYLAND_DEBUG=client

@@ -1,7 +1,6 @@
 # The Windows 7 log-on screen as the display manager: greetd starts a
-# Hyprland of its own with the screens given here, and that Hyprland runs
-# `paravent-shell greeter`. Once it has started the chosen session, the
-# Hyprland leaves and greetd runs the session.
+# ShojiWM of its own with the screens given here. It runs `paravent-shell greeter`
+# and leaves before greetd runs the chosen session.
 #
 # If the log-on screen leaves without starting a session (it crashed, or
 # Ctrl+Alt+Delete left a log-on screen that drew nothing), greetd shows its
@@ -14,6 +13,7 @@
   package,
   shell,
   login,
+  shojiwm,
 }: {
   config,
   lib,
@@ -24,12 +24,14 @@
   vt = toString config.services.greetd.settings.terminal.vt;
   transitionPath = "/run/paravent-login";
   greeterJournal = "${pkgs.systemd}/bin/systemd-cat -t paravent-greeter --";
+  compositorProgram = lib.getExe shojiwm;
   sessions = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
 
-  # In the greeter's Hyprland: the log-on screen, then out. The mark tells
+  # In the greeter's compositor: the log-on screen, then out. The mark tells
   # greetd's command below that a session was started.
   greeterSession = pkgs.writeShellScript "paravent-greeter-session" ''
     export PATH=${lib.makeBinPath [pkgs.getent pkgs.systemd]}:$PATH
+    export XDG_STATE_HOME="$PARAVENT_GREETER_STATE_HOME"
     export PARAVENT_GREETER_USERS=${lib.escapeShellArg (builtins.toJSON cfg.users)}
     export PARAVENT_GREETER_SESSIONS=${sessions}
     export PARAVENT_GREETER_DEFAULT_SESSION=${lib.escapeShellArg cfg.defaultSession}
@@ -41,55 +43,74 @@
       # Start painting independently. greetd cannot run the session until we exit.
       printf 'start' > ${transitionPath}
     fi
-    # The configuration is Lua: dispatch takes a Lua call.
-    ${pkgs.hyprland}/bin/hyprctl dispatch 'hl.dsp.exit()'
+    exec ${compositorProgram} --quit
   '';
 
-  hyprlandConfig = pkgs.writeText "paravent-greeter-hyprland.lua" ''
-    ${lib.concatMapStrings (monitor: ''
-        hl.monitor({
-            output   = ${builtins.toJSON monitor.output},
-            mode     = ${builtins.toJSON monitor.mode},
-            position = ${builtins.toJSON monitor.position},
-            scale    = ${toString monitor.scale},
-        })
-      '')
-      cfg.monitors}
-    hl.on("hyprland.start", function()
-        -- Hyprland discards the output of commands it starts.
-        hl.exec_cmd("${greeterJournal} ${greeterSession}")
-    end)
-
-    -- A way out of a log-on screen that draws nothing: greetd then shows
-    -- its text log-on.
-    hl.bind("CTRL + ALT + Delete", hl.dsp.exit())
-
-    hl.config({
-        misc = {
-            disable_hyprland_logo   = true,
-            force_default_wallpaper = 0,
-        },
-        animations = {
-            enabled = false,
-        },
-        xwayland = {
-            enabled = false,
-        },
-        cursor = {
-            enable_hyprcursor = false,
-        },
-        ecosystem = {
-            no_update_news = true,
-        },
-        input = {
-            kb_layout          = ${builtins.toJSON cfg.keyboard.layout},
-            kb_variant         = ${builtins.toJSON cfg.keyboard.variant},
-            kb_options         = ${builtins.toJSON cfg.keyboard.options},
-            numlock_by_default = ${lib.boolToString cfg.keyboard.numLock},
-            repeat_rate        = ${toString cfg.keyboard.repeatRate},
-            repeat_delay       = ${toString cfg.keyboard.repeatDelay},
-        },
+  monitorRules = lib.listToAttrs (map (monitor: let
+    mode = builtins.match "([1-9][0-9]*)x([1-9][0-9]*)(@([0-9]+([.][0-9]+)?))?" monitor.mode;
+    position = builtins.match "(-?[0-9]+)x(-?[0-9]+)" monitor.position;
+    numberAt = parts: index: builtins.fromJSON (builtins.elemAt parts index);
+  in
+    lib.nameValuePair monitor.output {
+      resolution =
+        if monitor.mode == "preferred"
+        then "best"
+        else if mode == null
+        then throw "Invalid greeter monitor mode: ${monitor.mode}. Use preferred or WIDTHxHEIGHT[@HZ]."
+        else
+          {
+            width = numberAt mode 0;
+            height = numberAt mode 1;
+          }
+          // lib.optionalAttrs (builtins.elemAt mode 3 != null) {
+            refreshRate = numberAt mode 3;
+          };
+      position =
+        if monitor.position == "auto"
+        then "auto"
+        else if position == null
+        then throw "Invalid greeter monitor position: ${monitor.position}. Use auto or XxY."
+        else {
+          x = numberAt position 0;
+          y = numberAt position 1;
+        };
+      inherit (monitor) scale;
     })
+  cfg.monitors);
+  greeterConfigSource = pkgs.writeText "paravent-greeter.ts" ''
+    import { COMPOSITOR } from "shoji_wm";
+    import type { DisplayConfigDraft } from "shoji_wm/types";
+
+    // The runtime requires a composition callback even with only layer surfaces.
+    COMPOSITOR.window.composition = () => null;
+    const monitors: DisplayConfigDraft = ${builtins.toJSON monitorRules};
+    COMPOSITOR.output.configure(({ connected }) =>
+      Object.fromEntries(connected.map(({ name }) => [name, monitors[name] ?? monitors[""] ?? {
+        resolution: "best", position: "auto", scale: 1,
+      }])),
+    );
+    COMPOSITOR.input.configure((input) => {
+      input.global = { keyboard: ${builtins.toJSON (cfg.keyboard
+      // {
+        numLock =
+          if cfg.keyboard.numLock
+          then "on"
+          else "off";
+      })} };
+    });
+    COMPOSITOR.cursor.configure(${builtins.toJSON {inherit (cfg.cursor) size theme;}});
+    COMPOSITOR.key.bind("leave-log-on", "Ctrl+Alt+Delete", () => {
+      COMPOSITOR.process.spawn({ command: ["${compositorProgram}", "--quit"] });
+    });
+    COMPOSITOR.process.once("log-on", {
+      command: ["${pkgs.systemd}/bin/systemd-cat", "-t", "paravent-greeter", "--", "${greeterSession}"],
+    });
+  '';
+  greeterConfig = pkgs.runCommand "paravent-greeter-config" {} ''
+    mkdir -p "$out/node_modules"
+    cp ${greeterConfigSource} "$out/greeter.ts"
+    ln -s ${shojiwm}/lib/shojiwm/packages/shoji_wm "$out/node_modules/shoji_wm"
+    printf '%s\n' '{"private":true,"type":"module","dependencies":{"shoji_wm":"file:./node_modules/shoji_wm"}}' > "$out/package.json"
   '';
 
   textLogon = pkgs.writeShellScript "paravent-greeter-text-logon" ''
@@ -107,6 +128,7 @@
       || exec ${textLogon}
     export PARAVENT_GREETER_RUN_DIR="$runDir"
     export PARAVENT_GREETER_PRESENTED="$runDir/presented"
+    export PARAVENT_GREETER_STATE_HOME="''${XDG_STATE_HOME:-$HOME/.local/state}"
     compositor=
     watcher=
     cleanup() {
@@ -118,8 +140,7 @@
         kill -KILL -- "-$compositor" 2>/dev/null || true
         wait "$compositor" 2>/dev/null || true
       fi
-      ${pkgs.coreutils}/bin/rm -f "$runDir/presented" "$runDir/launched"
-      ${pkgs.coreutils}/bin/rmdir "$runDir"
+      ${pkgs.coreutils}/bin/rm -r -- "$runDir"
     }
     trap cleanup EXIT
     trap 'exit 1' HUP INT TERM
@@ -132,11 +153,15 @@
     ${lib.optionalString (cfg.cursor.package != null) ''
       export XCURSOR_PATH="${cfg.cursor.package}/share/icons''${XCURSOR_PATH:+:$XCURSOR_PATH}"
     ''}
+    export XDG_CACHE_HOME="$HOME/.cache"
+    if ! ${pkgs.coreutils}/bin/mkdir -p -- "$XDG_CACHE_HOME" 2>/dev/null \
+      || [ ! -w "$XDG_CACHE_HOME" ] || [ ! -x "$XDG_CACHE_HOME" ]; then
+      XDG_CACHE_HOME="$runDir/cache"
+    fi
     # Keep the compositor and its children together without leaving the seat.
-    # Start Hyprland directly so a compositor crash takes the text path.
     set -m
-    HYPRLAND_NO_SD_TARGET=1 HYPRLAND_NO_SD_VARS=1 \
-      ${greeterJournal} ${lib.getExe pkgs.hyprland} --config ${hyprlandConfig} &
+    XDG_STATE_HOME="$runDir/state" SHOJI_PUBLISH_ACTIVATION_ENV=off SHOJI_XWAYLAND=off \
+      ${greeterJournal} ${compositorProgram} --tty --log-off --config ${greeterConfig}/greeter.ts &
     compositor=$!
     set +m
     ${pkgs.coreutils}/bin/sleep ${toString cfg.startupTimeout} &
@@ -253,7 +278,7 @@ in {
         };
       });
       default = [];
-      description = "The screens, as Hyprland's monitor rules. Empty: Hyprland's defaults.";
+      description = "The screens. Use preferred or WIDTHxHEIGHT[@HZ] for the mode, and auto or XxY for the position.";
     };
 
     keyboard =

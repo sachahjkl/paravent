@@ -41,9 +41,13 @@ directory that the system already keeps across boots.
   The text login after a greeter failure must stay usable.
   The login compositor must not start the user's graphical target. That would
   run desktop applications as the greeter and compete with the user's login.
-  The greeter launches its own Hyprland by store path and uses only Wayland.
-  Hyprland discards the output of the commands it starts, so the greeter
-  opens its own journal stream.
+  The greeter launches ShojiWM with a configuration in the store. The desktop
+  configuration cannot start programs in the greeter. The environment switch
+  disables XWayland on ShojiWM versions that support it. Older versions ignore it.
+  The compositor and client share the greeter account's disk cache. If that
+  directory is unusable, use a temporary cache. Keep compositor state private
+  to each run so old compositor state cannot affect the next log-on.
+  The client keeps successful log-on choices in the account's state directory.
   The login supervisor waits for a presentation of the layer that takes the
   keyboard. A socket, surface, or blank secondary output does not count.
   The greeter reports the compositor's presentation feedback once through a
@@ -55,8 +59,8 @@ directory that the system already keeps across boots.
   The login compositor supplies key repeat before it knows the user's settings.
   Its defaults match the desktop's. The lock screen receives key repeat from
   the compositor of the active session, including changes in the Control Panel.
-  Keep the login compositor until a replacement can hand off the display and
-  run on the NVIDIA setup used by the desktop.
+  The VM checks the transfer of the seat and DRM device to the desktop.
+  A physical display check is still needed for the NVIDIA and Intel setups.
   Show only the configured log-on accounts. An account pick precedes the
   password when there is more than one account. Remember only successful
   log-ons, with a separate session for each account.
