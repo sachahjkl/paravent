@@ -36,7 +36,7 @@
     virtualisation = {
       memorySize = 3072;
       cores = 2;
-      qemu.options = ["-vga none" "-device virtio-gpu-pci"];
+      qemu.options = ["-vga none" "-device virtio-gpu-pci${pkgs.lib.optionalString trace ",xres=1920,yres=1080"}"];
     };
     users.users =
       {
@@ -57,7 +57,7 @@
     environment.systemPackages = [pkgs.jq];
     services.displayManager.sessionPackages =
       [(session "marker" "Marker")]
-      ++ pkgs.lib.optional multiple (session "second" "Second session");
+      ++ pkgs.lib.optional multiple (session "second" "Second");
     systemd.tmpfiles.rules = pkgs.lib.optionals multiple [
       "d /var/lib/greeter/.local 0700 greeter - -"
       "d /var/lib/greeter/.local/state 0700 greeter - -"
@@ -115,6 +115,21 @@ in
           timeout=timedelta(seconds=15),
       )
       machine.screenshot("greeter")
+      hyprctl = "runuser -u greeter -- env XDG_RUNTIME_DIR=/run/user/$(id -u greeter) ${pkgs.hyprland}/bin/hyprctl -i 0"
+      cursor_env = "tr '\\0' '\\n' < /proc/$(pgrep -u greeter -o -f '[p]aravent-shell greeter')/environ"
+      machine.succeed(f"{cursor_env} | grep -Fx XCURSOR_THEME=Adwaita")
+      machine.succeed(f"{cursor_env} | grep -Fx XCURSOR_SIZE=32")
+      for scale in (1.25, 1.875):
+          machine.succeed(
+              f"""{hyprctl} eval 'hl.config({{cursor={{no_hardware_cursors=1}}}})
+              hl.monitor({{output="", mode="1920x1080", position="0x0", scale={scale}}})
+              hl.dispatch(hl.dsp.cursor.move({{x=80, y=80}}))' | grep -x ok"""
+          )
+          machine.wait_until_succeeds(
+              f"{hyprctl} -j monitors | jq -e '.[0].scale == {scale}'",
+              timeout=timedelta(seconds=15),
+          )
+          machine.screenshot(f"greeter-cursor-{scale}.png")
       # The keypad sends a digit without a Num Lock keypress.
       machine.send_chars("secret")
       machine.send_key("kp_1")
@@ -148,13 +163,13 @@ in
       family.wait_for_text("Bob Builder", timeout=timedelta(seconds=120))
       family.send_key("right")
       family.send_key("ret")
-      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.wait_for_text("Second", timeout=timedelta(seconds=30))
       family.send_key("esc")
       family.wait_for_text("Choose an account", timeout=timedelta(seconds=30))
       family.send_key("tab")
       family.send_key("tab")
       family.send_key("ret")
-      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.wait_for_text("Second", timeout=timedelta(seconds=30))
       family.send_chars("second\n")
       family.wait_until_succeeds("grep -qx bob:second /tmp/session-started", timeout=timedelta(seconds=60))
       family.succeed(f"jq -e '.account == \"bob\" and .sessions.alice == \"marker\" and .sessions.bob == \"second\"' {choices}")
@@ -163,7 +178,7 @@ in
       family.succeed("rm /tmp/session-started; pkill -TERM -u bob -x sleep")
       family.wait_for_text("Choose an account", timeout=timedelta(seconds=120))
       family.send_key("ret")
-      family.wait_for_text("Second session", timeout=timedelta(seconds=30))
+      family.wait_for_text("Second", timeout=timedelta(seconds=30))
       family.send_chars("second\n")
       family.wait_until_succeeds("grep -qx bob:second /tmp/session-started", timeout=timedelta(seconds=60))
     '';

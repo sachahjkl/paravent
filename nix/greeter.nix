@@ -76,6 +76,9 @@
         xwayland = {
             enabled = false,
         },
+        cursor = {
+            enable_hyprcursor = false,
+        },
         ecosystem = {
             no_update_news = true,
         },
@@ -106,6 +109,11 @@
     # This compositor hosts only the login screen, not a desktop session.
     # Hide the console cursor between compositors. Restore it for agreety.
     printf '\033[?25l'
+    export XCURSOR_THEME=${lib.escapeShellArg cfg.cursor.theme}
+    export XCURSOR_SIZE=${toString cfg.cursor.size}
+    ${lib.optionalString (cfg.cursor.package != null) ''
+      export XCURSOR_PATH="${cfg.cursor.package}/share/icons''${XCURSOR_PATH:+:$XCURSOR_PATH}"
+    ''}
     # Hyprland writes its banner and log to its output: to the journal
     # (journalctl -t paravent-greeter), not over the log-on screen's
     # terminal before it draws. By its full path: start-hyprland looks for
@@ -232,6 +240,27 @@ in {
         };
       }
       // import ./greeter-key-repeat.nix {inherit lib;};
+
+    cursor = {
+      package = lib.mkOption {
+        type = lib.types.nullOr lib.types.package;
+        default = pkgs.adwaita-icon-theme;
+        defaultText = lib.literalExpression "pkgs.adwaita-icon-theme";
+        description = "Package with cursor themes under share/icons. Null leaves XCURSOR_PATH unchanged.";
+      };
+
+      theme = lib.mkOption {
+        type = lib.types.str;
+        default = "Adwaita";
+        description = "Name of the XCursor theme for the log-on screen.";
+      };
+
+      size = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 32;
+        description = "Cursor size in logical pixels, before output scaling.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable {

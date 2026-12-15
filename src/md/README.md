@@ -44,6 +44,8 @@ directory that the system already keeps across boots.
   The greeter launches its own Hyprland by store path and uses only Wayland.
   Hyprland discards the output of the commands it starts, so the greeter
   opens its own journal stream.
+  The login compositor loads the cursor from the store. The client requests
+  cursor shapes through Wayland, so both use the same theme and logical size.
   The login compositor supplies key repeat before it knows the user's settings.
   Its defaults match the desktop's. The lock screen receives key repeat from
   the compositor of the active session, including changes in the Control Panel.

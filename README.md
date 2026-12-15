@@ -347,6 +347,11 @@ The log-on screen repeats held keys at 50 keys per second after 200 ms.
 Set `keyboard.repeatRate` and `keyboard.repeatDelay` to change those values.
 The lock screen uses the active session's key repeat settings.
 
+The greeter defaults to the Adwaita cursor theme at 32 logical pixels.
+Set `cursor.package`, `cursor.theme` and `cursor.size` to change it.
+The package must contain the theme under `share/icons`.
+The default package is Nixpkgs' `adwaita-icon-theme` (CC BY-SA 3.0).
+
 After login, a cat chases a paper plane across the Modus background beside
 a short fact in French. The animation uses the Linux console framebuffer
 (`/dev/fb0`, XRGB8888). It stops when the desktop takes the display, you
