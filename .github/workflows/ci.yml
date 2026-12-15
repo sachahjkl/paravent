@@ -38,7 +38,10 @@ jobs:
           SYSTEM: ${{ matrix.system }}
         run: |
           nix flake check --no-build
-          nix build --no-link --keep-going ".#checks.$SYSTEM."{typecheck,changelog,pre-commit,portal,portal-lint,shell,shell-lint}
+          # Each system has its own set of checks. The greeter needs KVM: its own step runs it.
+          nix eval --json ".#checks.$SYSTEM" --apply 'checks: builtins.attrNames (removeAttrs checks ["greeter"])' \
+            | jq -r --arg system "$SYSTEM" '.[] | ".#checks.\($system).\(.)"' \
+            | xargs nix build --no-link --keep-going
 
       - name: Build the install packages
         run: nix build --no-link --print-out-paths .#{shell,config,portal,gtk-theme,icon-theme,login,shojiwm}
