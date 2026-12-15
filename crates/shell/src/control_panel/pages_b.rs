@@ -21,6 +21,9 @@ mod ease;
 mod network;
 #[path = "b/network_edit.rs"]
 mod network_edit;
+#[path = "b/network_enterprise_form.rs"]
+mod network_enterprise_form;
+pub(crate) use network_edit::enterprise_network_form;
 #[path = "b/sound.rs"]
 mod sound;
 #[path = "b/startup.rs"]

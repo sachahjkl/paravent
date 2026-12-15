@@ -18,7 +18,7 @@ pub(crate) use locale::{long_date, short_time};
 mod drives;
 mod energy;
 mod network;
-pub(crate) use network::rate_label;
+pub(crate) use network::{rate_label, reveal_key, wifi_list};
 mod notifications;
 mod privacy;
 pub(crate) use notifications::{
@@ -314,6 +314,10 @@ fn panel_popup(
     show(
         move || is_open(&name, panel),
         move || {
+            if panel == Panel::Network {
+                crate::taskbar::set_network_popup_keyboard(true);
+                on_cleanup(|| crate::taskbar::set_network_popup_keyboard(false));
+            }
             let t = untrack(theme);
             popup()
                 .placement(untrack(|| away_from_bar(align)))

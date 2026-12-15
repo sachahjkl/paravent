@@ -1,6 +1,6 @@
 //! Network and Sharing Center, from NetworkManager (`network()`): the map from this computer
-//! to the Internet, the networks in use with their addresses, the network adapters with Wi-Fi's
-//! switch, and the saved connections, which connect, disconnect, connect by themselves, are
+//! to the Internet, the networks in use with their addresses, nearby Wi-Fi networks, the network
+//! adapters, and the saved connections, which connect, disconnect, connect by themselves, are
 //! forgotten and are edited here (`network_edit`). A network that hides its name is joined
 //! from the link under them.
 
@@ -8,7 +8,7 @@ use super::common::{control_row, form_label, muted_small, page_column, tinted_te
 use super::network_edit::{hidden_network_form, properties};
 use crate::control_panel::{heading, note, sub_heading};
 use crate::paths::asset;
-use crate::status::ERROR_RED;
+use crate::status::{ERROR_RED, wifi_list};
 use crate::theme::{item_radius, scheme, theme};
 use crate::ui::glyph;
 use crate::ui::{cp_button, cp_check, cp_link, font};
@@ -169,13 +169,10 @@ pub fn page() -> Div {
         .child(heading(
             "View your basic network information and set up connections",
         ))
-        .child(show(
-            move || !net.available(),
-            || note("NetworkManager is not running: no network can be shown or changed."),
-        ))
         .child(map())
         .child(sub_heading("View your active networks"))
         .child(active_networks())
+        .child(wifi_list(false))
         .child(sub_heading("Network adapters"))
         .child(adapter_tiles())
         .child(sub_heading("Saved connections"))
@@ -496,7 +493,7 @@ fn adapter_status(d: &NetworkDevice) -> String {
 }
 
 /// An adapter, by its interface: its picture, its name, what it is doing, and the button that
-/// enables or disables it. Wi-Fi's tile has the radio's switch too.
+/// enables or disables it.
 fn adapter_tile(interface: String) -> Div {
     let found = memo(move || adapters().into_iter().find(|d| d.interface == interface));
     let kind = move || found.with(|d| d.as_ref().map_or(DeviceKind::Other, |d| d.kind));
@@ -507,12 +504,6 @@ fn adapter_tile(interface: String) -> Div {
             })
         })
     };
-    let wifi = Binding::new(
-        || network().wifi_enabled(),
-        |on: bool| {
-            let _ = network().set_wifi_enabled(on);
-        },
-    );
     let button = cp_button(
         move || if busy() { "Disable" } else { "Enable" },
         move || {
@@ -572,12 +563,7 @@ fn adapter_tile(interface: String) -> Div {
         )
         .child(
             control_row(10.0)
-                .justify_between()
-                .child(show(
-                    move || kind() == DeviceKind::Wifi,
-                    move || cp_check("Wireless on", wifi),
-                ))
-                .child(div().flex_1())
+                .justify_end()
                 .child(button.dyn_style(move |s| {
                     if kind() == DeviceKind::Wifi && !network().wifi_enabled() {
                         s.hidden()

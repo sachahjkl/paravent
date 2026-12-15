@@ -31,6 +31,9 @@ use crate::settings::{change, motion, settings};
 use crate::theme::{Align, away_from_bar, bar_at_top, parse_hex, theme};
 use crate::ui::{MenuLine, popup_menu, vertical_gradient};
 use anti_webui::core::images::Bitmap;
+use anti_webui::core::layer::LayerChange;
+use anti_webui::core::platform::PlatformRequest;
+use anti_webui::core::tree::with_doc;
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use serde_json::json;
@@ -313,6 +316,17 @@ fn bar_anchor() -> Anchor {
         Anchor::BOTTOM
     };
     edge | Anchor::LEFT | Anchor::RIGHT
+}
+
+/// Queue the change in the taskbar document before AntiWebUI requests the popup grab.
+/// ShojiWM checks the parent layer's keyboard mode when it handles that grab.
+pub(crate) fn set_network_popup_keyboard(open: bool) {
+    let keyboard = if open {
+        Keyboard::OnDemand
+    } else {
+        Keyboard::None
+    };
+    with_doc(|doc| doc.request(PlatformRequest::Layer(LayerChange::Keyboard(keyboard))));
 }
 
 /// Opens the taskbar of a screen, for as long as the owner it is called under lives (the

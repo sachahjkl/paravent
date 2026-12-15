@@ -18,10 +18,12 @@ use crate::ui::{
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
-use anti_webui::shell::{AccessPoint, NetError, Security};
+use anti_webui::shell::{AccessPoint, DeviceKind, NetError, Security};
+use std::cell::Cell;
+use std::collections::BTreeMap;
 
-/// The longest the list of networks grows before it scrolls.
-const LIST_HEIGHT: f32 = 260.0;
+/// Keep the popup's footer in place when a row opens.
+const POPUP_LIST_HEIGHT: f32 = 220.0;
 
 /// The connection in use.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,54 +56,11 @@ fn primary_name(p: &Primary) -> String {
     }
 }
 
-/// Whether a network interface has a `wireless` directory in sysfs. It reads the disk: call
-/// it on a worker thread only.
-fn read_has_wifi() -> bool {
-    std::fs::read_dir("/sys/class/net")
-        .map(|dir| {
-            dir.flatten()
-                .any(|entry| entry.path().join("wireless").exists())
-        })
-        .unwrap_or(false)
-}
-
-thread_local! {
-    static HAS_WIFI: std::cell::Cell<Option<Signal<bool>>> = const { std::cell::Cell::new(None) };
-}
-
-/// Whether the computer has a wireless device at all, on or off. NetworkManager's service
-/// does not tell it: a worker reads sysfs at first, then each time NetworkManager's devices
-/// change. It is false until the first answer. Reading it tracks it.
 fn has_wifi() -> bool {
-    HAS_WIFI
-        .with(|cell| {
-            cell.get().unwrap_or_else(|| {
-                let (s, _) = untrack(|| {
-                    create_root(|| {
-                        let s = signal(false);
-                        let interfaces = memo(|| {
-                            network()
-                                .devices()
-                                .into_iter()
-                                .map(|d| d.interface)
-                                .collect::<Vec<_>>()
-                        });
-                        effect(move || {
-                            interfaces.with(|_| ());
-                            task(read_has_wifi).then(move |found| {
-                                if found != s.get_untracked() {
-                                    s.set(found);
-                                }
-                            });
-                        });
-                        s
-                    })
-                });
-                cell.set(Some(s));
-                s
-            })
-        })
-        .get()
+    network()
+        .devices()
+        .iter()
+        .any(|d| d.kind == DeviceKind::Wifi)
 }
 
 /// 0 to 4 bars for a signal.
@@ -119,13 +78,30 @@ fn secure(ap: &AccessPoint) -> bool {
     ap.security != Security::Open
 }
 
-fn set_wifi(on: bool) {
-    let _ = network().set_wifi_enabled(on);
-}
-
 /// The Network and Sharing Center, where the connections are edited.
 fn open_editor() {
     crate::control_panel::open_page("network");
+}
+
+thread_local! {
+    static ENTERPRISE_REQUEST: Cell<Option<Signal<Option<String>>>> = const { Cell::new(None) };
+}
+
+/// Pass the SSID to the page whether its window is already open or still needs to mount.
+fn enterprise_request() -> Signal<Option<String>> {
+    ENTERPRISE_REQUEST.with(|cell| {
+        cell.get().unwrap_or_else(|| {
+            let (request, _) = create_root(|| signal(None));
+            cell.set(Some(request));
+            request
+        })
+    })
+}
+
+fn open_enterprise(ssid: String) {
+    enterprise_request().set(Some(ssid));
+    open_editor();
+    super::close(Panel::Network);
 }
 
 /// The picture of the connection in use: bars for Wi-Fi, a screen for the wire.
@@ -187,9 +163,11 @@ pub fn icon(output_name: &str) -> Div {
                     MenuLine::item("Open the network panel", move || {
                         super::open(&name, Panel::Network);
                     }),
-                    MenuLine::item("Wi-Fi", move || set_wifi(!on))
-                        .checked(on)
-                        .enabled(has_wifi()),
+                    MenuLine::item("Wi-Fi", move || {
+                        let _ = network().set_wifi_enabled(!on);
+                    })
+                    .checked(on)
+                    .enabled(has_wifi()),
                     MenuLine::separator(),
                     MenuLine::item("Network connections", open_editor),
                 ]
@@ -213,51 +191,80 @@ pub fn icon(output_name: &str) -> Div {
     )
 }
 
-/// What the panel keeps while it is open: the unfolded network, the key typed for it, the
-/// network being joined, and the last error.
+/// The selected network and its draft belong to the view, not to NetworkManager.
 #[derive(Clone, Copy)]
-struct PanelState {
-    unfolded: Signal<String>,
+struct WifiSelection {
+    owner: Owner,
+    ssid: Signal<Option<String>>,
     key: Signal<String>,
     busy: Signal<bool>,
     error: Signal<String>,
 }
 
-impl PanelState {
-    /// Joins a network: a saved one with its connection, a new one with the key typed.
-    fn connect(self, ap: AccessPoint) {
-        let key = self.key.get_untracked();
-        let key = (secure(&ap) && !ap.known && !key.is_empty()).then_some(key);
+impl WifiSelection {
+    fn toggle(self, ssid: &str) {
+        let selected = self
+            .ssid
+            .with_untracked(|current| current.as_deref() == Some(ssid));
+        self.select((!selected).then(|| ssid.to_owned()));
+    }
+
+    fn select(self, ssid: Option<String>) {
+        self.key.set(String::new());
         self.error.set(String::new());
+        self.ssid.set(ssid);
+    }
+
+    fn act(self, ap: AccessPoint) {
+        if self.busy.get_untracked() {
+            return;
+        }
         self.busy.set(true);
-        network().connect(&ap, key).then(move |done| {
-            if !self.busy.is_alive() {
-                return;
-            }
-            self.busy.set(false);
-            match done {
-                Ok(()) => self.key.set(String::new()),
-                Err(NetError::NeedsSecret) => {
-                    self.error.set("Type the network security key.".into());
-                }
-                Err(e) => self.error.set(e.to_string()),
+        self.error.set(String::new());
+        self.owner.with(|| {
+            if ap.active {
+                network().disconnect().then(move |done| {
+                    self.finish(&ap, done.map_err(NetError::from));
+                });
+            } else {
+                let key = asks_key(&ap).then(|| self.key.get_untracked());
+                network()
+                    .connect(&ap, key.filter(|key| !key.is_empty()))
+                    .then(move |done| {
+                        self.finish(&ap, done);
+                    });
             }
         });
     }
 
-    fn disconnect(self) {
-        self.error.set(String::new());
-        self.busy.set(true);
-        network().disconnect().then(move |done| {
-            if !self.busy.is_alive() {
-                return;
-            }
-            self.busy.set(false);
-            if let Err(e) = done {
-                self.error.set(e.to_string());
-            }
-        });
+    fn finish(self, ap: &AccessPoint, done: Result<(), NetError>) {
+        if !self.busy.is_alive() {
+            return;
+        }
+        self.busy.set(false);
+        if self
+            .ssid
+            .with_untracked(|ssid| ssid.as_deref() != Some(&ap.ssid))
+        {
+            return;
+        }
+        match done {
+            Ok(()) => self.key.set(String::new()),
+            Err(NetError::NeedsSecret) if ap.known => self
+                .error
+                .set("Update the security key in Saved connections.".into()),
+            Err(NetError::NeedsSecret) => self.error.set("Type the network security key.".into()),
+            Err(e) => self.error.set(e.to_string()),
+        }
     }
+}
+
+fn asks_key(ap: &AccessPoint) -> bool {
+    secure(ap) && ap.security != Security::Enterprise && !ap.known && !ap.active
+}
+
+fn needs_enterprise_form(ap: &AccessPoint) -> bool {
+    ap.security == Security::Enterprise && !ap.known && !ap.active
 }
 
 pub(crate) fn rate_label() -> Signal<String> {
@@ -341,16 +348,6 @@ fn rates() -> Div {
 
 /// The network panel.
 fn panel() -> Div {
-    let state = PanelState {
-        unfolded: signal(String::new()),
-        key: signal(String::new()),
-        busy: signal(false),
-        error: signal(String::new()),
-    };
-    if untrack(|| network().wifi_enabled()) {
-        let _ = network().scan();
-    }
-    let wifi_on = memo(|| network().wifi_enabled());
     let current = div()
         .flex()
         .flex_row()
@@ -394,42 +391,6 @@ fn panel() -> Div {
                     || scheme().text_muted,
                 )),
         );
-    let wireless_heading = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .justify_between()
-        .h(18.0)
-        .child(section_title("Wireless Network Connection"))
-        .child(panel_link(
-            move || if wifi_on.get() { "Turn off" } else { "Turn on" },
-            true,
-            move || set_wifi(!untrack(|| wifi_on.get())),
-        ));
-    let list = div().flex().flex_col().gap(1.0_f32).child(for_each(
-        || network().access_points(),
-        |ap: &AccessPoint| ap.ssid.clone(),
-        move |ap: AccessPoint| network_row(state, ap.ssid),
-    ));
-    let wireless = div()
-        .flex()
-        .flex_col()
-        .gap(8.0_f32)
-        .child(divider())
-        .child(wireless_heading)
-        .child(
-            aero_scroll(list)
-                .max_h(LIST_HEIGHT)
-                .dyn_style(move |s| if wifi_on.get() { s } else { s.hidden() }),
-        )
-        // In a box: hidden() hides a box, and a bare text stayed shown under the list.
-        .child(
-            div()
-                .child(small_text("Wireless is turned off.", || {
-                    scheme().text_muted
-                }))
-                .dyn_style(move |s| if wifi_on.get() { s.hidden() } else { s }),
-        );
     popup_frame()
         .w(290.0)
         .child(
@@ -445,7 +406,8 @@ fn panel() -> Div {
                     || crate::settings::settings().with(|s| s.network_rates) && primary().is_some(),
                     rates,
                 ))
-                .child(wireless.dyn_style(|s| if has_wifi() { s } else { s.hidden() })),
+                .child(divider())
+                .child(wifi_list(true)),
         )
         .child(footer(
             28.0,
@@ -457,31 +419,218 @@ fn panel() -> Div {
         ))
 }
 
-/// A wireless network of the list, by its name: its name and bars; unfolded, what it is and
-/// its button.
-fn network_row(state: PanelState, ssid: String) -> Div {
+/// Nearby networks use the page's scroll area in Control Panel and a fixed one in the popup.
+pub(crate) fn wifi_list(in_popup: bool) -> Div {
+    let owner = Owner::current().expect("the Wi-Fi view has an owner");
+    let state = WifiSelection {
+        owner,
+        ssid: signal(None),
+        key: signal(String::new()),
+        busy: signal(false),
+        error: signal(String::new()),
+    };
+    if !in_popup {
+        let request = enterprise_request();
+        effect(move || {
+            if let Some(ssid) = request.get() {
+                state.select(Some(ssid));
+                request.set(None);
+            }
+        });
+    }
+    let adapter = memo(has_wifi);
+    let available = memo(|| network().available());
+    let wifi_on = memo(|| network().wifi_enabled());
+    let ready = memo(move || available.get() && adapter.get() && wifi_on.get());
+    let scanning = signal(false);
+    let scan_error = signal(String::new());
+    let scan = move || {
+        if !untrack(|| ready.get()) || scanning.get_untracked() {
+            return;
+        }
+        scanning.set(true);
+        scan_error.set(String::new());
+        // A radio update can rerun the effect while NetworkManager answers the scan.
+        owner.with(|| {
+            network().scan().then(move |done| {
+                if scanning.is_alive() {
+                    scanning.set(false);
+                    if let Err(e) = done {
+                        scan_error.set(format!("Cannot refresh Wi-Fi networks: {e}"));
+                    }
+                }
+            });
+        });
+    };
+    effect(move || {
+        if ready.get() {
+            scan();
+        }
+    });
+    let toggling = signal(false);
+    let radio_error = signal(String::new());
+    let controls = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .gap(12.0_f32)
+        .child(section_title(if in_popup {
+            "Wi-Fi"
+        } else {
+            "Nearby Wi-Fi networks"
+        }))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .gap(12.0_f32)
+                .child(
+                    panel_link(
+                        move || {
+                            if scanning.get() {
+                                "Refreshing…"
+                            } else {
+                                "Refresh"
+                            }
+                        },
+                        true,
+                        scan,
+                    )
+                    .focusable()
+                    .access(|a| a.role(Role::Button))
+                    .disabled(move || scanning.get())
+                    .dyn_style(move |s| if ready.get() { s } else { s.hidden() }),
+                )
+                .child(
+                    panel_link(
+                        move || if wifi_on.get() { "Turn off" } else { "Turn on" },
+                        true,
+                        move || {
+                            toggling.set(true);
+                            radio_error.set(String::new());
+                            network().set_wifi_enabled(!untrack(|| wifi_on.get())).then(
+                                move |done| {
+                                    if toggling.is_alive() {
+                                        toggling.set(false);
+                                        if let Err(e) = done {
+                                            radio_error.set(format!("Cannot change Wi-Fi: {e}"));
+                                        }
+                                    }
+                                },
+                            );
+                        },
+                    )
+                    .focusable()
+                    .access(|a| a.role(Role::Button))
+                    .disabled(move || toggling.get())
+                    .dyn_style(move |s| {
+                        if available.get() && adapter.get() {
+                            s
+                        } else {
+                            s.hidden()
+                        }
+                    }),
+                ),
+        );
+    let nearby = memo(|| {
+        let mut points = network().access_points();
+        if let Some(active) = network().wifi()
+            && !points.iter().any(|ap| ap.ssid == active.ssid)
+        {
+            points.insert(0, active);
+        }
+        let order = points.iter().map(|ap| ap.ssid.clone()).collect::<Vec<_>>();
+        let points = points
+            .into_iter()
+            .map(|ap| (ap.ssid.clone(), ap))
+            .collect::<BTreeMap<_, _>>();
+        (order, points)
+    });
+    let rows = memo(move || {
+        let mut rows = nearby.with(|(order, _)| order.clone());
+        // Keep the selected row mounted if a scan temporarily misses its access point.
+        if let Some(selected) = state.ssid.get()
+            && !rows.contains(&selected)
+        {
+            rows.push(selected);
+        }
+        rows
+    });
+    let list = div().flex().flex_col().gap(1.0_f32).child(for_each(
+        move || rows.get(),
+        String::clone,
+        move |ssid| {
+            let lookup = ssid.clone();
+            let found = memo(move || nearby.with(|(_, points)| points.get(&lookup).cloned()));
+            network_row(state, found, ssid, in_popup)
+        },
+    ));
+    let list = if in_popup {
+        aero_scroll(list).h(POPUP_LIST_HEIGHT)
+    } else {
+        list
+    };
+    let status = move || {
+        if !available.get() {
+            "NetworkManager is not running."
+        } else if !adapter.get() {
+            "No Wi-Fi adapter."
+        } else if !wifi_on.get() {
+            "Wi-Fi is turned off."
+        } else if rows.with(Vec::is_empty) && scan_error.with(String::is_empty) {
+            if scanning.get() {
+                "Looking for Wi-Fi networks…"
+            } else {
+                "No Wi-Fi networks in range."
+            }
+        } else {
+            ""
+        }
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(8.0_f32)
+        .child(controls)
+        .child(show(
+            move || !status().is_empty(),
+            move || small_text(status, || scheme().text_muted),
+        ))
+        .child(show(
+            move || !radio_error.with(String::is_empty),
+            move || small_text(move || radio_error.get(), || ERROR_RED),
+        ))
+        .child(show(
+            move || ready.get() && !scan_error.with(String::is_empty),
+            move || small_text(move || scan_error.get(), || ERROR_RED),
+        ))
+        .child(list.dyn_style(move |s| {
+            if ready.get() && !rows.with(Vec::is_empty) {
+                s
+            } else {
+                s.hidden()
+            }
+        }))
+}
+
+fn network_row(
+    state: WifiSelection,
+    found: Memo<Option<AccessPoint>>,
+    ssid: String,
+    in_popup: bool,
+) -> Div {
     let ui = Interaction::new();
-    let found = {
+    let unfolded = memo({
         let ssid = ssid.clone();
-        memo(move || {
-            network()
-                .access_points()
-                .into_iter()
-                .find(|ap| ap.ssid == ssid)
-        })
-    };
-    let unfolded = {
-        let ssid = ssid.clone();
-        memo(move || state.unfolded.with(|u| *u == ssid))
-    };
-    let asks_key = memo(move || {
-        found.with(|ap| {
-            ap.as_ref()
-                .is_some_and(|ap| secure(ap) && !ap.known && !ap.active)
-        })
+        move || {
+            state
+                .ssid
+                .with(|selected| selected.as_deref() == Some(&ssid))
+        }
     });
     let active = memo(move || found.with(|ap| ap.as_ref().is_some_and(|ap| ap.active)));
-    let fold = ssid.clone();
+    let available = memo(move || found.with(Option::is_some));
     let head = div()
         .flex()
         .flex_row()
@@ -489,6 +638,36 @@ fn network_row(state: PanelState, ssid: String) -> Div {
         .gap(6.0_f32)
         .h(30.0)
         .px(8.0_f32)
+        .focusable()
+        .access({
+            let ssid = ssid.clone();
+            move |a| {
+                let label = found.with(|ap| match ap {
+                    Some(ap) => format!(
+                        "{ssid}, {}, {} percent signal{}",
+                        security_label(ap.security),
+                        ap.strength,
+                        if ap.active { ", connected" } else { "" },
+                    ),
+                    None => format!("{ssid}, out of range"),
+                });
+                a.role(Role::Button).expanded(unfolded.get()).label(label)
+            }
+        })
+        .interaction(ui)
+        .disabled(move || state.busy.get())
+        .on_click({
+            let ssid = ssid.clone();
+            move |_| {
+                if in_popup
+                    && untrack(|| found.with(|ap| ap.as_ref().is_some_and(needs_enterprise_form)))
+                {
+                    open_enterprise(ssid.clone());
+                } else {
+                    state.toggle(&ssid);
+                }
+            }
+        })
         .child(
             one_line(
                 body_text(ssid.clone(), || scheme().text).dyn_style(move |s| {
@@ -501,6 +680,18 @@ fn network_row(state: PanelState, ssid: String) -> Div {
             )
             .flex_1(),
         )
+        .child(small_text(
+            move || {
+                if active.get() {
+                    "Connected"
+                } else if !available.get() {
+                    "Out of range"
+                } else {
+                    ""
+                }
+            },
+            || scheme().text_muted,
+        ))
         .child(glyph::lock(10.0).dyn_style(move |s| {
             let s = s.text_color(scheme().text_muted);
             if found.with(|ap| ap.as_ref().is_some_and(secure)) {
@@ -515,19 +706,67 @@ fn network_row(state: PanelState, ssid: String) -> Div {
                 ink_asset(&format!("network-wifi-{}.svg", bars_of(strength)))
             })
             .size(16.0)
-            .object_fit(ObjectFit::Contain),
+            .object_fit(ObjectFit::Contain)
+            .dyn_style(move |s| if available.get() { s } else { s.hidden() }),
         );
+    div()
+        .flex()
+        .flex_col()
+        .dyn_style(move |s| {
+            let s = lit_row_style(s, unfolded.get(), ui);
+            if ui.focus_visible() {
+                s.border_color(scheme().selection_border)
+            } else {
+                s
+            }
+        })
+        .child(head)
+        .child(show(
+            move || unfolded.get(),
+            move || network_details(state, found, ssid.clone(), in_popup),
+        ))
+}
+
+fn security_label(security: Security) -> &'static str {
+    match security {
+        Security::Open => "Open network",
+        Security::Wep => "WEP",
+        Security::Wpa => "WPA/WPA2 Personal",
+        Security::Wpa3 => "WPA3 Personal",
+        Security::Enterprise => "Enterprise (802.1X)",
+    }
+}
+
+fn network_details(
+    state: WifiSelection,
+    found: Memo<Option<AccessPoint>>,
+    ssid: String,
+    in_popup: bool,
+) -> Div {
+    let needs_key = signal(false);
+    let enterprise = signal(false);
+    effect(move || {
+        if let Some(ap) = found.get() {
+            needs_key.set_if_changed(asks_key(&ap));
+            // NetworkManager can advertise the temporary profile before activation ends.
+            if needs_enterprise_form(&ap) {
+                enterprise.set_if_changed(true);
+            }
+        }
+    });
     let what = small_text(
-        move || {
-            found.with(|ap| match ap {
-                Some(ap) if ap.active => "Connected",
-                Some(ap) if ap.known => "Saved network",
-                Some(ap) if secure(ap) => "Secured",
-                _ => "Open network",
-            })
-        },
+        move || found.with(|ap| ap.as_ref().map_or("", |ap| security_label(ap.security))),
         || scheme().text_muted,
     );
+    let reveal = signal(false);
+    let focused = signal(false);
+    let submit = move || {
+        if let Some(ap) = untrack(|| found.get())
+            && !needs_enterprise_form(&ap)
+        {
+            state.act(ap);
+        }
+    };
     let key_field = div()
         .flex()
         .flex_row()
@@ -540,79 +779,143 @@ fn network_row(state: PanelState, ssid: String) -> Div {
             let s = s
                 .rounded(field_radius())
                 .bg(c.field)
-                .border_color(c.field_border)
+                .border_color(if focused.get() {
+                    c.selection_border
+                } else {
+                    c.field_border
+                })
                 .font_family(font())
                 .text_size(theme().font_size)
                 .text_color(c.text);
-            if asks_key.get() { s } else { s.hidden() }
+            if needs_key.get() && !enterprise.get() {
+                s
+            } else {
+                s.hidden()
+            }
         })
-        .on_click(|e| e.stop_propagation())
-        .child(
+        .child(div().flex_1().min_w(0.0).child(dyn_view(move || {
+            // AntiWebUI sets the input purpose at construction. Only the eye rebuilds it.
             text_input()
+                .w_full()
+                .h(20.0)
                 .value(state.key)
                 .placeholder("Security key")
-                .purpose(ImePurpose::Password)
-                .on_submit(move |_| {
-                    if let Some(ap) = untrack(|| found.get()) {
-                        state.connect(ap);
-                    }
+                .purpose(if reveal.get() {
+                    ImePurpose::Normal
+                } else {
+                    ImePurpose::Password
                 })
-                .flex_1(),
-        );
-    let error = small_text(move || state.error.get(), || ERROR_RED).dyn_style(move |s| {
-        if state.error.with(String::is_empty) {
-            s.hidden()
-        } else {
-            s
-        }
-    });
+                .on_focus_change(move |on| focused.set(on))
+                .on_submit(move |_| submit())
+                .disabled(move || state.busy.get())
+        })))
+        .child(reveal_key(reveal).disabled(move || state.busy.get()));
     let button = div()
         .flex()
         .flex_row()
         .justify_end()
-        .on_click(|e| e.stop_propagation())
-        .child(cp_button(
-            move || {
-                if state.busy.get() {
-                    "Connecting\u{2026}"
-                } else if active.get() {
-                    "Disconnect"
-                } else {
-                    "Connect"
-                }
-            },
-            move || {
-                if untrack(|| active.get()) {
-                    state.disconnect();
-                } else if let Some(ap) = untrack(|| found.get()) {
-                    state.connect(ap);
-                }
-            },
-        ));
-    let details = div()
+        .child(
+            cp_button(
+                move || {
+                    let active = found.with(|ap| ap.as_ref().is_some_and(|ap| ap.active));
+                    match (active, state.busy.get()) {
+                        (true, true) => "Disconnecting…",
+                        (true, false) => "Disconnect",
+                        (false, true) => "Connecting…",
+                        (false, false) => "Connect",
+                    }
+                },
+                submit,
+            )
+            .disabled(move || state.busy.get()),
+        )
+        .dyn_style(move |s| {
+            if !enterprise.get() && found.with(Option::is_some) {
+                s
+            } else {
+                s.hidden()
+            }
+        });
+    div()
         .flex()
         .flex_col()
         .gap(6.0_f32)
         .px(8.0_f32)
         .pb(8.0_f32)
-        .dyn_style(move |s| if unfolded.get() { s } else { s.hidden() })
         .child(what)
         .child(key_field)
-        .child(error)
-        .child(button);
-    div()
-        .flex()
-        .flex_col()
-        .interaction(ui)
-        .on_click(move |_| {
-            let open = state.unfolded.with_untracked(|u| *u == fold);
-            state.error.set(String::new());
-            state.key.set(String::new());
-            state
-                .unfolded
-                .set(if open { String::new() } else { fold.clone() });
-        })
-        .dyn_style(move |s| lit_row_style(s, unfolded.get(), ui))
-        .child(head)
-        .child(details)
+        .child(show(
+            move || !state.error.with(String::is_empty),
+            move || small_text(move || state.error.get(), || ERROR_RED),
+        ))
+        .child(show(
+            move || enterprise.get(),
+            move || {
+                if in_popup {
+                    let ssid = ssid.clone();
+                    return cp_button("Open Network Connections", move || {
+                        open_enterprise(ssid.clone())
+                    });
+                }
+                let top = node_ref();
+                request_frame(move |_| top.scroll_into_view());
+                div().flex().flex_col().child(div().node_ref(top)).child(
+                    crate::control_panel::pages_b::enterprise_network_form(
+                        ssid.clone(),
+                        move || state.select(None),
+                    ),
+                )
+            },
+        ))
+        .child(button)
+}
+
+pub(crate) fn reveal_key(reveal: Signal<bool>) -> Div {
+    let label = move || {
+        if reveal.get() {
+            "Hide secret"
+        } else {
+            "Show secret"
+        }
+    };
+    let ui = Interaction::new();
+    shell_tooltip(
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(22.0)
+            .focusable()
+            .interaction(ui)
+            .access(move |a| a.role(Role::Button).label(label()))
+            .on_click(move |_| reveal.set(!reveal.get_untracked()))
+            .dyn_style(move |s| {
+                s.rounded(field_radius()).text_color(scheme().text).bg(
+                    if ui.hovered() || ui.focus_visible() {
+                        scheme().selection_border.with_alpha(0.25)
+                    } else {
+                        Color::TRANSPARENT
+                    },
+                )
+            })
+            .child(
+                svg()
+                    .view_box(0.0, 0.0, 16.0, 16.0)
+                    .size(14.0)
+                    .pointer_events_none()
+                    .child(
+                        svg::path("M1 8 Q8 -1 15 8 Q8 17 1 8 Z")
+                            .fill_none()
+                            .stroke(SvgPaint::CurrentColor),
+                    )
+                    .child(svg::circle(8.0, 8.0, 2.0).fill_current())
+                    .child(show(
+                        move || reveal.get(),
+                        || svg::line(2.0, 14.0, 14.0, 2.0).stroke(SvgPaint::CurrentColor),
+                    )),
+            ),
+        untrack(|| away_from_bar(Align::Center)),
+        move || label().into(),
+    )
 }

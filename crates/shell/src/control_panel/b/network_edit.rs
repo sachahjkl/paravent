@@ -5,8 +5,9 @@
 
 use super::common::{control_row, cp_field, field_border, muted_small, tinted_text};
 use super::network::{PageState, form_row};
+use super::network_enterprise_form::enterprise_form;
 use crate::control_panel::note;
-use crate::status::ERROR_RED;
+use crate::status::{ERROR_RED, reveal_key};
 use crate::theme::scheme;
 use crate::ui::{cp_button, cp_check, cp_combo, cp_default_button, cp_link};
 use anti_webui::prelude::*;
@@ -16,8 +17,8 @@ use anti_webui::shell::{
 };
 
 /// The width of the labels of the form, and of its fields and combo boxes.
-const LABEL_WIDTH: f32 = 150.0;
-const FIELD_WIDTH: f32 = 260.0;
+pub(super) const LABEL_WIDTH: f32 = 150.0;
+pub(super) const FIELD_WIDTH: f32 = 260.0;
 
 /// The ways of getting addresses, in the order the combo box lists them.
 const METHODS: [IpMethod; 5] = [
@@ -51,17 +52,30 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// A text field of the form, bound to `value`; a password field when `secret`.
-fn field(value: Signal<String>, placeholder: &'static str, secret: bool) -> Div {
-    let input = text_input()
-        .value(value)
-        .placeholder(placeholder)
-        .purpose(if secret {
-            ImePurpose::Password
-        } else {
-            ImePurpose::Normal
-        });
+pub(super) fn field(value: Signal<String>, placeholder: &'static str) -> Div {
+    let input = text_input().value(value).placeholder(placeholder);
     cp_field(input, FIELD_WIDTH, field_border)
+}
+
+pub(super) fn secret_field(
+    value: Signal<String>,
+    visible: Signal<bool>,
+    placeholder: &'static str,
+) -> Div {
+    control_row(4.0)
+        .child(dyn_view(move || {
+            let input =
+                text_input()
+                    .value(value)
+                    .placeholder(placeholder)
+                    .purpose(if visible.get() {
+                        ImePurpose::Normal
+                    } else {
+                        ImePurpose::Password
+                    });
+            cp_field(input, FIELD_WIDTH - 26.0, field_border)
+        }))
+        .child(reveal_key(visible))
 }
 
 /// What the form holds of one IP version while it is edited.
@@ -134,18 +148,18 @@ impl IpForm {
                         .child(form_row(
                             "Address/prefix:",
                             LABEL_WIDTH,
-                            field(self.addresses, example, false),
+                            field(self.addresses, example),
                         ))
                         .child(form_row(
                             "Default gateway:",
                             LABEL_WIDTH,
-                            field(self.gateway, gateway, false),
+                            field(self.gateway, gateway),
                         ))
                 },
             ))
             .child(show(
                 move || self.method() != IpMethod::Disabled,
-                move || form_row("DNS servers:", LABEL_WIDTH, field(self.dns, dns, false)),
+                move || form_row("DNS servers:", LABEL_WIDTH, field(self.dns, dns)),
             ))
     }
 }
@@ -218,11 +232,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
         .flex()
         .flex_col()
         .gap(6.0_f32)
-        .child(form_row(
-            "Connection name:",
-            LABEL_WIDTH,
-            field(name, "", false),
-        ))
+        .child(form_row("Connection name:", LABEL_WIDTH, field(name, "")))
         .child(form_row(
             "",
             LABEL_WIDTH,
@@ -238,7 +248,7 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
                     .child(form_row(
                         "Network security key:",
                         LABEL_WIDTH,
-                        field(key, "Unchanged", true),
+                        secret_field(key, signal(false), "Unchanged"),
                     ))
                     .child(
                         div()
@@ -294,107 +304,172 @@ pub fn properties(state: PageState, connection: SavedConnection) -> Div {
         }))
 }
 
-/// The kinds of security a hidden network can have, in the order the combo box lists them.
-const SECURITIES: [(Security, &str); 4] = [
+/// The security choices for a hidden network.
+const SECURITIES: [(Security, &str); 5] = [
     (Security::Wpa, "WPA2-Personal"),
     (Security::Wpa3, "WPA3-Personal"),
+    (Security::Enterprise, "Enterprise (802.1X)"),
     (Security::Wep, "WEP"),
     (Security::Open, "No authentication (Open)"),
 ];
 
-/// "Join a hidden network": a link that unfolds the network's name, its security and its key,
-/// and Connect, which joins it and saves it.
-pub fn hidden_network_form(state: PageState) -> Div {
-    let unfolded = signal(false);
-    let ssid = signal(String::new());
-    let security = signal(0usize);
-    let key = signal(String::new());
-    let busy = signal(false);
-    let failed = signal(String::new());
-    let chosen = move || SECURITIES[security.get().min(SECURITIES.len() - 1)].0;
-    let join = move || {
-        let name = ssid.get_untracked().trim().to_owned();
-        if name.is_empty() {
-            failed.set("Type the network's name.".into());
-            return;
-        }
-        let kind = SECURITIES[security.get_untracked().min(SECURITIES.len() - 1)].0;
-        let typed = key.get_untracked();
-        let password = (kind != Security::Open && !typed.is_empty()).then_some(typed);
-        failed.set(String::new());
-        busy.set(true);
-        network()
-            .join_hidden(&name, kind, password)
-            .then(move |done| {
-                if !busy.is_alive() {
-                    return;
-                }
-                busy.set(false);
-                match done {
-                    Ok(()) => {
-                        state.error.set(String::new());
-                        unfolded.set(false);
-                        ssid.set(String::new());
-                        key.set(String::new());
-                    }
-                    Err(NetError::NeedsSecret) => {
-                        failed.set("Type the network security key.".into());
-                    }
-                    Err(e) => failed.set(e.to_string()),
-                }
-            });
-    };
-    let form = move || {
-        div()
-            .flex()
-            .flex_col()
-            .gap(6.0_f32)
-            .pt(4.0_f32)
-            .child(form_row(
-                "Network name:",
-                LABEL_WIDTH,
-                field(ssid, "", false),
-            ))
-            .child(form_row(
-                "Security type:",
-                LABEL_WIDTH,
-                cp_combo(
-                    SECURITIES.iter().map(|(_, l)| (*l).to_owned()).collect(),
-                    security,
-                )
-                .w(FIELD_WIDTH),
-            ))
-            .child(show(
-                move || chosen() != Security::Open,
-                move || form_row("Security key:", LABEL_WIDTH, field(key, "", true)),
-            ))
-            .child(show(
-                move || !failed.with(String::is_empty),
-                move || tinted_text(move || failed.get(), || ERROR_RED),
-            ))
-            .child(
-                control_row(8.0)
-                    .pl(LABEL_WIDTH + 8.0)
-                    .child(cp_default_button(
+pub(super) fn connect_controls(
+    busy: Signal<bool>,
+    failed: Signal<String>,
+    join: impl Fn() + 'static,
+    cancel: Option<impl Fn() + 'static>,
+) -> Div {
+    div()
+        .flex()
+        .flex_col()
+        .gap(6.0_f32)
+        .pl(LABEL_WIDTH + 8.0)
+        .child(show(
+            move || !failed.with(String::is_empty),
+            move || tinted_text(move || failed.get(), || ERROR_RED),
+        ))
+        .child(
+            control_row(8.0)
+                .child(
+                    cp_default_button(
                         move || {
                             if busy.get() {
-                                "Connecting\u{2026}"
+                                "Connecting…"
                             } else {
                                 "Connect"
                             }
                         },
                         join,
-                    ))
-                    .child(cp_button("Cancel", move || unfolded.set(false))),
-            )
+                    )
+                    .disabled(move || busy.get()),
+                )
+                .children(cancel.map(|cancel| cp_button("Cancel", cancel))),
+        )
+}
+
+pub(crate) fn enterprise_network_form(ssid: String, on_connected: impl Fn() + 'static) -> Div {
+    enterprise_form(
+        move || ssid.clone(),
+        signal(false),
+        None::<fn()>,
+        on_connected,
+    )
+}
+
+fn hidden_personal_form(
+    ssid: Signal<String>,
+    chosen: impl Fn() -> Security + Copy + 'static,
+    busy: Signal<bool>,
+    cancel: impl Fn() + Copy + 'static,
+    connected: impl Fn() + Copy + 'static,
+) -> Div {
+    let key = signal(String::new());
+    let visible = signal(false);
+    let failed = signal(String::new());
+    effect(move || {
+        let _ = chosen();
+        ssid.with(|_| ());
+        key.set(String::new());
+        visible.set(false);
+        failed.set(String::new());
+    });
+    let join = move || {
+        if busy.get_untracked() {
+            return;
+        }
+        let name = ssid.get_untracked();
+        let name = name.trim();
+        if name.is_empty() {
+            failed.set("Type the network name.".into());
+            return;
+        }
+        let kind = untrack(chosen);
+        let typed = key.get_untracked();
+        let password = (kind != Security::Open && !typed.is_empty()).then_some(typed);
+        failed.set(String::new());
+        busy.set(true);
+        network()
+            .join_hidden(name, kind, password)
+            .then(move |done| {
+                if busy.is_alive() {
+                    busy.set(false);
+                    match done {
+                        Ok(()) => connected(),
+                        Err(NetError::NeedsSecret) => {
+                            failed.set("Type the network security key.".into())
+                        }
+                        Err(error) => failed.set(error.to_string()),
+                    }
+                }
+            });
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap(6.0_f32)
+        .child(show(
+            move || chosen() != Security::Open,
+            move || form_row("Security key:", LABEL_WIDTH, secret_field(key, visible, "")),
+        ))
+        .child(connect_controls(busy, failed, join, Some(cancel)))
+}
+
+pub fn hidden_network_form(state: PageState) -> Div {
+    let unfolded = signal(false);
+    let cancel = move || unfolded.set(false);
+    let connected = move || {
+        state.error.set(String::new());
+        cancel();
     };
     div()
         .flex()
         .flex_col()
         .pt(8.0_f32)
-        .child(cp_link("Join a hidden network\u{2026}", false, move || {
-            failed.set(String::new());
+        .child(cp_link("Join a hidden network…", false, move || {
             unfolded.set(!unfolded.get_untracked());
         }))
-        .child(show(move || unfolded.get(), form))
+        .child(show(
+            move || unfolded.get(),
+            move || {
+                let ssid = signal(String::new());
+                let security = signal(0usize);
+                let busy = signal(false);
+                let chosen = move || SECURITIES[security.get()].0;
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(6.0_f32)
+                    .pt(4.0_f32)
+                    .child(form_row(
+                        "Network name:",
+                        LABEL_WIDTH,
+                        cp_field(
+                            text_input().value(ssid).disabled(move || busy.get()),
+                            FIELD_WIDTH,
+                            field_border,
+                        ),
+                    ))
+                    .child(form_row(
+                        "Security type:",
+                        LABEL_WIDTH,
+                        cp_combo(
+                            SECURITIES
+                                .iter()
+                                .map(|(_, label)| (*label).to_owned())
+                                .collect(),
+                            security,
+                        )
+                        .w(FIELD_WIDTH)
+                        .disabled(move || busy.get()),
+                    ))
+                    .child(show(
+                        move || chosen() == Security::Enterprise,
+                        move || enterprise_form(move || ssid.get(), busy, Some(cancel), connected),
+                    ))
+                    .child(show(
+                        move || chosen() != Security::Enterprise,
+                        move || hidden_personal_form(ssid, chosen, busy, cancel, connected),
+                    ))
+            },
+        ))
 }

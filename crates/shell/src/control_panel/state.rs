@@ -446,6 +446,11 @@ pub const TASKS: &[Task] = &[
         words: "network connections saved profiles connect disconnect forget autoconnect vpn properties edit",
     },
     Task {
+        text: "Connect to a nearby Wi-Fi network",
+        page: "network",
+        words: "wifi wireless scan refresh available networks ssid signal join password security key",
+    },
+    Task {
         text: "Change the IP address and DNS servers",
         page: "network",
         words: "ip address ipv4 ipv6 dhcp static manual gateway dns server tcp/ip",
