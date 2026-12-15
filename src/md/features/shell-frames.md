@@ -7,9 +7,13 @@ content and action band.
 
 The compositor already supplies the title bar on normal windows, including
 Run and the Control Panel. Keep those title bars. Use the resolved window
-frame style for overlay captions and Control Panel navigation. In i3, use
+frame style only for overlay captions. In i3, use
 the configured title colors. Keep text fields in the controls palette so
 mixed frame and controls styles stay readable.
+
+Use the page background behind navigation so it cannot look like a second
+caption. Let type and spacing mark sections. Never prefix a heading with
+a colored strip in a menu, dialog or page.
 
 Keep the Control Panel path and search functional. Show its current page
 name in the page heading. Keep short notes for settings with side effects,

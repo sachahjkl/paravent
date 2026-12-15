@@ -20,27 +20,18 @@ pub fn label_text(label: impl IntoTextSource) -> Text {
     })
 }
 
-/// The title of a part of a popup or a page, in `menu_heading`; in Modus, after a bar in the
-/// accent colour. See [`section_title_with`].
+/// A section heading in the menu palette.
 pub fn section_title(label: impl IntoTextSource) -> Div {
-    section_title_with(label, || scheme().menu_heading, || theme().calendar_today)
+    section_title_with(label, || scheme().menu_heading)
 }
 
-/// The title of a part of a popup or a page, as the theme draws it. Aero: the words alone.
-/// Modus: a short bar in `accent`, then the words in spaced, monospaced capitals. The words
-/// are `color`, in the small size; to change the size, add a later `dyn_style` that sets
-/// `text_size`.
-pub fn section_title_with(
-    label: impl IntoTextSource,
-    color: impl Fn() -> Color + 'static,
-    accent: impl Fn() -> Color + 'static,
-) -> Div {
+/// Align section headings with their content in every theme.
+pub fn section_title_with(label: impl IntoTextSource, color: impl Fn() -> Color + 'static) -> Div {
     let label = text_fn(label);
     div()
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0_f32)
         .select_none()
         .dyn_style(move |s| {
             let t = theme();
@@ -49,16 +40,6 @@ pub fn section_title_with(
                 .letter_spacing(t.heading_spacing)
                 .text_color(color())
         })
-        .child(div().flex_none().dyn_style(move |s| {
-            let t = theme();
-            if t.heading_bar > 0.0 {
-                s.w(t.heading_bar)
-                    .h((t.font_size_small * 0.95).round())
-                    .bg(accent())
-            } else {
-                s.hidden()
-            }
-        }))
         .child(
             div()
                 .flex_1()

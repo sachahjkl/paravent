@@ -19,9 +19,7 @@ mod tools;
 use crate::paths::asset;
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{
-    aero_scroll_gutter, cp_link, font, section_title_with, title_band, vertical_gradient,
-};
+use crate::ui::{aero_scroll_gutter, cp_link, font, section_title_with, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::outputs;
 
@@ -147,13 +145,9 @@ pub fn heading_text(label: impl IntoTextSource) -> Div {
 /// The title of a part of a page: the theme's section title in the page heading colour, 2 px
 /// over the text, with room above it.
 pub fn sub_heading(label: impl Into<String>) -> Div {
-    section_title_with(
-        label.into(),
-        || scheme().page_heading,
-        || theme().calendar_today,
-    )
-    .pt(10.0_f32)
-    .dyn_style(|s| s.text_size(theme().font_size + 2.0))
+    section_title_with(label.into(), || scheme().page_heading)
+        .pt(10.0_f32)
+        .dyn_style(|s| s.text_size(theme().font_size + 2.0))
 }
 
 /// A line of explanation, in the muted text colour. It wraps.
@@ -302,7 +296,12 @@ fn on_home() -> bool {
 // ----- the address bar -------------------------------------------------------------------------
 
 fn address_bar() -> Div {
-    title_band()
+    div()
+        .flex()
+        .flex_none()
+        .flex_row()
+        .items_center()
+        .dyn_style(|s| s.bg(scheme().page).text_color(scheme().text))
         .h(BAR_HEIGHT)
         .gap(8.0_f32)
         .px(8.0_f32)
