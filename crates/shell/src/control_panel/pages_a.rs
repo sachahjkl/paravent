@@ -424,7 +424,7 @@ fn workspace_controls() -> Div {
         .child(flow(10.0).child(for_each(
             crate::compositor::occupied_workspaces,
             |index| *index,
-            move |index| cp_radio(format!("Workspace {}", index + 1), active.clone(), index),
+            move |index| cp_radio(format!("Workspace {}", index + 1), active, index),
         )))
         .child(show(crate::status::empty_workspace_available, || {
             cp_button(
