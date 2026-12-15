@@ -8,7 +8,7 @@
 //! pointer goes back to the bar. The pictures are AntiWebUI's `capture` of each window
 //! (`ext_image_copy_capture` or ShojiWM's `hyprland_toplevel_export`).
 
-use super::Bar;
+use super::{Bar, action_icon, window_menu};
 mod pinned;
 use super::media::{player_program, transport};
 use crate::apps::{icon_for, title_of};
@@ -528,25 +528,27 @@ fn card_menu(
         let Some(window) = untrack(|| now.get()) else {
             return Vec::new();
         };
-        let shut = window.clone();
         let mut lines = Vec::new();
         if crate::settings::settings().with(|s| s.pinned_preview)
             && let Some(id) = window.identifier.clone()
         {
             let active = pinned.with(|p| p.as_ref() == Some(&id));
             let first = first_picture.clone();
-            lines.push(MenuLine::item(
-                if active {
-                    "Unpin live preview"
-                } else {
-                    "Pin live preview"
-                },
-                move || {
-                    last.set(first.as_ref().and_then(Capture::picture));
-                    pinned.set((!active).then(|| id.clone()));
-                    preview.set(None);
-                },
-            ));
+            lines.push(
+                MenuLine::item(
+                    if active {
+                        "Unpin live preview"
+                    } else {
+                        "Pin live preview"
+                    },
+                    move || {
+                        last.set(first.as_ref().and_then(Capture::picture));
+                        pinned.set((!active).then(|| id.clone()));
+                        preview.set(None);
+                    },
+                )
+                .icon_file(action_icon(if active { "unpin" } else { "pin" })),
+            );
         }
         if crate::settings::settings().with(|s| s.window_effects)
             && let Some(id) = window.identifier.clone()
@@ -557,29 +559,31 @@ fn card_menu(
                     crate::compositor::send("windowEffect", json!({"window":id,"value":value}));
                 })
             };
-            lines.push(MenuLine::submenu(
-                "Always on top",
-                vec![action("On", json!(true)), action("Off", json!(false))],
-            ));
-            lines.push(MenuLine::submenu(
-                "Opacity",
-                [100, 90, 75, 60, 45, 30]
-                    .into_iter()
-                    .map(|percent| action(&format!("{percent}%"), json!(percent)))
-                    .collect(),
-            ));
-            lines.push(MenuLine::separator());
+            lines.push(
+                MenuLine::submenu(
+                    "Always on top",
+                    vec![
+                        action("On", json!(true)).icon_file(action_icon("top")),
+                        action("Off", json!(false)).icon_file(action_icon("window")),
+                    ],
+                )
+                .icon_file(action_icon("top")),
+            );
+            lines.push(
+                MenuLine::submenu(
+                    "Opacity",
+                    [100, 90, 75, 60, 45, 30]
+                        .into_iter()
+                        .map(|percent| {
+                            action(&format!("{percent}%"), json!(percent))
+                                .icon_file(action_icon("opacity"))
+                        })
+                        .collect(),
+                )
+                .icon_file(action_icon("opacity")),
+            );
         }
-        lines.extend([
-            // The card folds when the window goes, as with its close button.
-            MenuLine::item("Close window", move || {
-                let _ = shut.close();
-            }),
-            MenuLine::item("Terminate", move || {
-                super::terminate(std::slice::from_ref(&window))
-            }),
-        ]);
-        lines
+        window_menu(std::slice::from_ref(&window), lines, true)
     };
     body.on_pointer_down(move |e| {
         if e.button == Some(PointerButton::Secondary) {

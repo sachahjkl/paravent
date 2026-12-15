@@ -7,11 +7,12 @@
 
 use super::frame::popup_frame;
 use super::glyph::{self, Direction};
-use super::icon::icon_box;
+use super::icon::{icon_box, icon_box_with_fallback};
 use super::{font, heading_font, ink_asset, text_fn};
 use crate::settings::{motion, settings};
 use crate::theme::{Align, away_from_bar, corner, item_radius, scheme, theme};
 use anti_webui::prelude::*;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 /// The room of the icon, or of the check mark in its place, at the start of a menu line.
@@ -48,9 +49,11 @@ pub struct MenuLine {
     label: String,
     keys: String,
     icon: String,
+    icon_fallback: Option<PathBuf>,
     mark: Mark,
     enabled: bool,
     bold: bool,
+    dangerous: bool,
     run: Option<Rc<dyn Fn()>>,
     lines: Rc<Vec<MenuLine>>,
     load: Option<SubmenuLoader>,
@@ -66,9 +69,11 @@ impl MenuLine {
             label,
             keys: String::new(),
             icon: String::new(),
+            icon_fallback: None,
             mark: Mark::None,
             enabled: true,
             bold: false,
+            dangerous: false,
             run: None,
             lines: Rc::new(Vec::new()),
             load: None,
@@ -118,6 +123,18 @@ impl MenuLine {
         self
     }
 
+    /// An icon file bundled with the shell.
+    pub fn icon_file(self, file: PathBuf) -> Self {
+        self.icon_with_fallback("", file)
+    }
+
+    /// Show the bundled icon until the cache finds the requested icon.
+    pub fn icon_with_fallback(mut self, icon: impl Into<String>, fallback: PathBuf) -> Self {
+        self.icon = icon.into();
+        self.icon_fallback = Some(fallback);
+        self
+    }
+
     /// The keys that do the same, such as "Ctrl+Q", dim at the end of the line as Windows 7
     /// menus show them.
     pub fn keys(mut self, keys: impl Into<String>) -> Self {
@@ -143,6 +160,12 @@ impl MenuLine {
         self
     }
 
+    /// Use the theme's danger colour for the label.
+    pub fn dangerous(mut self) -> Self {
+        self.dangerous = true;
+        self
+    }
+
     /// `false` greys it out, and it cannot be chosen.
     pub fn enabled(mut self, on: bool) -> Self {
         self.enabled = on;
@@ -159,7 +182,11 @@ impl MenuLine {
     /// It has an icon or a mark: every line then keeps that column, as Windows 7 menus do, so
     /// that the labels line up.
     fn wants_gutter(&self) -> bool {
-        !self.icon.is_empty() || self.mark != Mark::None
+        self.has_icon() || self.mark != Mark::None
+    }
+
+    fn has_icon(&self) -> bool {
+        !self.icon.is_empty() || self.icon_fallback.is_some()
     }
 }
 
@@ -320,9 +347,13 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
     let arrow = line.kind == Kind::Submenu;
     let lit = move || choosable && enabled && (state.is_lit(i) || state.is_open(i));
     let mark = line.mark;
-    let lead: Option<Div> = if !line.icon.is_empty() {
+    let lead: Option<Div> = if line.has_icon() {
         let icon = line.icon.clone();
-        Some(icon_box(Rc::new(move || icon.clone()), GUTTER))
+        Some(icon_box_with_fallback(
+            Rc::new(move || icon.clone()),
+            line.icon_fallback.clone(),
+            GUTTER,
+        ))
     } else if gutter {
         Some(
             div()
@@ -343,6 +374,7 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
     };
     let words = line.label.clone();
     let bold = line.bold;
+    let dangerous = line.dangerous;
     let label = div()
         .flex_1()
         .min_w(0.0)
@@ -363,7 +395,7 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
                 let s = s
                     .font_family(font())
                     .text_size(t.font_size)
-                    .text_color(c.text);
+                    .text_color(if dangerous { c.danger_text } else { c.text });
                 if bold {
                     s.font_weight(FontWeight::BOLD)
                 } else {
@@ -398,7 +430,12 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
                 .pr(t.popup_pad_x - 3.0)
                 .rounded(item_radius());
             if lit() {
-                s.bg(c.selection).border_color(c.selection_border)
+                s.bg(if dangerous {
+                    c.danger_selection
+                } else {
+                    c.selection
+                })
+                .border_color(c.selection_border)
             } else {
                 s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
             }

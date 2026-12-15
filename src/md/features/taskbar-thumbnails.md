@@ -11,6 +11,13 @@ and a live picture. The pointer can cross from the button to the cards and click
 
 ## Design
 
+- **Close is the first action from the taskbar.** A jump list opens away from its
+  button. Put Close next to the button on either edge. Never put Terminate
+  first in reading order. Separate it from Close and show it in red because
+  it ends a process, not just a window. Use the same
+  distinction for a group and for one thumbnail. Every action has an icon.
+  Choose missing task icons by desktop action ID, not by translated label.
+
 - **A layer of their own**, not a popup of the bar: a popup takes a grab, and the cards must take
   clicks with no press on the button first.
 - **The bar owns when they go.** `Bar` keeps two facts: the button with windows the pointer is on

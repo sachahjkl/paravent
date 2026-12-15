@@ -35,6 +35,7 @@ use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use serde_json::json;
 use std::cell::Cell;
+use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -380,6 +381,49 @@ pub fn open(output: Output) {
     effect(move || layer.set_input_region(region.get()));
     thumbnails::follow(bar.clone());
     tray::follow_overflow(bar);
+}
+
+fn action_icon(name: &str) -> PathBuf {
+    crate::paths::asset(&format!("actions/{name}.svg"))
+}
+
+/// Keep Close near the taskbar button when possible. Never put Terminate first in reading order.
+fn window_menu(windows: &[Toplevel], mut lines: Vec<MenuLine>, close_first: bool) -> Vec<MenuLine> {
+    if windows.is_empty() {
+        return lines;
+    }
+    let (close_label, terminate_label) = if windows.len() == 1 {
+        ("Close window", "Terminate")
+    } else {
+        ("Close all windows", "Terminate all windows")
+    };
+    let windows: Rc<[Toplevel]> = Rc::from(windows);
+    let closing = windows.clone();
+    let close = MenuLine::item(close_label, move || {
+        for window in closing.iter() {
+            let _ = window.close();
+        }
+    })
+    .icon_file(action_icon("close"));
+    let terminate = MenuLine::item(terminate_label, move || terminate(&windows))
+        .icon_file(action_icon("terminate"))
+        .dangerous();
+    if !close_first && !lines.is_empty() {
+        lines.extend([
+            MenuLine::separator(),
+            terminate,
+            MenuLine::separator(),
+            close,
+        ]);
+        return lines;
+    }
+    let mut menu = vec![close, MenuLine::separator()];
+    if !lines.is_empty() {
+        menu.extend(lines);
+        menu.push(MenuLine::separator());
+    }
+    menu.push(terminate);
+    menu
 }
 
 /// Ends the processes of `windows`: the compositor knows each window's process and sends the

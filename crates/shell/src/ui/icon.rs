@@ -32,12 +32,21 @@ pub fn shell_icon(name: impl IntoTextSource, size: f32) -> Div {
 }
 
 pub(crate) fn icon_box(name: Rc<dyn Fn() -> String>, size: f32) -> Div {
+    icon_box_with_fallback(name, None, size)
+}
+
+pub(super) fn icon_box_with_fallback(
+    name: Rc<dyn Fn() -> String>,
+    fallback: Option<PathBuf>,
+    size: f32,
+) -> Div {
+    let has_fallback = fallback.is_some();
     let wanted = name.clone();
     let path = memo(move || {
         let pixels = (size * window_scale().as_f32()).ceil().max(1.0) as u32;
-        resolved_icon(&wanted(), pixels)
+        resolved_icon(&wanted(), pixels).or_else(|| fallback.clone())
     });
-    let empty = memo(move || name().is_empty());
+    let empty = memo(move || !has_fallback && name().is_empty());
     div()
         .flex_none()
         .size(size)

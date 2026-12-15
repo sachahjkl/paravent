@@ -1,13 +1,12 @@
-//! The jump list of a taskbar button, on a right click (QML `JumpList`). From the top: the files
-//! pinned to it and the files the program opened last (from `recently-used.xbel`), each with
-//! its pin; its tasks, which are the actions of its `.desktop` file; then the program itself,
-//! the pin to the taskbar, "Close window", and "Terminate", which ends the windows' processes.
+//! The jump list of a taskbar button. Close is next to the button. Terminate is at the other
+//! end, away from Close. Between them are the files, tasks and actions of the program.
 
-use super::Bar;
+use super::{Bar, action_icon, window_menu};
 use crate::apps::{
     WindowGroup, file_icon, is_taskbar_pinned, launch, open_with, pinned_files_for,
     recent_unpinned, set_file_pinned, set_taskbar_pinned,
 };
+use crate::theme::bar_at_top;
 use crate::ui::{MenuLine, bar_menu_options, popup_menu};
 use anti_webui::prelude::*;
 
@@ -39,7 +38,6 @@ pub(super) fn jump_list(
 
 fn lines(group: &WindowGroup) -> Vec<MenuLine> {
     let mut lines = Vec::new();
-    let mut files_or_tasks = false;
     if let Some(entry) = &group.entry {
         let pinned = pinned_files_for(entry);
         if !pinned.is_empty() {
@@ -59,7 +57,6 @@ fn lines(group: &WindowGroup) -> Vec<MenuLine> {
         let recent = recent_unpinned(entry);
         if !recent.is_empty() {
             lines.push(MenuLine::heading("Recent"));
-            files_or_tasks = true;
         }
         for file in recent {
             let (open, pin) = (
@@ -74,20 +71,27 @@ fn lines(group: &WindowGroup) -> Vec<MenuLine> {
         }
         if !entry.actions.is_empty() {
             lines.push(MenuLine::heading("Tasks"));
-            files_or_tasks = true;
         }
         for action in &entry.actions {
             let run = action.clone();
             let name = entry.id.trim_end_matches(".desktop").to_owned();
+            let fallback = match action.id.as_str() {
+                "new-window" => "window",
+                "new-private-window" | "new-incognito-window" => "private",
+                _ => "task",
+            };
             lines.push(
                 MenuLine::item(action.name.clone(), move || {
                     let _ = run.launch_in(crate::spawn::scope_prefix(&name));
                 })
-                .icon(action.icon.clone().unwrap_or_default()),
+                .icon_with_fallback(
+                    action.icon.as_deref().unwrap_or_default(),
+                    action_icon(fallback),
+                ),
             );
         }
     }
-    if files_or_tasks {
+    if !lines.is_empty() {
         lines.push(MenuLine::separator());
     }
     let open_label = if group.name.is_empty() {
@@ -102,7 +106,7 @@ fn lines(group: &WindowGroup) -> Vec<MenuLine> {
                 launch(entry);
             }
         })
-        .icon(group.icon.clone())
+        .icon_with_fallback(&group.icon, action_icon("window"))
         .enabled(group.entry.is_some()),
     );
     if let Some(entry) = &group.entry {
@@ -113,33 +117,15 @@ fn lines(group: &WindowGroup) -> Vec<MenuLine> {
             "Pin this program to taskbar"
         };
         let entry = entry.clone();
-        lines.push(MenuLine::item(label, move || {
-            let entry = entry.clone();
-            after_the_menu(move || set_taskbar_pinned(&entry, !pinned));
-        }));
+        lines.push(
+            MenuLine::item(label, move || {
+                let entry = entry.clone();
+                after_the_menu(move || set_taskbar_pinned(&entry, !pinned));
+            })
+            .icon_file(action_icon(if pinned { "unpin" } else { "pin" })),
+        );
     }
-    if !group.windows.is_empty() {
-        lines.push(MenuLine::separator());
-        let label = if group.windows.len() > 1 {
-            "Close all windows"
-        } else {
-            "Close window"
-        };
-        let windows = group.windows.clone();
-        lines.push(MenuLine::item(label, move || {
-            for w in &windows {
-                let _ = w.close();
-            }
-        }));
-        let label = if group.windows.len() > 1 {
-            "Terminate all windows"
-        } else {
-            "Terminate"
-        };
-        let windows = group.windows.clone();
-        lines.push(MenuLine::item(label, move || super::terminate(&windows)));
-    }
-    lines
+    window_menu(&group.windows, lines, bar_at_top())
 }
 
 /// Runs `f` once the menu's click is over. A change of the pinned programs builds the buttons again
