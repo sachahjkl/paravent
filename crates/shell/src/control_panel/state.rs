@@ -15,26 +15,14 @@ pub struct Page {
 /// One catalogue supplies Home, the sidebar and the search index.
 pub struct Category {
     pub name: &'static str,
-    pub symbol: &'static str,
-    ink: (u32, u32),
+    pub icon: &'static str,
     pub pages: &'static [(&'static str, &'static str)],
-}
-
-impl Category {
-    pub fn color(&self) -> Color {
-        rgb(if crate::ui::dark_look() {
-            self.ink.1
-        } else {
-            self.ink.0
-        })
-    }
 }
 
 pub const CATEGORIES: &[Category] = &[
     Category {
         name: "Personalization",
-        ink: (0x8542ac, 0xd1a4ff),
-        symbol: "M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 2-2c0-1.6-2-2-2-3.5a2 2 0 0 1 2-2h3a3 3 0 0 0 3-3C21 6 16 3 12 3Z M7 12h.2 M9 8h.2 M13 7h.2 M17 9h.2",
+        icon: "pictures",
         pages: &[
             ("appearance", "Appearance"),
             ("background", "Desktop background"),
@@ -43,8 +31,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Desktop",
-        ink: (0x1567ad, 0x84bfff),
-        symbol: "M3 4H21V20H3Z M3 15H21 M10 4V15 M6 17.5H8",
+        icon: "home",
         pages: &[
             ("placement", "Windows & tiling"),
             ("taskbar", "Taskbar & Start menu"),
@@ -53,8 +40,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Display & input",
-        ink: (0x13727d, 0x75d4df),
-        symbol: "M10 17H3V4H21V10 M9 17V21 M6 21H11 M14 13L21 16L18 17.5L17 21Z",
+        icon: "display",
         pages: &[
             ("display", "Displays"),
             ("input", "Keyboard, mouse & touchpad"),
@@ -63,8 +49,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Network & devices",
-        ink: (0x147550, 0x72d9ab),
-        symbol: "M2 8Q12 -1 22 8 M5 12Q12 5 19 12 M8 16Q12 12 16 16 M11.5 20H12.5",
+        icon: "network",
         pages: &[
             ("network", "Network & Wi-Fi"),
             ("bluetooth", "Bluetooth"),
@@ -73,8 +58,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Sound & alerts",
-        ink: (0xa53962, 0xf399bc),
-        symbol: "M3 9H7L12 5V19L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18",
+        icon: "headphones",
         pages: &[
             ("sound", "Sound"),
             ("notifications", "Notification area"),
@@ -83,8 +67,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Account & security",
-        ink: (0x996012, 0xf3bf73),
-        symbol: "M12 2L21 6V11Q21 17 12 22Q3 17 3 11V6Z M8 12L11 15L16 9",
+        icon: "control-panel",
         pages: &[
             ("account", "Account picture"),
             ("lockscreen", "Lock screen"),
@@ -93,8 +76,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "Apps & files",
-        ink: (0x994618, 0xffaa79),
-        symbol: "M3 5H10L12 8H21V20H3Z M3 11H21",
+        icon: "folder-open",
         pages: &[
             ("defaults", "Default apps"),
             ("startup", "Startup apps"),
@@ -103,8 +85,7 @@ pub const CATEGORIES: &[Category] = &[
     },
     Category {
         name: "System",
-        ink: (0x405e83, 0xa3bad8),
-        symbol: "M5 5H19V19H5Z M9 9H15V15H9Z M9 2V5 M15 2V5 M9 19V22 M15 19V22 M2 9H5 M2 15H5 M19 9H22 M19 15H22",
+        icon: "computer",
         pages: &[
             ("tasks", "Task Manager"),
             ("maintenance", "Maintenance & recovery"),

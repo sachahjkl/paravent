@@ -16,7 +16,7 @@ mod tools;
 
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{aero_scroll_gutter, font, section_title_with, vertical_gradient};
+use crate::ui::{aero_scroll_gutter, desktop_icon, font, section_title_with, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::outputs;
 
@@ -510,12 +510,7 @@ fn side_pane() -> Div {
                             s
                         }
                     })
-                    .child(
-                        div()
-                            .flex_none()
-                            .dyn_style(move |s| s.text_color(category.color()))
-                            .child(symbol(category.symbol, 19.0)),
-                    )
+                    .child(desktop_icon(category.icon, 20.0))
                     .child(div().flex_1().min_w(0.0).child(name))
                     .child(dyn_view(move || {
                         glyph::arrow(

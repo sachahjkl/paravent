@@ -1,9 +1,8 @@
-//! Home and search share the same destinations and category symbols as the sidebar.
+//! Home and search share the same destinations and category icons as the sidebar.
 
 use super::state::{self, CATEGORIES, Category, FoundTask};
-use super::{heading_text, note_box, path_steps, symbol};
-use crate::theme::scheme;
-use crate::ui::{cp_link, cp_link_marked};
+use super::{heading_text, note_box, path_steps};
+use crate::ui::{cp_link, cp_link_marked, desktop_icon};
 use anti_webui::prelude::*;
 
 const GAP: f32 = 24.0;
@@ -50,20 +49,7 @@ fn category_view(category: &'static Category) -> Div {
         .flex_row()
         .items_start()
         .gap(16.0_f32)
-        .child(
-            div()
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .size(48.0)
-                .dyn_style(move |s| {
-                    s.bg(scheme().side_top)
-                        .text_color(category.color())
-                        .rounded(12.0_f32)
-                })
-                .child(symbol(category.symbol, 28.0)),
-        )
+        .child(desktop_icon(category.icon, 48.0))
         .child(
             div()
                 .flex_1()
@@ -144,11 +130,7 @@ pub fn search_page() -> Div {
                         .flex_row()
                         .items_center()
                         .gap(12.0_f32)
-                        .child(
-                            div()
-                                .dyn_style(move |s| s.text_color(category.color()))
-                                .child(symbol(category.symbol, 23.0)),
-                        )
+                        .child(desktop_icon(category.icon, 24.0))
                         .child(details)
                 }))
         }))

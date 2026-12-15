@@ -128,6 +128,9 @@ page one place on Home. Use the same names, icons and order in the sidebar.
   has four columns, a normal window two, and a narrow window one.
   The sidebar expands a group without opening its first page. It never
   replaces the current settings just because the user wants to browse.
+- **Use the desktop artwork.** Keep the original 48 px pictures on Home.
+  Use smaller copies in the sidebar and search. Put them directly on the
+  page so the desktop and settings share the same visual cues.
 - **Keep the toolbar quiet.** Use the page background, directional arrows,
   Home and a search field. Use the same icon for a group on Home, in the
   sidebar and in results. Group search hits by destination so several
