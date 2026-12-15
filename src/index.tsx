@@ -32,6 +32,7 @@ import { installInput } from "./input";
 import { SHELL_SOCKET, createPeek, nightLight } from "./peek";
 import { createZoom } from "./zoom";
 import { program, startProgram } from "./programs";
+import { DESKTOP_KEYS } from "./workspaces";
 // The screens: PARAVENT_OUTPUTS and the Control Panel's choices.
 import "./display";
 import { layerGlassEffect, popupGlassEffect, windowGlassEffect } from "./glass";
@@ -441,44 +442,39 @@ if (EXTRA_KEYS) {
   }
 }
 
-// Super+1 to Super+9: the taskbar button at that place, as Windows 7 does;
-// with Shift, another instance of it. ShojiWM matches the key's unshifted
-// symbol, so the digit row is bound both as digits (QWERTY) and as the
-// symbols AZERTY prints on it.
-const NUMBER_ROW: readonly (readonly string[])[] = [
-  ["1", "ampersand"],
-  ["2", "eacute"],
-  ["3", "quotedbl"],
-  ["4", "apostrophe"],
-  ["5", "parenleft"],
-  ["6", "minus"],
-  ["7", "egrave"],
-  ["8", "underscore"],
-  ["9", "ccedilla"],
-];
-NUMBER_ROW.forEach((keys, index) => {
-  const number = index + 1;
-  for (const key of keys) {
-    COMPOSITOR.key.bind(`taskbar-${key}`, `Super+${key}`, () => {
-      if (index < 4 && WINDOWS.tiling.peek()) {
-        WINDOWS.selectDesktop(index);
-        return;
+// The digit row selects workspaces in Tiling and taskbar buttons in Desktop.
+// ShojiWM matches the unshifted key, including the symbols on AZERTY.
+function bindDesktopNumberKeys(): void {
+  const tiling = WINDOWS.tiling.peek();
+  DESKTOP_KEYS.forEach((keys, index) => {
+    const number = index + 1;
+    for (const key of keys) {
+      for (const shift of [false, true]) {
+        const shortcut = `Super+${shift ? "Shift+" : ""}${key}`;
+        COMPOSITOR.key.bind(
+          `number-${shift ? "shift-" : ""}${key}`,
+          tiling || number < 10 ? shortcut : "VoidSymbol",
+          () => {
+            if (WINDOWS.tiling.peek()) {
+              if (shift) WINDOWS.moveToDesktop(index);
+              else WINDOWS.selectDesktop(index);
+            } else if (number < 10) {
+              COMPOSITOR.process.spawn({
+                command: shellCall(
+                  "taskbar",
+                  shift ? "launchNew" : "activate",
+                  String(number),
+                ),
+              });
+            }
+          },
+        );
       }
-      COMPOSITOR.process.spawn({
-        command: shellCall("taskbar", "activate", String(number)),
-      });
-    });
-    COMPOSITOR.key.bind(`taskbar-new-${key}`, `Super+Shift+${key}`, () => {
-      if (index < 4 && WINDOWS.tiling.peek()) {
-        WINDOWS.moveToDesktop(index);
-        return;
-      }
-      COMPOSITOR.process.spawn({
-        command: shellCall("taskbar", "launchNew", String(number)),
-      });
-    });
-  }
-});
+    }
+  });
+}
+WINDOWS.tiling.subscribe(bindDesktopNumberKeys);
+bindDesktopNumberKeys();
 
 // Super+V: the clipboard history the Control Panel chooses (for example
 // "papier toggle"). Without one, the key does nothing.

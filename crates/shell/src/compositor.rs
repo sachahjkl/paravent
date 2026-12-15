@@ -44,10 +44,41 @@ enum Out {
 const FIRST_RETRY: Duration = Duration::from_millis(10);
 const LAST_RETRY: Duration = Duration::from_millis(250);
 
+pub const WORKSPACE_COUNT: usize = 10;
+
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Layout {
+    tiling: bool,
+    active: Option<usize>,
+    occupied: [bool; WORKSPACE_COUNT],
+}
+
+impl Layout {
+    fn from_event(state: &Value) -> Self {
+        let index = |value: &Value| {
+            value
+                .as_u64()
+                .filter(|&n| n < WORKSPACE_COUNT as u64)
+                .map(|n| n as usize)
+        };
+        let mut occupied = [false; WORKSPACE_COUNT];
+        if let Some(items) = state["occupied"].as_array() {
+            for i in items.iter().filter_map(index) {
+                occupied[i] = true;
+            }
+        }
+        Self {
+            tiling: state["tiling"] == true,
+            active: index(&state["workspace"]),
+            occupied,
+        }
+    }
+}
+
 struct Line {
     out: Sender<Out>,
     up: SharedSignal<bool>,
-    layout: SharedSignal<(bool, Option<usize>)>,
+    layout: SharedSignal<Layout>,
     next_id: Mutex<u64>,
     /// What the frames are drawn with, as last sent: sent again when the line comes up.
     latest: Mutex<Vec<(String, Value)>>,
@@ -67,7 +98,7 @@ fn line() -> &'static Arc<Line> {
         let line = Arc::new(Line {
             out,
             up: shared_signal(false),
-            layout: shared_signal((false, None)),
+            layout: shared_signal(Layout::default()),
             next_id: Mutex::new(0),
             latest: Mutex::new(Vec::new()),
         });
@@ -137,12 +168,7 @@ fn run(path: String, rx: Receiver<Out>, line: Arc<Line>) {
                             continue;
                         }
                         Some("layout") => {
-                            let state = &v["payload"];
-                            let workspace = state["workspace"]
-                                .as_u64()
-                                .filter(|&n| n < 4)
-                                .map(|n| n as usize);
-                            layout.set((state["tiling"] == true, workspace));
+                            layout.set(Layout::from_event(&v["payload"]));
                             continue;
                         }
                         _ => {}
@@ -198,11 +224,16 @@ pub fn available() -> bool {
 
 /// The manager confirms both menu requests and keyboard changes on the same line.
 pub fn layout_mode() -> bool {
-    line().layout.get().0
+    line().layout.get().tiling
 }
 
 pub fn active_workspace() -> Option<usize> {
-    line().layout.get().1
+    line().layout.get().active
+}
+
+pub fn occupied_workspaces() -> Vec<usize> {
+    let occupied = line().layout.get().occupied;
+    (0..WORKSPACE_COUNT).filter(|&i| occupied[i]).collect()
 }
 
 pub fn select_workspace(index: usize) {

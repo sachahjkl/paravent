@@ -327,17 +327,7 @@ pub fn placement_page() -> Div {
         )
         .child(show(
             || crate::compositor::active_workspace().is_some(),
-            || {
-                row(12.0)
-                    .child(note("Active workspace:"))
-                    .child(cp_combo(
-                        labels(&["Workspace 1", "Workspace 2", "Workspace 3", "Workspace 4"]),
-                        Binding::new(
-                            || crate::compositor::active_workspace().unwrap_or_default(),
-                            crate::compositor::select_workspace,
-                        ),
-                    ))
-            },
+            workspace_controls,
         ))
         .child(tiling_gaps())
         .child(option(
@@ -358,9 +348,9 @@ pub fn placement_page() -> Div {
             || {
                 option(
                     "computer",
-                    "Four virtual desktops",
+                    "Ten virtual desktops",
                     setting(|s| s.virtual_desktops, |s, v| s.virtual_desktops = v),
-                    "Super+W shows all four desktops. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
+                    "Super+W shows the desktop overview. Ctrl+Alt+Left or Right switches desktops. Add Shift to take the current window with you.",
                 )
             },
         ))
@@ -421,6 +411,27 @@ pub fn placement_page() -> Div {
             "Shake it again or press Super+Home to bring them back.",
         ))
         .child(tiling_palette())
+}
+
+fn workspace_controls() -> Div {
+    let active = Binding::new(
+        || crate::compositor::active_workspace().unwrap_or(crate::compositor::WORKSPACE_COUNT),
+        crate::compositor::select_workspace,
+    );
+    page(8.0)
+        .self_stretch()
+        .child(sub_heading("Workspaces"))
+        .child(flow(10.0).child(for_each(
+            crate::compositor::occupied_workspaces,
+            |index| *index,
+            move |index| cp_radio(format!("Workspace {}", index + 1), active.clone(), index),
+        )))
+        .child(show(crate::status::empty_workspace_available, || {
+            cp_button(
+                "Open an empty workspace",
+                crate::status::open_empty_workspace,
+            )
+        }))
 }
 
 fn tiling_gaps() -> Div {

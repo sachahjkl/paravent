@@ -27,6 +27,7 @@ import {
   LayerPopups,
   Layers,
   Solid,
+  computed,
   createIpcServer,
   defaultSocketPath,
   isSignal,
@@ -37,6 +38,7 @@ import {
   type WaylandWindow,
 } from "shoji_wm";
 import {
+  DESKTOP_COUNT,
   type FloatingWindowManager,
   WIN_FULLSCREEN,
   WIN_MINIMIZED,
@@ -101,13 +103,16 @@ export function createPeek(
   const peeking = signal(false);
 
   const server = createIpcServer(SHELL_SOCKET);
+  const occupied = computed(() => manager.occupiedDesktops());
   function reportLayout() {
     server.broadcast("layout", {
       tiling: manager.tiling.peek(),
       workspace: manager.desktopsEnabled ? manager.desktop.peek() : null,
+      occupied: occupied.peek(),
     });
   }
   const stopReporting = manager.desktop.subscribe(reportLayout);
+  const stopOccupancy = occupied.subscribe(reportLayout);
 
   /**
    * The settings the shell sent last, by method, kept through a reload. The
@@ -144,6 +149,7 @@ export function createPeek(
       event.persist(SETTINGS_STATE, [...settings]);
     }
     stopReporting();
+    stopOccupancy();
     server.close();
   });
   COMPOSITOR.onEnable((event) => {
@@ -227,7 +233,7 @@ export function createPeek(
       typeof index !== "number" ||
       !Number.isInteger(index) ||
       index < 0 ||
-      index >= 4
+      index >= DESKTOP_COUNT
     )
       return false;
     manager.selectDesktop(index);

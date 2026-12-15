@@ -12,7 +12,7 @@ and stop while covered. Identify the source by its foreign toplevel ID.
 Controls act on the original window, not whichever task is focused. Moving
 the preview between corners must not move or resize its source.
 
-Four virtual desktops span all outputs. Membership belongs to a window,
+Ten virtual desktops span all outputs. Membership belongs to a window,
 not its minimized state. Move a whole tab group together. Keep the taskbar
 global: selecting a task changes to its desktop. Disabling desktops returns
 all windows to desktop one without restoring minimized windows. The overview

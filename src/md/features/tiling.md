@@ -9,7 +9,9 @@ owns both. The shell displays the accepted state and sends requests.
 One notification area button shows overlapping windows for Desktop and a
 split rectangle for Tiling. Its menu selects Desktop or Tiling, lists the
 workspaces and opens layout and motion settings. Mark the current mode.
-Show the active workspace number beside the split icon while tiling.
+Show occupied workspace numbers beside the split icon while tiling.
+Highlight the active number. Keep the menu available when every workspace
+is empty so the user can still change modes.
 
 Desktop starts with the existing floating policy, snap targets and large
 pointer grips. On entry to Tiling, keep each window's last floating bounds
@@ -31,7 +33,7 @@ each container. Keep Desktop bounds separate from these rectangles.
 
 ## Workspaces and splits
 
-Reuse the four global desktops and WIN_DESKTOP from [placement](placement.md).
+Reuse the ten global desktops and WIN_DESKTOP from [placement](placement.md).
 Enable workspaces on first entry. Returning to Desktop leaves them enabled:
 disabling them merges their contents. Keep the existing global taskbar.
 Selecting a task on another workspace visits it and focuses its window.
@@ -83,9 +85,13 @@ the user can predict which window will receive focus.
 
 ## Keyboard
 
-In Tiling, Super+1 through Super+4 select a workspace. Shift moves the
-focused group there without following it. Desktop keeps the taskbar number
-bindings. Switch these bindings together with the mode.
+In Tiling, Super+1 through Super+9 select workspaces 1 to 9. Super+0
+selects workspace 10. Keep the same numbering in the overview and tray.
+Only occupied workspaces show a number in the tray. Count minimized
+windows and floating windows too. Keep all ten destinations available
+by keyboard, even when the current workspace is empty.
+Add Shift to move the focused group without following it.
+Desktop keeps the taskbar number bindings. Switch these bindings with the mode.
 
 - Super+arrows focuses a neighbour. Shift moves the focused group.
 - Super+H splits side by side. Super+B places the next window below.

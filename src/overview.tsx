@@ -5,6 +5,7 @@ import {
   Solid,
   TextureView,
   Windows,
+  effect,
   outputLogicalSize,
   renderTexture,
   signal,
@@ -14,18 +15,12 @@ import {
 } from "shoji_wm";
 import type { AltTabTitles } from "./alt-tab";
 import { WIN_MINIMIZED, type FloatingWindowManager } from "./window-manager";
-
-function cells(output: OutputInfo) {
-  const { width, height } = outputLogicalSize(output);
-  const w = Math.floor(width * 0.43),
-    h = Math.floor(height * 0.43);
-  return [0, 1, 2, 3].map((index) => ({
-    x: Math.round(width * (index % 2 ? 0.52 : 0.05)),
-    y: Math.round(height * (index < 2 ? 0.03 : 0.53)),
-    width: w,
-    height: h,
-  }));
-}
+import {
+  desktopForKey,
+  OVERVIEW_TITLE_HEIGHT,
+  overviewLayout,
+  overviewStep,
+} from "./workspaces";
 
 export function createOverview(
   manager: FloatingWindowManager,
@@ -35,60 +30,89 @@ export function createOverview(
   let grab: InputGrab | null = null;
   let screen = "";
   COMPOSITOR.event.onOutputChange(({ outputs, changed }) => {
-    const index = selected.peek();
-    if (index === null) return;
+    if (selected.peek() === null) return;
     if (!outputs.some((output) => output.name === screen)) close(false);
-    else if (changed.some((output) => output.name === screen)) show(index);
+    else if (changed.some((output) => output.name === screen)) publish();
   });
-  function show(index: number) {
+  function layout(output: OutputInfo) {
+    const { width, height } = outputLogicalSize(output);
+    return overviewLayout(
+      width,
+      height,
+      manager.occupiedDesktops(),
+      manager.desktop(),
+    );
+  }
+  function cardIndex(
+    cells: ReturnType<typeof layout>["cells"],
+    desktop: number,
+  ) {
+    const index = cells.findIndex((cell) => cell.desktop === desktop);
+    return index >= 0
+      ? index
+      : cells.findIndex((cell) => cell.desktop === manager.desktop());
+  }
+  function publish() {
+    const desktop = selected();
+    if (desktop === null) return;
     const output = COMPOSITOR.output.get(screen);
-    if (!output) {
-      close(false);
-      return;
-    }
-    selected.set(index);
+    if (!output) return;
+    const { cells } = layout(output);
     announce({
       output: screen,
-      selected: index,
-      titleHeight: 22,
-      cells: cells(output).map((cell, i) => ({
+      selected: cardIndex(cells, desktop),
+      titleHeight: OVERVIEW_TITLE_HEIGHT,
+      cells: cells.map((cell) => ({
         x: cell.x,
         y: cell.y + cell.height + 3,
         width: cell.width,
-        title: `Desktop ${i + 1}`,
+        title: cell.occupied ? `Desktop ${cell.desktop + 1}` : "Empty desktop",
       })),
     });
   }
-  function close(accept: boolean) {
-    const index = selected.peek();
-    if (index === null) return;
+  effect(publish);
+  function close(accept: boolean, destination?: number) {
+    const desktop = selected.peek();
+    if (desktop === null) return;
+    const output = COMPOSITOR.output.get(screen);
+    if (accept && destination === undefined && output) {
+      const { cells } = layout(output);
+      destination = cells[cardIndex(cells, desktop)]?.desktop;
+    }
     selected.set(null);
     const old = grab;
     grab = null;
     old?.release();
     announce(null);
-    if (accept) manager.selectDesktop(index);
+    if (accept && destination !== undefined) manager.selectDesktop(destination);
   }
   function at(point: { x: number; y: number }) {
     const output = COMPOSITOR.output.get(screen);
-    if (!output) return -1;
+    if (!output) return undefined;
     const x = point.x - output.position.x,
       y = point.y - output.position.y;
-    return cells(output).findIndex(
+    return layout(output).cells.find(
       (c) =>
-        x >= c.x && y >= c.y && x < c.x + c.width && y < c.y + c.height + 22,
-    );
+        x >= c.x &&
+        y >= c.y &&
+        x < c.x + c.width &&
+        y < c.y + c.height + 3 + OVERVIEW_TITLE_HEIGHT,
+    )?.desktop;
   }
   function open() {
     if (grab) return;
     const output = manager.outputName();
     if (!output || !COMPOSITOR.output.get(output)) return;
     screen = output;
-    show(manager.desktop.peek());
+    selected.set(manager.desktop.peek());
     grab = COMPOSITOR.input.grab({
       onKey(e) {
         if (e.state !== "pressed") return;
-        const i = selected.peek() ?? 0;
+        const desktop = desktopForKey(e.key);
+        if (desktop >= 0) {
+          close(true, desktop);
+          return;
+        }
         switch (e.key) {
           case "Escape":
             close(false);
@@ -99,33 +123,36 @@ export function createOverview(
             break;
           case "Left":
           case "Right":
-            show(i ^ 1);
-            break;
           case "Up":
           case "Down":
-            show(i ^ 2);
+          case "Tab": {
+            const output = COMPOSITOR.output.get(screen);
+            if (!output) break;
+            const { cells, columns } = layout(output);
+            const current = cardIndex(
+              cells,
+              selected.peek() ?? manager.desktop.peek(),
+            );
+            const next = overviewStep(
+              current,
+              cells.length,
+              columns,
+              e.key,
+              e.modifiers.shift,
+            );
+            selected.set(cells[next].desktop);
             break;
-          case "Tab":
-            show((i + (e.modifiers.shift ? 3 : 1)) % 4);
-            break;
-          case "1":
-          case "2":
-          case "3":
-          case "4":
-            show(Number(e.key) - 1);
-            close(true);
-            break;
+          }
         }
       },
       onPointerMotion(e) {
         const index = at(e.position);
-        if (index >= 0 && index !== selected.peek()) show(index);
+        if (index !== undefined) selected.set(index);
       },
       onPointerButton(e) {
         if (e.state !== "pressed") return;
         const index = at(e.position);
-        if (index >= 0) show(index);
-        close(index >= 0 && e.button === 272);
+        close(index !== undefined && e.button === 272, index);
       },
       onCancel() {
         grab = null;
@@ -153,18 +180,22 @@ export function createOverview(
     }
   }
   function compose(output: OutputInfo): CompositionRenderable | null {
-    const index = selected();
-    if (index === null || screen !== output.name) return null;
+    const desktop = selected();
+    if (desktop === null || screen !== output.name) return null;
     const { width, height } = outputLogicalSize(output);
+    const { cells } = layout(output);
+    const current = cardIndex(cells, desktop);
     return (
       <>
         <Solid color="#0b1725ff" />
-        {cells(output).map((cell, i) => {
-          const windows = manager
-            .recentWindows(i)
-            .filter((w) => !w.state[WIN_MINIMIZED]());
+        {cells.map(({ desktop, occupied, ...cell }, i) => {
+          const windows = occupied
+            ? manager
+                .recentWindows(desktop)
+                .filter((w) => !w.state[WIN_MINIMIZED]())
+            : [];
           const texture = renderTexture({
-            key: `desktop-${i}`,
+            key: `desktop-${desktop}`,
             width,
             height,
             scale: 0.5,
@@ -178,7 +209,7 @@ export function createOverview(
           return (
             <>
               <Solid
-                color={i === index ? "#79caffff" : "#43617aff"}
+                color={i === current ? "#79caffff" : "#43617aff"}
                 x={cell.x - 3}
                 y={cell.y - 3}
                 width={cell.width + 6}

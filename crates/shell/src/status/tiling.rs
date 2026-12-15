@@ -1,11 +1,63 @@
 use super::{Panel, bar_cell, close, icon_width, is_open, small_text, toggle};
-use crate::compositor::{active_workspace, layout_mode, select_workspace};
+use crate::compositor::{
+    WORKSPACE_COUNT, active_workspace, layout_mode, occupied_workspaces, select_workspace,
+};
 use crate::settings::set_tiling;
 use crate::theme::{Align, away_from_bar, theme};
 use crate::ui::{MenuLine, bar_menu_options, popup_menu, shell_tooltip};
 use anti_webui::prelude::*;
 
-pub(super) fn icon(output: &str) -> Div {
+const WORKSPACE_DIGIT_WIDTH: f32 = 18.0;
+const WORKSPACE_DOUBLE_DIGIT_WIDTH: f32 = 24.0;
+
+pub(super) fn controls(output: &str) -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .flex_none()
+        .child(show(layout_mode, || {
+            for_each(
+                occupied_workspaces,
+                |index| *index,
+                |index| workspace_button(index, move || active_workspace() == Some(index)),
+            )
+        }))
+        .child(mode_button(output))
+}
+
+fn workspace_button(index: usize, active: impl Fn() -> bool + Copy + 'static) -> Div {
+    let number = index + 1;
+    let width = if number < 10 {
+        WORKSPACE_DIGIT_WIDTH
+    } else {
+        WORKSPACE_DOUBLE_DIGIT_WIDTH
+    };
+    bar_cell(move || width, 2.0, active)
+        .w(width)
+        .focusable()
+        .access(move |a| {
+            a.role(Role::Radio)
+                .label(format!("Workspace {number}"))
+                .checked(active())
+        })
+        .on_click(move |_| {
+            close(Panel::Tiling);
+            select_workspace(index);
+        })
+        .child(small_text(number.to_string(), || theme().text_on_glass))
+        .child(show(active, || {
+            div()
+                .absolute()
+                .bottom(4.0)
+                .w(8.0)
+                .h(2.0)
+                .pointer_events_none()
+                .dyn_style(|s| s.bg(theme().text_on_glass))
+        }))
+}
+
+fn mode_button(output: &str) -> Div {
     let active_output = output.to_owned();
     let click_output = active_output.clone();
     let menu_output = active_output.clone();
@@ -17,33 +69,12 @@ pub(super) fn icon(output: &str) -> Div {
     .node_ref(anchor)
     .focusable()
     .access(move |a| {
-        let label = match (layout_mode(), active_workspace()) {
-            (true, Some(index)) => format!("Window layout: Tiling, workspace {}", index + 1),
-            _ => format!("Window layout: {}", mode_name()),
-        };
         a.role(Role::Button)
-            .label(label)
+            .label(format!("Window layout: {}", mode_name()))
             .expanded(is_open(&access_output, Panel::Tiling))
     })
     .on_click(move |_| toggle(&click_output, Panel::Tiling))
-    .child(
-        div()
-            .flex()
-            .items_center()
-            .gap(4.0_f32)
-            .px(4.0_f32)
-            .pointer_events_none()
-            .child(dyn_view(|| layout_icon(layout_mode())))
-            .child(show(
-                || layout_mode() && active_workspace().is_some(),
-                || {
-                    small_text(
-                        || active_workspace().map_or_else(String::new, |n| (n + 1).to_string()),
-                        || theme().text_on_glass,
-                    )
-                },
-            )),
-    )
+    .child(dyn_view(|| layout_icon(layout_mode())))
     .child(popup_menu(
         move || is_open(&menu_output, Panel::Tiling),
         || close(Panel::Tiling),
@@ -84,23 +115,30 @@ fn layout_icon(tiling: bool) -> Svg {
 fn menu_lines() -> Vec<MenuLine> {
     let tiling = layout_mode();
     let active = active_workspace();
+    let occupied = occupied_workspaces();
     let mut lines = vec![
         MenuLine::item("Desktop", || set_tiling(false)).radio(!tiling),
         MenuLine::item("Tiling", || set_tiling(true)).radio(tiling),
-        MenuLine::separator(),
-        MenuLine::heading("Workspaces"),
     ];
-    for index in 0..4 {
-        let line = MenuLine::item(format!("Workspace {}", index + 1), move || {
-            select_workspace(index);
-        })
-        .radio(active == Some(index))
-        .enabled(active.is_some());
-        lines.push(if tiling {
-            line.keys(format!("Super+{}", index + 1))
-        } else {
-            line
-        });
+    if let Some(active) = active {
+        lines.extend([MenuLine::separator(), MenuLine::heading("Workspaces")]);
+        for &index in &occupied {
+            let line = MenuLine::item(format!("Workspace {}", index + 1), move || {
+                select_workspace(index);
+            })
+            .radio(active == index);
+            lines.push(if tiling {
+                line.keys(format!("Super+{}", (index + 1) % 10))
+            } else {
+                line
+            });
+        }
+        if next_empty_workspace(active, &occupied).is_some() {
+            lines.push(MenuLine::item(
+                "Open an empty workspace",
+                open_empty_workspace,
+            ));
+        }
     }
     lines.extend([
         MenuLine::separator(),
@@ -112,4 +150,96 @@ fn menu_lines() -> Vec<MenuLine> {
         }),
     ]);
     lines
+}
+
+pub(crate) fn empty_workspace_available() -> bool {
+    empty_workspace().is_some()
+}
+
+pub(crate) fn open_empty_workspace() {
+    if let Some(index) = empty_workspace() {
+        select_workspace(index);
+    }
+}
+
+fn empty_workspace() -> Option<usize> {
+    active_workspace().and_then(|active| next_empty_workspace(active, &occupied_workspaces()))
+}
+
+fn next_empty_workspace(active: usize, occupied: &[usize]) -> Option<usize> {
+    // The active workspace is already open even if it has no windows.
+    (1..WORKSPACE_COUNT)
+        .map(|offset| (active + offset) % WORKSPACE_COUNT)
+        .find(|index| !occupied.contains(index))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use anti_webui::core::Ui;
+    use anti_webui::core::event::WindowEvent;
+    use anti_webui::core::geometry::{Scale, SizeI};
+    use anti_webui::core::tree::with_doc;
+
+    #[test]
+    fn an_empty_workspace_is_next_in_order_and_never_the_current_one() {
+        assert_eq!(next_empty_workspace(0, &[]), Some(1));
+        assert_eq!(next_empty_workspace(2, &[2, 3, 5]), Some(4));
+        assert_eq!(next_empty_workspace(8, &[0, 8, 9]), Some(1));
+        assert_eq!(
+            next_empty_workspace(9, &(0..WORKSPACE_COUNT - 1).collect::<Vec<_>>()),
+            None
+        );
+    }
+
+    #[test]
+    fn ten_workspaces_fit_a_narrow_strip_without_shifting_on_selection() {
+        let strip = node_ref();
+        let active = signal(0);
+        let mut ui = Ui::new(move || {
+            div()
+                .w_full()
+                .flex()
+                .flex_row()
+                .node_ref(strip)
+                .children(
+                    (0..WORKSPACE_COUNT)
+                        .map(|index| workspace_button(index, move || active.get() == index))
+                        .collect::<Vec<_>>(),
+                )
+                .child(bar_cell(icon_width, 2.0, || false))
+        });
+        ui.handle_event(WindowEvent::Resized {
+            size: SizeI::new(214, 40),
+            scale: Scale::ONE,
+        });
+        let bounds = || {
+            with_doc(|doc| {
+                let row = doc.get(strip.get().expect("laid out")).unwrap();
+                assert_eq!(row.children.len(), WORKSPACE_COUNT + 1);
+                let mut right = 0;
+                let mut cells = Vec::new();
+                for (index, id) in row.children.iter().enumerate() {
+                    let cell = doc.get(*id).unwrap();
+                    let rect = cell.abs;
+                    assert_eq!(rect.x, right);
+                    right += rect.width;
+                    assert!(right <= row.abs.width);
+                    if index < WORKSPACE_COUNT {
+                        let label = doc.get(cell.children[1]).unwrap().abs;
+                        assert!(label.width > 0 && label.x >= rect.x);
+                        assert!(label.x + label.width <= right);
+                    }
+                    cells.push(rect);
+                }
+                assert!(cells[9].width > cells[8].width);
+                cells
+            })
+        };
+        ui.update();
+        let initial = bounds();
+        active.set(9);
+        ui.update();
+        assert_eq!(bounds(), initial);
+    }
 }

@@ -25,6 +25,7 @@ mod tiling;
 pub(crate) use notifications::{
     do_not_disturb, presentation_control, presentation_guard, presenting,
 };
+pub(crate) use tiling::{empty_workspace_available, open_empty_workspace};
 
 use crate::background::every;
 use crate::settings::motion;
@@ -127,7 +128,7 @@ pub fn area(output: Output) -> Div {
         .child(bluetooth::icon(&output.name))
         .child(network::icon(&output.name))
         .child(audio::icon(&output.name))
-        .child(tiling::icon(&output.name))
+        .child(tiling::controls(&output.name))
 }
 
 /// The clock of the taskbar, with its calendar.

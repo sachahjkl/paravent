@@ -53,6 +53,9 @@ import {
   type Axis,
   type Direction,
 } from "./tiling-layout";
+import { isDesktopIndex, occupiedFromMask, wrapDesktop } from "./workspaces";
+
+export { DESKTOP_COUNT } from "./workspaces";
 
 export const WIN_DESKTOP = createWindowState<number>("desktop", { default: 0 });
 export const WIN_TILED = createWindowState<boolean>("tiled", {
@@ -514,6 +517,22 @@ export class FloatingWindowManager {
   }
 
   public readonly desktop = signal(0);
+  private readonly occupiedMask = signal(0);
+
+  public occupiedDesktops(): number[] {
+    return occupiedFromMask(this.occupiedMask());
+  }
+
+  private updateOccupiedDesktops(): void {
+    let mask = 0;
+    for (const [id, window] of this.windowsById) {
+      if (!this.closing.has(id)) mask |= 1 << window.state[WIN_DESKTOP].peek();
+    }
+    for (const window of this.restoring?.windows.values() ?? []) {
+      mask |= 1 << window.desktop;
+    }
+    this.occupiedMask.set(mask);
+  }
   public readonly tiling = signal(false);
   public desktopsEnabled = false;
   private readonly tileLayout = new TilingLayout();
@@ -667,6 +686,7 @@ export class FloatingWindowManager {
         id = this.windowById(id)?.parentId.peek();
       }
     }
+    this.updateOccupiedDesktops();
   }
 
   private transientRoot(window: WaylandWindow): WaylandWindow {
@@ -1035,7 +1055,11 @@ export class FloatingWindowManager {
       ? this.windowById(this.groups.activeOf(parentId))
       : undefined;
     if (!parent || !parent.state[WIN_PLACED].peek()) return;
-    window.state[WIN_DESKTOP].set(parent.state[WIN_DESKTOP].peek());
+    const desktop = parent.state[WIN_DESKTOP].peek();
+    if (window.state[WIN_DESKTOP].peek() !== desktop) {
+      window.state[WIN_DESKTOP].set(desktop);
+      this.updateOccupiedDesktops();
+    }
     const frame = snapshotRect(parent.state[WIN_RECT].peek());
     const previous = this.dialogParents.get(window.id);
     const rect = snapshotRect(window.state[WIN_RECT].peek());
@@ -1242,9 +1266,7 @@ export class FloatingWindowManager {
           Number.isInteger(row.group) &&
           Number.isInteger(row.order) &&
           typeof row.active === "boolean" &&
-          Number.isInteger(row.desktop) &&
-          row.desktop >= 0 &&
-          row.desktop < 4,
+          isDesktopIndex(row.desktop),
       )
       .map((layout) => ({ layout }));
     if (this.sessionSlots.length) {
@@ -1291,7 +1313,10 @@ export class FloatingWindowManager {
         ),
     };
     window.state[WIN_RECT].set(rect);
-    if (this.desktopsEnabled) window.state[WIN_DESKTOP].set(saved.desktop);
+    if (this.desktopsEnabled) {
+      window.state[WIN_DESKTOP].set(saved.desktop);
+      this.updateOccupiedDesktops();
+    }
     const group = this.sessionSlots.filter(
       (s) => saved.group >= 0 && s.layout.group === saved.group,
     );
@@ -1331,7 +1356,8 @@ export class FloatingWindowManager {
   }
 
   public selectDesktop(index: number, move = false): void {
-    const target = (index + 4) % 4;
+    if (!Number.isInteger(index)) return;
+    const target = wrapDesktop(index);
     if (target === this.desktop.peek()) return;
     this.cancelTilingResize();
     this.cancelTileGesture();
@@ -1350,7 +1376,8 @@ export class FloatingWindowManager {
 
   public moveToDesktop(index: number): void {
     const focused = this.focusedWindow();
-    if (!focused || index === this.desktop.peek()) return;
+    if (!focused || !isDesktopIndex(index) || index === this.desktop.peek())
+      return;
     this.cancelTilingResize();
     this.cancelTileGesture();
     this.onSameDesktop(focused, index);
@@ -1364,6 +1391,7 @@ export class FloatingWindowManager {
     for (const window of this.windowsById.values())
       window.state[WIN_DESKTOP].set(0);
     for (const kept of this.restoring?.windows.values() ?? []) kept.desktop = 0;
+    this.updateOccupiedDesktops();
     this.desktop.set(0);
   }
 
@@ -1639,6 +1667,7 @@ export class FloatingWindowManager {
       groups: kept.groups,
       focus: kept.focused,
     };
+    this.updateOccupiedDesktops();
     // ShojiWM marks every live window dirty on a reload and evaluates them
     // all in the next frame's window pass, which is when onFirstCommit
     // brings each one back. A kept window still missing after a few frames
@@ -1665,6 +1694,7 @@ export class FloatingWindowManager {
       return;
     }
     this.restoring = null;
+    this.updateOccupiedDesktops();
     if (restoring.windows.size === 0) {
       return;
     }
@@ -1695,6 +1725,7 @@ export class FloatingWindowManager {
     restoring.windows.delete(window.id);
     const state = window.state;
     state[WIN_DESKTOP].set(kept.desktop ?? 0);
+    this.updateOccupiedDesktops();
     state[WIN_RECT].set(kept.rect);
     state[WIN_RESTORE_RECT].set(kept.restoreRect);
     state[WIN_FULLSCREEN_RECT].set(kept.fullscreenRect);
@@ -1754,6 +1785,7 @@ export class FloatingWindowManager {
     window.state[WIN_DESKTOP].set(
       parent?.state[WIN_DESKTOP].peek() ?? this.desktop.peek(),
     );
+    this.updateOccupiedDesktops();
     this.restack();
     this.mru = [window.id, ...this.mru.filter((id) => id !== window.id)];
     // A new window ends Show desktop too.
@@ -1801,6 +1833,7 @@ export class FloatingWindowManager {
     this.cancelTileGesture();
     this.rememberPlace(window);
     this.closing.add(window.id);
+    this.updateOccupiedDesktops();
     // A tab of a group: the next tab takes its place (and the keyboard, if
     // it was the shown one). An away tab goes without a trace.
     const wasAway = this.groups.isAwayPeek(window.id);
@@ -1833,6 +1866,7 @@ export class FloatingWindowManager {
     this.restack();
     this.groups.forget(window.id);
     this.windowsById.delete(window.id);
+    this.updateOccupiedDesktops();
     this.visualTransitions.delete(window.id);
     for (const unsubscribe of this.tileSubscriptions.get(window.id) ?? [])
       unsubscribe();
