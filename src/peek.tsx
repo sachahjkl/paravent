@@ -107,16 +107,23 @@ export function createPeek(
   const peeking = signal(false);
 
   const server = createIpcServer(SHELL_SOCKET);
-  const occupied = computed(() => manager.occupiedDesktops());
+  const layoutState = computed(() => ({
+    tiling: manager.tiling(),
+    workspace: manager.desktop(),
+    occupied: manager.occupiedDesktops(),
+    outputs: manager.workspaceOutputs(),
+    owners: manager.workspaceOwners(),
+  }));
   function reportLayout() {
-    server.broadcast("layout", {
-      tiling: manager.tiling.peek(),
-      workspace: manager.desktopsEnabled ? manager.desktop.peek() : null,
-      occupied: occupied.peek(),
-    });
+    const state = layoutState.peek();
+    server.broadcast(
+      "layout",
+      manager.desktopsEnabled
+        ? state
+        : { ...state, workspace: null, outputs: {}, owners: {} },
+    );
   }
-  const stopReporting = manager.desktop.subscribe(reportLayout);
-  const stopOccupancy = occupied.subscribe(reportLayout);
+  const stopReporting = layoutState.subscribe(reportLayout);
 
   /**
    * The settings the shell sent last, by method, kept through a reload. The
@@ -153,7 +160,6 @@ export function createPeek(
       event.persist(SETTINGS_STATE, [...settings]);
     }
     stopReporting();
-    stopOccupancy();
     server.close();
   });
   COMPOSITOR.onEnable((event) => {
@@ -213,6 +219,7 @@ export function createPeek(
     const layout = params as {
       tiling?: unknown;
       workspaces?: unknown;
+      primaryScreen?: unknown;
       colors?: unknown;
       innerGap?: unknown;
       outerGap?: unknown;
@@ -220,6 +227,8 @@ export function createPeek(
     };
     const tiled = layout.tiling === true;
     const workspaces = tiled || layout.workspaces === true;
+    manager.primaryScreen =
+      typeof layout.primaryScreen === "string" ? layout.primaryScreen : "";
     setTilingColors(layout.colors);
     const gap = (value: unknown) =>
       typeof value === "number" && Number.isInteger(value)
@@ -233,26 +242,32 @@ export function createPeek(
     reportLayout();
     return true;
   });
-  server.handle("stepWorkspace", (steps) => {
+  server.handle("stepWorkspace", (params) => {
+    if (!params || typeof params !== "object") return false;
+    const { steps, output } = params as Record<string, unknown>;
     if (
       !manager.desktopsEnabled ||
+      typeof output !== "string" ||
       typeof steps !== "number" ||
       !Number.isSafeInteger(steps)
     )
       return false;
-    manager.selectDesktop(manager.desktop.peek() + (steps % DESKTOP_COUNT));
+    manager.stepWorkspace(steps % DESKTOP_COUNT, output);
     return true;
   });
-  server.handle("selectWorkspace", (index) => {
+  server.handle("selectWorkspace", (params) => {
+    if (!params || typeof params !== "object") return false;
+    const { index, output } = params as Record<string, unknown>;
     if (
       !manager.desktopsEnabled ||
+      typeof output !== "string" ||
       typeof index !== "number" ||
       !Number.isInteger(index) ||
       index < 0 ||
       index >= DESKTOP_COUNT
     )
       return false;
-    manager.selectDesktop(index);
+    manager.selectDesktop(index, output);
     return true;
   });
   server.handle("cancelResize", () => {

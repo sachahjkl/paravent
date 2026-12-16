@@ -126,7 +126,7 @@ const applyInput = installInput(
     tasks: () => startProgram(program("taskManager")),
     run: () => {
       COMPOSITOR.process.spawn({
-        command: shellCall("run", "toggleOn", WINDOWS.outputName() ?? ""),
+        command: shellCall("run", "toggleOn", WINDOWS.pointerOutput() ?? ""),
       });
     },
   },
@@ -143,7 +143,7 @@ const FULLSCREEN_Z_INDEX = 2_000_000_000;
 
 // A reload (Super+Shift+R) starts the configuration afresh: the windows keep
 // their place, stack, tabs and Alt+Tab order through it.
-const MANAGER_STATE = "desktop.window-manager";
+const MANAGER_STATE = "desktop.screen-workspaces";
 COMPOSITOR.onDisable((event) => {
   WINDOWS.cancelTilingResize();
   WINDOWS.cancelTileGesture();
@@ -158,6 +158,7 @@ COMPOSITOR.onEnable((event) => {
       WINDOWS.restoreSnapshot(kept);
     }
   }
+  WINDOWS.onLayoutChange();
 });
 COMPOSITOR.event.onOpen((window) => WINDOWS.onOpen(window));
 COMPOSITOR.event.onFirstCommit((window) => WINDOWS.onFirstCommit(window));
@@ -206,7 +207,7 @@ function withFocused(action: (window: WaylandWindow) => void): () => void {
 
 /** Ask the shell to show or hide the Start menu on the current monitor. */
 function toggleStartMenu(): void {
-  const monitor = WINDOWS.outputName() ?? "";
+  const monitor = WINDOWS.pointerOutput() ?? "";
   COMPOSITOR.process.spawn({
     command: shellCall("startmenu", "toggleOn", monitor),
   });
@@ -218,7 +219,7 @@ COMPOSITOR.key.bind("start-menu", "Super", toggleStartMenu, {
 });
 /** Ask the shell for "Shut Down Windows" on the current monitor. */
 function openShutdownDialog(): void {
-  const monitor = WINDOWS.outputName() ?? "";
+  const monitor = WINDOWS.pointerOutput() ?? "";
   COMPOSITOR.process.spawn({
     command: shellCall("shutdown", "openOn", monitor),
   });
@@ -417,13 +418,13 @@ if (COMPOSITOR.env.get("PARAVENT_SCREENSHOT") === "none") {
 // Super+X: the Start orb's right-click menu on the focused screen, the
 // power user's menu Windows opens with Win+X.
 COMPOSITOR.key.bind("admin-menu", "Super+X", () => {
-  const monitor = WINDOWS.outputName() ?? "";
+  const monitor = WINDOWS.pointerOutput() ?? "";
   COMPOSITOR.process.spawn({
     command: shellCall("adminmenu", "toggleOn", monitor),
   });
 });
 function toggleLauncher(): void {
-  const monitor = WINDOWS.outputName() ?? "";
+  const monitor = WINDOWS.pointerOutput() ?? "";
   COMPOSITOR.process.spawn({
     command: shellCall("launcher", "toggleOn", monitor),
   });
@@ -456,7 +457,7 @@ function bindDesktopNumberKeys(): void {
         const workspace = () => {
           if (!WINDOWS.desktopsEnabled) return;
           if (shift) WINDOWS.moveToDesktop(index);
-          else WINDOWS.selectDesktop(index);
+          else WINDOWS.selectDesktop(index, WINDOWS.pointerOutput());
         };
         COMPOSITOR.key.bind(
           `workspace-${digit}`,
@@ -470,11 +471,14 @@ function bindDesktopNumberKeys(): void {
             if (WINDOWS.tiling.peek()) {
               workspace();
             } else if (number < 10) {
+              const output = WINDOWS.pointerOutput();
+              if (!output) return;
               COMPOSITOR.process.spawn({
                 command: shellCall(
                   "taskbar",
                   shift ? "launchNew" : "activate",
                   String(number),
+                  output,
                 ),
               });
             }
@@ -637,7 +641,7 @@ COMPOSITOR.window.composition = (window: WaylandWindow) => {
   // takes it out of the pointer's way, over the shown tab at the same place).
   const away = computed(
     () =>
-      window.state[WIN_DESKTOP]() !== WINDOWS.desktop() ||
+      !WINDOWS.isWorkspaceVisible(window.state[WIN_DESKTOP]()) ||
       WINDOWS.groups.isAway(window.id),
   );
   const idle = computed<boolean>(() => minimized() || away());

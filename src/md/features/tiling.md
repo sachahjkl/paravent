@@ -9,7 +9,8 @@ owns both. The shell displays the accepted state and sends requests.
 One notification area button shows overlapping windows for Desktop and a
 split rectangle for Tiling. Its menu selects Desktop or Tiling, lists the
 workspaces and opens layout and motion settings. Mark the current mode.
-Show the active workspace and every occupied workspace beside the split icon.
+Show the output's active workspace and its occupied hidden workspaces beside
+the split icon.
 Underline the full width of the active cell, including both digits of 10.
 Keep the menu available when every workspace is empty.
 
@@ -40,12 +41,27 @@ Use the same sides for pointer hits and cursors in every frame style.
 
 ## Workspaces and splits
 
-Reuse the ten global desktops and WIN_DESKTOP from [placement](placement.md).
-Enable workspaces on first entry. Returning to Desktop leaves them enabled:
-disabling them merges their contents. Keep the existing global taskbar.
-Selecting a task on another workspace visits it and focuses its window.
+Keep one set of ten numbered workspaces. Each enabled output displays a
+different workspace. Assign the lowest free numbers to outputs at startup,
+starting with the primary output. Apply the same rules in Desktop when
+workspaces are enabled. Returning from Tiling leaves them enabled.
+Disabling workspaces merges their contents.
 
-Each workspace has a split tree per output. A leaf holds a window or an
+A number key acts on the output under the pointer. The tray and overview
+name their own output. Selecting a visible workspace focuses its output
+without changing either output's assignment. If an explicit selection
+focuses an output away from the pointer, move the pointer to that output.
+Leave the pointer in place when it is already on the selected output.
+Selecting a hidden workspace displays it on the requested output, even if
+its windows last used another output. Keep the last output of occupied
+hidden workspaces for placement and tray indicators. Each taskbar lists the
+windows on its output. Activating a task visits its workspace and focuses
+its window.
+
+An empty workspace on another screen is still in use. The overview and
+the tray must skip it when offering a new workspace.
+
+Each workspace has one split tree. A leaf holds a window or an
 existing tab group. A branch holds a direction and child weights. Split
 the focused leaf for a new window. Default to the longer axis. An explicit
 direction applies to the next split once. Collapse single-child branches.
@@ -67,7 +83,9 @@ Clamp its saved floating bounds to the slot's current work area, including
 after a move to another output or an unplug.
 Fullscreen covers the tree without removing the leaf. Recompute affected
 trees on layout changes, never during paint. On unplug, move the missing
-output's tree to a remaining output on the same workspace.
+output's workspace to the hidden set. Keep its tree and floating placement.
+On the next visit, fit the tree and restore floating bounds on that output.
+A reload keeps the visible assignments, last output and keyboard focus.
 
 Start with four logical pixels between tiles and four around the work area.
 Set the inner and outer gaps separately in Window Placement, from 0 to 64.
@@ -115,7 +133,8 @@ selects workspace 10. Keep the same numbering in the overview and tray.
 Show the active workspace even when empty. For other workspaces, count
 minimized windows and floating windows as occupied. Keep all ten destinations
 available by keyboard, even when the current workspace is empty.
-Add Shift to move the focused group without following it.
+Add Shift to move the focused group without following it. A move across
+outputs puts the group on the workspace already visible at the destination.
 Desktop keeps the taskbar number bindings. Add Ctrl to the workspace keys
 in Desktop, including Shift to send a window. Change bindings with the mode.
 

@@ -90,6 +90,13 @@ workspaces in focus order. Release Alt to visit the selected window's
 workspace. Press Escape to cancel. To stay on one workspace, select
 **Desktop → Windows & tiling → Alt+Tab → Current workspace**.
 
+Workspace numbers are global. The main screen starts on workspace 1.
+The second screen starts on workspace 2. In Tiling, press **Super+3** on
+the second screen to replace workspace 2 with 3. Either screen can now
+select workspace 2. Selecting a visible workspace moves focus and the
+pointer to its screen. The next shortcut acts on that screen.
+In Desktop, enable workspaces and use **Super+Ctrl+3** instead.
+
 - **Windows & tiling**: save a layout of up to 32 windows. Enable session
   restoration to reopen those programs at sign-in. Each program manages
   its documents. Right-click a taskbar thumbnail to pin a live preview.
@@ -545,11 +552,12 @@ running one.
 The compositor's keys drive the shell with `paravent-shell msg <target>
 <function> [args]`, over `$XDG_RUNTIME_DIR/paravent-shell.$WAYLAND_DISPLAY.sock`.
 A script can send the same commands. A screen argument is a connector name
-(`DP-2`); an empty one means the main screen.
+(`DP-2`). Taskbar commands require the connector name. Other screen
+commands accept an empty name for the main screen.
 
 | Target         | Functions                                                         |
 | -------------- | ----------------------------------------------------------------- |
-| `taskbar`      | `activate <n>`, `launchNew <n>`                                   |
+| `taskbar`      | `activate <n> <screen>`, `launchNew <n> <screen>`                 |
 | `startmenu`    | `open`, `openOn <screen>`, `close`, `toggle`, `toggleOn <screen>` |
 | `launcher`     | `open`, `openOn <screen>`, `close`, `toggle`, `toggleOn <screen>` |
 | `run`          | `open`, `openOn <screen>`, `toggleOn <screen>`, `close`           |

@@ -290,9 +290,8 @@ pub fn close_all_popups() {
     });
 }
 
-/// Starts what every bar shares: the windows and programs, the progress programs show, and the
-/// `taskbar` commands (`activate N`, `launchNew N`: Super+N and Super+Shift+N). Runs once;
-/// [`open`] calls it.
+/// Starts the shared window and program lists, progress updates, and taskbar commands.
+/// Super+N calls `activate N OUTPUT`. Super+Shift+N calls `launchNew N OUTPUT`.
 pub fn install() {
     if INSTALLED.with(|i| i.replace(true)) {
         return;
@@ -300,17 +299,31 @@ pub fn install() {
     crate::apps::install();
     launcher_entries::install();
     crate::ipc::handle("taskbar", |function, args| {
-        let number = args
+        let index = args
             .first()
             .and_then(|a| a.trim().parse::<usize>().ok())
+            .and_then(|n| n.checked_sub(1))
             .ok_or_else(|| "a button number from 1".to_owned())?;
-        match function {
-            "activate" => crate::apps::activate_button(number, false),
-            "launchNew" => crate::apps::activate_button(number, true),
+        let output = args
+            .get(1)
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| "an output name".to_owned())?;
+        let another = match function {
+            "activate" => false,
+            "launchNew" => true,
             _ => return Err(format!("no function {function}")),
+        };
+        let group = BARS.with(|bars| button_on(&bars.borrow(), output, index));
+        if let Some(group) = group {
+            crate::apps::activate_button(&group, another);
         }
         Ok(String::new())
     });
+}
+
+fn button_on(bars: &[Bar], output: &str, index: usize) -> Option<WindowGroup> {
+    let bar = bars.iter().find(|bar| bar.name == output)?;
+    untrack(|| bar.groups.with(|groups| groups.get(index).cloned()))
 }
 
 /// The edges the bar is anchored to.
@@ -350,7 +363,11 @@ pub(crate) fn set_network_popup_keyboard(open: bool) {
 /// screen's, in a `for_each_output`).
 pub fn open(output: Output) {
     install();
-    let bar = Bar::new(output.clone(), memo(crate::apps::window_groups));
+    let name = output.name.clone();
+    let bar = Bar::new(
+        output.clone(),
+        memo(move || crate::apps::window_groups_on(&name)),
+    );
     let presentation = memo(|| {
         (
             bar_is_i3(),
@@ -780,7 +797,7 @@ fn contents(bar: Bar, compact: bool) -> Div {
         .flex()
         .flex_row()
         .items_center()
-        .child(compact.then(crate::status::workspaces))
+        .child(compact.then(|| crate::status::workspaces(&bar.name)))
         .child(
             div()
                 .flex_none()
@@ -911,6 +928,36 @@ mod tests {
         let bar = Bar::new(output, memo(Vec::new));
         bar.hide_preview_when_left();
         bar
+    }
+
+    #[test]
+    fn a_numbered_shortcut_uses_the_named_bars_button_order() {
+        let (_, root) = create_root(|| {
+            let bar = |output: &str, key: &'static str| {
+                Bar::new(
+                    Output {
+                        name: output.into(),
+                        ..Output::default()
+                    },
+                    memo(move || {
+                        vec![WindowGroup {
+                            key: key.into(),
+                            name: key.into(),
+                            icon: String::new(),
+                            entry: None,
+                            pinned: false,
+                            windows: Vec::new(),
+                        }]
+                    }),
+                )
+            };
+            let bars = [bar("DP-1", "editor"), bar("DP-2", "terminal")];
+            assert_eq!(button_on(&bars, "DP-1", 0).unwrap().key, "editor");
+            assert_eq!(button_on(&bars, "DP-2", 0).unwrap().key, "terminal");
+            assert!(button_on(&bars, "DP-2", 1).is_none());
+            assert!(button_on(&bars, "DP-3", 0).is_none());
+        });
+        root.dispose();
     }
 
     #[test]

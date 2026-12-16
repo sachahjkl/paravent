@@ -490,6 +490,14 @@ fn tiling_gap(value: &Value) -> Option<u32> {
 }
 
 impl Settings {
+    pub(crate) fn preferred_primary_screen(&self) -> String {
+        if self.primary_screen.is_empty() {
+            std::env::var("PARAVENT_PRIMARY_SCREEN").unwrap_or_default()
+        } else {
+            self.primary_screen.clone()
+        }
+    }
+
     /// What is in the file over the defaults: a key that is missing or of the wrong type keeps
     /// its default.
     pub fn from_json(v: &Value) -> Self {

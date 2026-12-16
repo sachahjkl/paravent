@@ -324,6 +324,7 @@ paravent-shell msg appearance toggle</code></pre>
 <dd>New windows split the space beside the focused tile. Dialogs float. Move the divider between tiles to resize them.</dd>
 </dl>
 <p>When you change layouts, Paravent keeps the windows, workspaces, tab groups and saved positions. Tiling enables ten workspaces.</p>
+<p>Each screen shows one workspace. The main screen starts on 1, the second on 2. In Tiling, press <kbd>Super</kbd>+<kbd>3</kbd> on the second screen to show 3 there. Workspace 1 stays visible. Either screen can now show 2. Selecting a visible workspace focuses its screen.</p>
 <p>Tiling uses i3 for inherited frames and the taskbar, regardless of the appearance preset. Explicit styles take priority. Your background does not change just because you enter Tiling.</p>
 </section>
 
@@ -411,12 +412,12 @@ In Desktop › Windows &amp; tiling, save up to 32 windows. Enable restoration t
 <pre><code>paravent-shell msg &lt;target&gt; &lt;function&gt; [arguments]</code></pre>
 <p>The shell listens on <code>$XDG_RUNTIME_DIR/paravent-shell.$WAYLAND_DISPLAY.sock</code>. It prints the answer, if
   any. If the call fails, it prints the error and exits with status 1. A <em>screen</em> argument is a connector name
-  such as <code>DP-2</code>; an empty one means the main screen.</p>
+  such as <code>DP-2</code>. Taskbar commands require the connector name. Other screen commands accept an empty name for the main screen.</p>
 <div class="table-box"><table>
 <thead><tr><th>Target</th><th>Function</th><th>What it does</th></tr></thead>
 <tbody>
-<tr><td><code>taskbar</code></td><td><code>activate</code> <var>n</var></td><td class="wrap-ok">The button at place <var>n</var> (from 1): start it, show it, put it away, or show its next window.</td></tr>
-<tr><td></td><td><code>launchNew</code> <var>n</var></td><td class="wrap-ok">Another instance of the program of button <var>n</var>.</td></tr>
+<tr><td><code>taskbar</code></td><td><code>activate</code> <var>n</var> <var>screen</var></td><td class="wrap-ok">Activate button <var>n</var> on that screen. Numbering starts at 1.</td></tr>
+<tr><td></td><td><code>launchNew</code> <var>n</var> <var>screen</var></td><td class="wrap-ok">Start another instance of the program at button <var>n</var> on that screen.</td></tr>
 <tr><td><code>startmenu</code></td><td><code>open</code>, <code>openOn</code> <var>screen</var></td><td class="wrap-ok">Open the Start menu.</td></tr>
 <tr><td></td><td><code>close</code></td><td class="wrap-ok">Close it.</td></tr>
 <tr><td></td><td><code>toggle</code>, <code>toggleOn</code> <var>screen</var></td><td class="wrap-ok">Open it, or close it if it is open.</td></tr>
@@ -440,7 +441,7 @@ In Desktop › Windows &amp; tiling, save up to 32 windows. Enable restoration t
 <p>Examples:</p>
 <pre><code>paravent-shell msg startmenu toggleOn DP-2
 paravent-shell msg controlpanel openPage display
-paravent-shell msg taskbar activate 3
+paravent-shell msg taskbar activate 3 DP-2
 paravent-shell msg lock lock</code></pre>
 </section>
 

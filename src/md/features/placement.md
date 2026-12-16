@@ -12,10 +12,11 @@ and stop while covered. Identify the source by its foreign toplevel ID.
 Controls act on the original window, not whichever task is focused. Moving
 the preview between corners must not move or resize its source.
 
-Ten virtual desktops span all outputs. Membership belongs to a window,
-not its minimized state. Move a whole tab group together. Keep the taskbar
-global: selecting a task changes to its desktop. Disabling desktops returns
-all windows to desktop one without restoring minimized windows. The overview
+Each output displays one of ten global [workspaces](tiling.md). Membership
+belongs to a window, not its minimized state. Move a whole tab group together.
+Each taskbar lists its output's windows. Selecting a task visits its workspace.
+Disabling workspaces returns all windows to workspace 1 and keeps minimized
+windows minimized. The overview
 uses explicit window lists so it can draw hidden desktops without activating them.
 
 Flip 3D shares the window switcher's recent list, selection and input grab.

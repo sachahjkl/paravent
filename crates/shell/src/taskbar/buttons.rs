@@ -194,8 +194,20 @@ pub(super) fn buttons(bar: Bar) -> Div {
     };
     let pin_at = move |id: String, before: usize| {
         row.drop_before.set(None);
+        let key = format!("entry:{id}");
+        let before = untrack(|| {
+            groups.with(|groups| {
+                groups
+                    .iter()
+                    .skip(before)
+                    .find(|group| group.key != key)
+                    .map(|group| group.key.clone())
+            })
+        });
         // Once the drop is over: the change builds the buttons again.
-        set_timeout(Duration::ZERO, move || pin_dropped_at(&id, before));
+        set_timeout(Duration::ZERO, move || {
+            pin_dropped_at(&id, before.as_deref())
+        });
     };
     let (pin_typed, pin_file, pin_data) = (pin_at, pin_at, pin_at);
     let hover = signal(None::<String>);
@@ -774,9 +786,13 @@ fn task_button(bar: Bar, row: Row, key: String) -> Div {
                 drag_offset.set(0.0);
                 if let Some(before) = before {
                     let key = grab_key.clone();
+                    let before = untrack(|| {
+                        row.groups
+                            .with(|groups| groups.get(before).map(|group| group.key.clone()))
+                    });
                     // Once this button is done with the release: the change builds every
                     // button again.
-                    set_timeout(Duration::ZERO, move || move_button(&key, before));
+                    set_timeout(Duration::ZERO, move || move_button(&key, before.as_deref()));
                 }
             }
             GrabPhase::Cancel => {

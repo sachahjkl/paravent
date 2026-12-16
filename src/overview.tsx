@@ -40,7 +40,8 @@ export function createOverview(
       width,
       height,
       manager.occupiedDesktops(),
-      manager.desktop(),
+      manager.workspaceOn(screen),
+      Object.values(manager.workspaceOutputs()),
     );
   }
   function cardIndex(
@@ -50,7 +51,7 @@ export function createOverview(
     const index = cells.findIndex((cell) => cell.desktop === desktop);
     return index >= 0
       ? index
-      : cells.findIndex((cell) => cell.desktop === manager.desktop());
+      : cells.findIndex((cell) => cell.desktop === manager.workspaceOn(screen));
   }
   function publish() {
     const desktop = selected();
@@ -84,7 +85,8 @@ export function createOverview(
     grab = null;
     old?.release();
     announce(null);
-    if (accept && destination !== undefined) manager.selectDesktop(destination);
+    if (accept && destination !== undefined)
+      manager.selectDesktop(destination, screen);
   }
   function at(point: { x: number; y: number }) {
     const output = COMPOSITOR.output.get(screen);
@@ -101,10 +103,10 @@ export function createOverview(
   }
   function open() {
     if (grab) return;
-    const output = manager.outputName();
+    const output = manager.pointerOutput();
     if (!output || !COMPOSITOR.output.get(output)) return;
     screen = output;
-    selected.set(manager.desktop.peek());
+    selected.set(manager.workspaceOn(screen));
     grab = COMPOSITOR.input.grab({
       onKey(e) {
         if (e.state !== "pressed") return;
@@ -131,7 +133,7 @@ export function createOverview(
             const { cells, columns } = layout(output);
             const current = cardIndex(
               cells,
-              selected.peek() ?? manager.desktop.peek(),
+              selected.peek() ?? manager.workspaceOn(screen),
             );
             const next = overviewStep(
               current,
@@ -164,7 +166,6 @@ export function createOverview(
     manager.desktopsEnabled = enabled;
     if (!enabled) {
       close(false);
-      manager.mergeDesktops();
     }
     COMPOSITOR.key.bind("overview", enabled ? "Super+W" : "VoidSymbol", open);
     for (const direction of [-1, 1]) {
@@ -174,7 +175,10 @@ export function createOverview(
         COMPOSITOR.key.bind(
           `desktop-${move ? "move" : "switch"}-${key}`,
           enabled ? shortcut : "VoidSymbol",
-          () => manager.selectDesktop(manager.desktop.peek() + direction, move),
+          () => {
+            if (move) manager.stepWorkspaceWindow(direction);
+            else manager.stepWorkspace(direction, manager.pointerOutput());
+          },
         );
       }
     }

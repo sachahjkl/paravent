@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  assignWorkspaces,
   DESKTOP_COUNT,
   desktopForKey,
   isDesktopIndex,
@@ -8,8 +9,47 @@ import {
   OVERVIEW_TITLE_HEIGHT,
   overviewLayout,
   overviewStep,
+  selectWorkspace,
   wrapDesktop,
 } from "../src/workspaces";
+
+test("workspace switches change only the requested output", () => {
+  const initial = assignWorkspaces(["primary", "second"], {}, new Set());
+  assert.deepEqual(initial, { primary: 0, second: 1 });
+  const third = selectWorkspace(initial, 2, "second");
+  assert.deepEqual(third, {
+    output: "second",
+    assignments: { primary: 0, second: 2 },
+  });
+  const first = selectWorkspace(third.assignments, 0, "second");
+  assert.equal(first.output, "primary");
+  assert.equal(first.assignments, third.assignments);
+  assert.deepEqual(selectWorkspace(first.assignments, 1, "primary"), {
+    output: "primary",
+    assignments: { primary: 1, second: 2 },
+  });
+});
+
+test("hotplug preserves visible assignments and leaves occupied workspaces hidden", () => {
+  const saved = { primary: 4, second: 1 };
+  const occupied = new Set([0, 1, 4]);
+  const unplugged = assignWorkspaces(["primary"], saved, occupied);
+  assert.deepEqual(unplugged, { primary: 4 });
+  const plugged = assignWorkspaces(["new", "primary"], unplugged, occupied);
+  assert.deepEqual(plugged, { primary: 4, new: 2 });
+  assert.deepEqual(selectWorkspace(plugged, 1, "new").assignments, {
+    primary: 4,
+    new: 1,
+  });
+});
+
+test("no more than ten outputs receive a workspace", () => {
+  const outputs = Array.from({ length: 11 }, (_, i) => String(i));
+  const assignments = assignWorkspaces(outputs, {}, new Set());
+  assert.equal(Object.keys(assignments).length, DESKTOP_COUNT);
+  assert.equal(new Set(Object.values(assignments)).size, DESKTOP_COUNT);
+  assert.equal(assignments[outputs[10]], undefined);
+});
 
 test("the digit row reaches all ten desktops on QWERTY and AZERTY", () => {
   assert.equal(DESKTOP_COUNT, 10);
@@ -37,7 +77,7 @@ test("occupied desktop IDs have no duplicates and retain sparse numbering", () =
 });
 
 test("the overview offers an unnumbered empty desktop", () => {
-  const { cells } = overviewLayout(1280, 800, [0, 5, 9], 7);
+  const { cells } = overviewLayout(1280, 800, [0, 5, 9], 7, [1, 7]);
   assert.deepEqual(
     cells.map(({ desktop, occupied }) => [desktop, occupied]),
     [
@@ -47,8 +87,23 @@ test("the overview offers an unnumbered empty desktop", () => {
       [7, false],
     ],
   );
-  assert.equal(overviewLayout(1280, 800, [], 9).cells[0].desktop, 9);
-  assert.equal(overviewLayout(1280, 800, [0, 5], 5).cells.at(-1)?.desktop, 1);
+  assert.equal(overviewLayout(1280, 800, [], 9, [9]).cells[0].desktop, 9);
+  assert.equal(
+    overviewLayout(1280, 800, [0, 5], 5, [5]).cells.at(-1)?.desktop,
+    1,
+  );
+});
+
+test("the overview offers a new empty workspace only if it is hidden", () => {
+  const visible = [0, 1, 3];
+  const { cells } = overviewLayout(1280, 800, [1, 2], 1, visible);
+  assert.deepEqual(
+    cells.filter((cell) => !cell.occupied).map((cell) => cell.desktop),
+    [4],
+  );
+
+  const full = overviewLayout(1280, 800, [1, 2, 4, 5, 6, 7, 8, 9], 1, visible);
+  assert.ok(full.cells.every((cell) => cell.occupied));
 });
 
 test("ten previews and their labels fit landscape and portrait outputs", () => {
@@ -57,7 +112,7 @@ test("ten previews and their labels fit landscape and portrait outputs", () => {
     [1280, 800],
     [800, 1280],
   ]) {
-    const { cells } = overviewLayout(width, height, occupied, 9);
+    const { cells } = overviewLayout(width, height, occupied, 9, [9]);
     assert.equal(cells.length, 10);
     for (const [index, cell] of cells.entries()) {
       assert.ok(cell.x >= 0 && cell.y >= 0);

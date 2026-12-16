@@ -32,6 +32,46 @@ export function occupiedFromMask(mask: number): number[] {
   );
 }
 
+export function assignWorkspaces(
+  outputs: readonly string[],
+  previous: Readonly<Record<string, number>>,
+  occupied: ReadonlySet<number>,
+): Record<string, number> {
+  const assignments = new Map<string, number>();
+  const assigned = new Set<number>();
+  for (const output of outputs) {
+    const workspace = previous[output];
+    if (!isDesktopIndex(workspace) || assigned.has(workspace)) continue;
+    assignments.set(output, workspace);
+    assigned.add(workspace);
+  }
+  const available = Array.from(
+    { length: DESKTOP_COUNT },
+    (_, index) => index,
+  ).filter((index) => !assigned.has(index));
+  const empty = available.filter((index) => !occupied.has(index));
+  const hidden = available.filter((index) => occupied.has(index));
+  const free = [...empty, ...hidden];
+  for (const output of outputs) {
+    if (assignments.has(output)) continue;
+    const workspace = free.shift();
+    if (workspace !== undefined) assignments.set(output, workspace);
+  }
+  return Object.fromEntries(assignments);
+}
+
+export function selectWorkspace(
+  assignments: Readonly<Record<string, number>>,
+  workspace: number,
+  output: string,
+): { output: string; assignments: Record<string, number> } {
+  const visible = Object.keys(assignments).find(
+    (name) => assignments[name] === workspace,
+  );
+  if (visible !== undefined) return { output: visible, assignments };
+  return { output, assignments: { ...assignments, [output]: workspace } };
+}
+
 export const OVERVIEW_TITLE_HEIGHT = 22;
 const PREVIEW_GAP = 12;
 
@@ -40,12 +80,13 @@ export function overviewLayout(
   height: number,
   occupied: number[],
   active: number,
+  visible: readonly number[],
 ) {
   const entries = occupied.map((desktop) => ({ desktop, occupied: true }));
   const empty = !occupied.includes(active)
     ? active
     : Array.from({ length: DESKTOP_COUNT }, (_, desktop) => desktop).find(
-        (desktop) => !occupied.includes(desktop),
+        (desktop) => !occupied.includes(desktop) && !visible.includes(desktop),
       );
   if (empty !== undefined) entries.push({ desktop: empty, occupied: false });
 

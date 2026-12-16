@@ -26,7 +26,6 @@ pub(crate) use notifications::{
     do_not_disturb, presentation_control, presentation_guard, presenting,
 };
 pub(crate) use tiling::workspaces;
-pub(crate) use tiling::{empty_workspace_available, open_empty_workspace};
 
 use crate::background::every;
 use crate::settings::motion;

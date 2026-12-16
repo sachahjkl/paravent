@@ -10,7 +10,7 @@
 //! paravent-shell msg adminmenu toggleOn DP-2
 //! paravent-shell msg lock lock
 //! paravent-shell msg screensaver preview
-//! paravent-shell msg taskbar activate 3
+//! paravent-shell msg taskbar activate 3 DP-2
 //! paravent-shell msg appearance setDark true
 //! ```
 //!

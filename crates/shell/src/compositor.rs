@@ -46,11 +46,13 @@ const LAST_RETRY: Duration = Duration::from_millis(250);
 
 pub const WORKSPACE_COUNT: usize = 10;
 
-#[derive(Clone, Copy, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 struct Layout {
     tiling: bool,
     active: Option<usize>,
     occupied: [bool; WORKSPACE_COUNT],
+    outputs: HashMap<String, usize>,
+    owners: [Option<String>; WORKSPACE_COUNT],
 }
 
 impl Layout {
@@ -67,11 +69,37 @@ impl Layout {
                 occupied[i] = true;
             }
         }
+        let outputs = state["outputs"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, value)| Some((name.clone(), index(value)?)))
+            .collect();
+        let owners =
+            std::array::from_fn(|i| state["owners"][i.to_string()].as_str().map(str::to_owned));
         Self {
             tiling: state["tiling"] == true,
             active: index(&state["workspace"]),
             occupied,
+            outputs,
+            owners,
         }
+    }
+
+    fn workspaces_on(&self, output: &str) -> Vec<usize> {
+        let active = self.outputs.get(output).copied();
+        (0..WORKSPACE_COUNT)
+            .filter(|&i| {
+                active == Some(i) || (self.occupied[i] && self.owners[i].as_deref() == Some(output))
+            })
+            .collect()
+    }
+
+    fn empty_workspace_on(&self, output: &str) -> Option<usize> {
+        let active = *self.outputs.get(output)?;
+        (1..WORKSPACE_COUNT)
+            .map(|offset| (active + offset) % WORKSPACE_COUNT)
+            .find(|&i| !self.occupied[i] && !self.outputs.values().any(|&visible| visible == i))
     }
 }
 
@@ -229,20 +257,49 @@ pub fn available() -> bool {
 
 /// The manager confirms both menu requests and keyboard changes on the same line.
 pub fn layout_mode() -> bool {
-    line().layout.get().tiling
+    line().layout.with(|layout| layout.tiling)
 }
 
 pub fn active_workspace() -> Option<usize> {
-    line().layout.get().active
+    line().layout.with(|layout| layout.active)
 }
 
-pub fn occupied_workspaces() -> Vec<usize> {
-    let occupied = line().layout.get().occupied;
-    (0..WORKSPACE_COUNT).filter(|&i| occupied[i]).collect()
+pub fn focused_workspace_output() -> Option<String> {
+    line().layout.with(|layout| {
+        let active = layout.active?;
+        layout
+            .outputs
+            .iter()
+            .find(|(_, index)| **index == active)
+            .map(|(output, _)| output.clone())
+    })
 }
 
-pub fn select_workspace(index: usize) {
-    send("selectWorkspace", json!(index));
+pub fn active_workspace_on(output: &str) -> Option<usize> {
+    line()
+        .layout
+        .with(|layout| layout.outputs.get(output).copied())
+}
+
+pub fn workspaces_on(output: &str) -> Vec<usize> {
+    line().layout.with(|layout| layout.workspaces_on(output))
+}
+
+pub fn empty_workspace_on(output: &str) -> Option<usize> {
+    line()
+        .layout
+        .with(|layout| layout.empty_workspace_on(output))
+}
+
+pub fn select_workspace(index: usize, output: &str) {
+    send(
+        "selectWorkspace",
+        json!({ "index": index, "output": output }),
+    );
+}
+
+pub fn step_workspace(steps: i32, output: &str) {
+    send("stepWorkspace", json!({ "steps": steps, "output": output }));
 }
 
 /// Sends a message; lost when the line is down.
@@ -322,6 +379,7 @@ pub fn share_settings() {
             json!({
                 "tiling": s.tiling,
                 "workspaces": s.virtual_desktops,
+                "primaryScreen": s.preferred_primary_screen(),
                 "focusFollowsMouse": s.tiling_focus_follows_mouse,
                 "colors": s.tiling_colors.to_json(),
                 "innerGap": s.tiling_inner_gap,
@@ -383,4 +441,37 @@ pub fn share_settings() {
 fn share(method: &'static str, params: impl Fn() -> Value + 'static) {
     let params = memo(params);
     effect(move || send_kept(method, params.get()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn two_output_layout() -> Layout {
+        Layout::from_event(&json!({
+            "workspace": 9,
+            "occupied": [0, 3, 5],
+            "outputs": { "DP-1": 9, "DP-2": 1 },
+            "owners": { "0": "DP-1", "1": "DP-2", "3": "DP-1", "5": "DP-2", "9": "DP-1" },
+        }))
+    }
+
+    #[test]
+    fn each_strip_lists_its_visible_empty_workspace_and_its_occupied_workspaces() {
+        let layout = two_output_layout();
+        assert_eq!(layout.active, Some(9));
+        assert_eq!(layout.workspaces_on("DP-1"), [0, 3, 9]);
+        assert_eq!(layout.workspaces_on("DP-2"), [1, 5]);
+        assert!(layout.workspaces_on("DP-3").is_empty());
+    }
+
+    #[test]
+    fn an_empty_workspace_is_next_in_order_and_not_already_visible() {
+        let mut layout = two_output_layout();
+        assert_eq!(layout.empty_workspace_on("DP-1"), Some(2));
+        assert_eq!(layout.empty_workspace_on("DP-2"), Some(2));
+        assert_eq!(layout.empty_workspace_on("DP-3"), None);
+        layout.occupied.fill(true);
+        assert_eq!(layout.empty_workspace_on("DP-1"), None);
+    }
 }

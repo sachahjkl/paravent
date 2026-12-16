@@ -13,3 +13,11 @@ The panel renders one page of this list to stay within the texture budget.
 Cancel leaves the active workspace and window placement alone. Accept goes
 to the window's workspace and restores the window if it is minimized.
 The switcher must not use a command that carries a window to another workspace.
+
+Each screen can show a different workspace. Selecting a window on another
+visible workspace transfers focus to its screen. A hidden workspace can
+return on the screen that requested it. The shell reports the requesting
+screen explicitly because a bar click need not change keyboard focus.
+Send the screen assignments with the focused workspace and occupancy in
+one layout report. An empty screen can change workspaces without a change
+to the window list.

@@ -3,15 +3,18 @@ use crate::apps::{activate_group, title_of};
 use crate::theme::bar_theme;
 use crate::ui::MenuLine;
 use anti_webui::prelude::*;
-use anti_webui::shell::prelude::*;
 
 /// The title takes the space between the workspace buttons and the status area.
 pub(super) fn active_title(bar: Bar) -> Div {
-    let active = memo(|| {
-        toplevels()
-            .all()
-            .into_iter()
-            .find(|window| window.activated && !window.minimized)
+    let groups = bar.groups;
+    let active = memo(move || {
+        groups.with(|groups| {
+            groups
+                .iter()
+                .flat_map(|group| &group.windows)
+                .find(|window| window.activated && !window.minimized)
+                .map(title_of)
+        })
     });
     let menu = bar.clone();
     div()
@@ -38,7 +41,7 @@ pub(super) fn active_title(bar: Bar) -> Div {
             bar.toggle_context_menu("windows", at);
         })
         .child(crate::status::bar_text(move || {
-            active.with(|window| window.as_ref().map(title_of).unwrap_or_default())
+            active.get().unwrap_or_default()
         }))
 }
 

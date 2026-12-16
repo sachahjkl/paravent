@@ -38,7 +38,7 @@ jobs:
           SYSTEM: ${{ matrix.system }}
         run: |
           nix flake check --no-build
-          # Each system has its own set of checks. The greeter needs KVM: its own step runs it.
+          # The VM tests need KVM and run in a separate step.
           nix eval --json ".#checks.$SYSTEM" --apply 'checks: builtins.attrNames (removeAttrs checks ["greeter"])' \
             | jq -r --arg system "$SYSTEM" '.[] | ".#checks.\($system).\(.)"' \
             | xargs nix build --no-link --keep-going
@@ -46,12 +46,13 @@ jobs:
       - name: Build the install packages
         run: nix build --no-link --print-out-paths .#{shell,config,portal,gtk-theme,icon-theme,login,shojiwm}
 
-      - name: Check the greeter in a VM
+      - name: Check the greeter and two-screen workspaces in VMs
         if: matrix.system == 'x86_64-linux'
         timeout-minutes: 15
         run: |
           if [[ -c /dev/kvm && -r /dev/kvm && -w /dev/kvm ]]; then
             nix build --no-link -L .#checks.x86_64-linux.greeter
+            nix build --no-link -L .#workspace-test
           else
-            echo 'Skipping the greeter VM because KVM is unavailable.'
+            echo 'Skipping the VM tests because KVM is unavailable.'
           fi

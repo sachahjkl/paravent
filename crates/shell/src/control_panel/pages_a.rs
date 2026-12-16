@@ -453,23 +453,43 @@ pub fn placement_page() -> Div {
 }
 
 fn workspace_controls() -> Div {
+    use crate::compositor::{
+        WORKSPACE_COUNT, active_workspace, empty_workspace_on, focused_workspace_output,
+        select_workspace,
+    };
+
     let active = Binding::new(
-        || crate::compositor::active_workspace().unwrap_or(crate::compositor::WORKSPACE_COUNT),
-        crate::compositor::select_workspace,
+        || active_workspace().unwrap_or(WORKSPACE_COUNT),
+        |index| {
+            if let Some(output) = focused_workspace_output() {
+                select_workspace(index, &output);
+            }
+        },
     );
     page(8.0)
         .self_stretch()
-        .child(flow(10.0).child(for_each(
-            crate::compositor::occupied_workspaces,
-            |index| *index,
-            move |index| cp_radio(format!("Workspace {}", index + 1), active, index),
-        )))
-        .child(show(crate::status::empty_workspace_available, || {
-            cp_button(
-                "Open an empty workspace",
-                crate::status::open_empty_workspace,
-            )
-        }))
+        .child(
+            flow(10.0).children(
+                (0..WORKSPACE_COUNT)
+                    .map(|index| cp_radio(format!("Workspace {}", index + 1), active, index))
+                    .collect::<Vec<_>>(),
+            ),
+        )
+        .child(show(
+            || {
+                focused_workspace_output()
+                    .is_some_and(|output| empty_workspace_on(&output).is_some())
+            },
+            || {
+                cp_button("Open an empty workspace", || {
+                    if let Some(output) = focused_workspace_output()
+                        && let Some(index) = empty_workspace_on(&output)
+                    {
+                        select_workspace(index, &output);
+                    }
+                })
+            },
+        ))
 }
 
 fn tiling_controls() -> Div {

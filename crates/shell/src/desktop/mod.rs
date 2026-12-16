@@ -119,10 +119,7 @@ fn menu_place(point: (f32, f32), size: (f32, f32), area: (f32, f32)) -> (f32, f3
 /// shell puts what has no screen of its own (the gadgets, the icons without a place). Reading
 /// it tracks the settings and the outputs.
 pub fn primary_output_name() -> String {
-    let mut wanted = settings().with(|s| s.primary_screen.clone());
-    if wanted.is_empty() {
-        wanted = std::env::var("PARAVENT_PRIMARY_SCREEN").unwrap_or_default();
-    }
+    let wanted = settings().with(crate::settings::Settings::preferred_primary_screen);
     let list = outputs();
     if !wanted.is_empty() && list.iter().any(|o| o.name == wanted) {
         return wanted;

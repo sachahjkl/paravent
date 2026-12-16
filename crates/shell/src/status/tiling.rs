@@ -1,18 +1,20 @@
 use super::{Panel, bar_cell, bar_text, close, icon_width, is_open, toggle};
 use crate::compositor::{
-    WORKSPACE_COUNT, active_workspace, layout_mode, occupied_workspaces, select_workspace, send,
+    WORKSPACE_COUNT, active_workspace_on, empty_workspace_on, layout_mode, select_workspace,
+    step_workspace, workspaces_on,
 };
 use crate::settings::set_tiling;
 use crate::theme::{bar_at_top, bar_is_i3, bar_scheme, bar_theme};
 use crate::ui::{MenuLine, bar_menu_options, popup_menu, wheel_steps};
 use anti_webui::prelude::*;
-use serde_json::json;
 use std::cell::Cell;
+use std::rc::Rc;
 
 const WORKSPACE_DIGIT_WIDTH: f32 = 18.0;
 const WORKSPACE_DOUBLE_DIGIT_WIDTH: f32 = 24.0;
 
 pub(super) fn controls(output: &str) -> Div {
+    let strip_output: Rc<str> = Rc::from(output);
     div()
         .flex()
         .flex_row()
@@ -20,17 +22,19 @@ pub(super) fn controls(output: &str) -> Div {
         .flex_none()
         .child(show(
             || layout_mode() && !bar_is_i3(),
-            || workspace_strip(false),
+            move || workspace_strip(strip_output.clone(), false),
         ))
         .child(mode_button(output))
 }
 
-pub(crate) fn workspaces() -> Div {
-    workspace_strip(true)
+pub(crate) fn workspaces(output: &str) -> Div {
+    workspace_strip(Rc::from(output), true)
 }
 
-fn workspace_strip(compact: bool) -> Div {
+fn workspace_strip(output: Rc<str>, compact: bool) -> Div {
     let rest = Cell::new(0.0);
+    let scroll_output = output.clone();
+    let list_output = output.clone();
     div()
         .flex()
         .flex_row()
@@ -40,35 +44,30 @@ fn workspace_strip(compact: bool) -> Div {
             let steps = wheel_steps(event, &rest) % WORKSPACE_COUNT as i32;
             if steps != 0 {
                 event.stop_propagation();
-                send("stepWorkspace", json!(-steps));
+                step_workspace(-steps, &scroll_output);
             }
         })
         .child(for_each(
-            listed_workspaces,
+            move || workspaces_on(&list_output),
             |index| *index,
             move |index| {
-                workspace_button(index, compact, move || active_workspace() == Some(index))
+                let active_output = output.clone();
+                let click_output = output.clone();
+                workspace_button(
+                    index,
+                    compact,
+                    move || active_workspace_on(&active_output) == Some(index),
+                    move || select_workspace(index, &click_output),
+                )
             },
         ))
-}
-
-fn listed_workspaces() -> Vec<usize> {
-    include_active(occupied_workspaces(), active_workspace())
-}
-
-fn include_active(mut occupied: Vec<usize>, active: Option<usize>) -> Vec<usize> {
-    if let Some(active) = active
-        && let Err(position) = occupied.binary_search(&active)
-    {
-        occupied.insert(position, active);
-    }
-    occupied
 }
 
 fn workspace_button(
     index: usize,
     compact: bool,
-    active: impl Fn() -> bool + Copy + 'static,
+    active: impl Fn() -> bool + Clone + 'static,
+    select: impl Fn() + 'static,
 ) -> Div {
     let number = index + 1;
     let width = if number < 10 {
@@ -76,10 +75,13 @@ fn workspace_button(
     } else {
         WORKSPACE_DOUBLE_DIGIT_WIDTH
     };
-    bar_cell(move || width, 2.0, move || !compact && active())
+    let pressed = active.clone();
+    let style = active.clone();
+    let checked = active.clone();
+    bar_cell(move || width, 2.0, move || !compact && pressed())
         .w(width)
         .dyn_style(move |s| {
-            if compact && active() {
+            if compact && style() {
                 s.bg(bar_scheme().selection)
             } else {
                 s
@@ -89,11 +91,11 @@ fn workspace_button(
         .access(move |a| {
             a.role(Role::Radio)
                 .label(format!("Workspace {number}"))
-                .checked(active())
+                .checked(checked())
         })
         .on_click(move |_| {
             close(Panel::Tiling);
-            select_workspace(index);
+            select();
         })
         .child(bar_text(number.to_string()).dyn_style(move |s| {
             let t = bar_theme();
@@ -129,6 +131,7 @@ fn mode_button(output: &str) -> Div {
     let active_output = output.to_owned();
     let click_output = active_output.clone();
     let menu_output = active_output.clone();
+    let lines_output = active_output.clone();
     let access_output = active_output.clone();
     let anchor = node_ref();
     let button = bar_cell(icon_width, 2.0, move || {
@@ -147,7 +150,7 @@ fn mode_button(output: &str) -> Div {
         move || is_open(&menu_output, Panel::Tiling),
         || close(Panel::Tiling),
         untrack(|| bar_menu_options(anchor)),
-        menu_lines,
+        move || menu_lines(&lines_output),
     ));
     super::cell_tooltip(button, || mode_name().to_owned())
 }
@@ -178,29 +181,30 @@ fn layout_icon(tiling: bool) -> Svg {
         )
 }
 
-fn menu_lines() -> Vec<MenuLine> {
+fn menu_lines(output: &str) -> Vec<MenuLine> {
     let tiling = layout_mode();
-    let active = active_workspace();
-    let occupied = occupied_workspaces();
     let mut lines = vec![
         MenuLine::item("Desktop", || set_tiling(false)).radio(!tiling),
         MenuLine::item("Tiling", || set_tiling(true)).radio(tiling),
     ];
-    if let Some(active) = active {
+    if let Some(active) = active_workspace_on(output) {
         lines.extend([MenuLine::separator(), MenuLine::heading("Workspaces")]);
-        for index in include_active(occupied.clone(), Some(active)) {
+        let output: Rc<str> = Rc::from(output);
+        for index in 0..WORKSPACE_COUNT {
+            let output = output.clone();
             let line = MenuLine::item(format!("Workspace {}", index + 1), move || {
-                select_workspace(index);
+                select_workspace(index, &output);
             })
             .radio(active == index);
             let prefix = if tiling { "Super" } else { "Super+Ctrl" };
             lines.push(line.keys(format!("{prefix}+{}", (index + 1) % 10)));
         }
-        if next_empty_workspace(active, &occupied).is_some() {
-            lines.push(MenuLine::item(
-                "Open an empty workspace",
-                open_empty_workspace,
-            ));
+        if empty_workspace_on(&output).is_some() {
+            lines.push(MenuLine::item("Open an empty workspace", move || {
+                if let Some(index) = empty_workspace_on(&output) {
+                    select_workspace(index, &output);
+                }
+            }));
         }
     }
     lines.extend([
@@ -215,27 +219,6 @@ fn menu_lines() -> Vec<MenuLine> {
     lines
 }
 
-pub(crate) fn empty_workspace_available() -> bool {
-    empty_workspace().is_some()
-}
-
-pub(crate) fn open_empty_workspace() {
-    if let Some(index) = empty_workspace() {
-        select_workspace(index);
-    }
-}
-
-fn empty_workspace() -> Option<usize> {
-    active_workspace().and_then(|active| next_empty_workspace(active, &occupied_workspaces()))
-}
-
-fn next_empty_workspace(active: usize, occupied: &[usize]) -> Option<usize> {
-    // The active workspace is already open even if it has no windows.
-    (1..WORKSPACE_COUNT)
-        .map(|offset| (active + offset) % WORKSPACE_COUNT)
-        .find(|index| !occupied.contains(index))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -243,25 +226,6 @@ mod tests {
     use anti_webui::core::event::WindowEvent;
     use anti_webui::core::geometry::{Scale, SizeI};
     use anti_webui::core::tree::with_doc;
-
-    #[test]
-    fn the_active_workspace_is_listed_even_without_windows() {
-        assert_eq!(include_active(vec![], Some(9)), [9]);
-        assert_eq!(include_active(vec![1, 5], Some(3)), [1, 3, 5]);
-        assert_eq!(include_active(vec![1, 5], Some(5)), [1, 5]);
-        assert_eq!(include_active(vec![1, 5], None), [1, 5]);
-    }
-
-    #[test]
-    fn an_empty_workspace_is_next_in_order_and_never_the_current_one() {
-        assert_eq!(next_empty_workspace(0, &[]), Some(1));
-        assert_eq!(next_empty_workspace(2, &[2, 3, 5]), Some(4));
-        assert_eq!(next_empty_workspace(8, &[0, 8, 9]), Some(1));
-        assert_eq!(
-            next_empty_workspace(9, &(0..WORKSPACE_COUNT - 1).collect::<Vec<_>>()),
-            None
-        );
-    }
 
     #[test]
     fn ten_workspaces_fit_a_narrow_strip_without_shifting_on_selection() {
@@ -281,7 +245,7 @@ mod tests {
                 .children(
                     (0..WORKSPACE_COUNT)
                         .map(|index| {
-                            workspace_button(index, compact, move || active.get() == index)
+                            workspace_button(index, compact, move || active.get() == index, || {})
                         })
                         .collect::<Vec<_>>(),
                 )

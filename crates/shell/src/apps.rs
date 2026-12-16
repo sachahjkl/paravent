@@ -160,13 +160,7 @@ fn model() -> Model {
                     user_dirs: signal(HashMap::new()),
                     theme_icons,
                     groups: memo(move || {
-                        let open = toplevels().all();
-                        let (combine, pins) =
-                            settings().with(|s| (s.combine_windows, s.taskbar_pinned.clone()));
-                        let index = index.get();
-                        let icon = |app_id: &str| icon_in(&index, theme_icons, root, app_id);
-                        button_order
-                            .with(|order| build_groups(&index, &icon, &open, &pins, combine, order))
+                        taskbar_groups(&toplevels().all(), index, theme_icons, root, button_order)
                     }),
                 };
                 read_launch_history(m);
@@ -240,8 +234,24 @@ fn follow_jump_lists(m: Model) {
 /// `taskbar_pinned`, then the others in the order their first window opened, as the buttons
 /// were dragged into. A pinned program with no window open has no `windows`. Reading it tracks
 /// it.
-pub fn window_groups() -> Vec<WindowGroup> {
-    model().groups.get()
+pub fn window_groups_on(output: &str) -> Vec<WindowGroup> {
+    let m = model();
+    let mut windows = toplevels().all();
+    windows.retain(|window| window.outputs.iter().any(|name| name == output));
+    taskbar_groups(&windows, m.index, m.theme_icons, m.root, m.button_order)
+}
+
+fn taskbar_groups(
+    windows: &[Toplevel],
+    index: Signal<Arc<ProgramIndex>>,
+    theme_icons: Signal<HashMap<String, bool>>,
+    root: Owner,
+    button_order: Signal<Vec<String>>,
+) -> Vec<WindowGroup> {
+    let (combine, pins) = settings().with(|s| (s.combine_windows, s.taskbar_pinned.clone()));
+    let index = index.get();
+    let icon = |app_id: &str| icon_in(&index, theme_icons, root, app_id);
+    button_order.with(|order| build_groups(&index, &icon, windows, &pins, combine, order))
 }
 
 /// The shell's own window: the Control Panel.
@@ -369,9 +379,12 @@ fn build_groups(
     ranked.into_iter().map(|(_, g)| g).collect()
 }
 
-/// Puts the button of `key` before the button now at `index`, or last for the count of
-/// buttons. The pinned programs keep that order in the settings.
-pub fn move_button(key: &str, index: usize) {
+/// Puts the button of `key` before another button, or last without a target.
+/// The pinned programs keep that order in the settings.
+pub fn move_button(key: &str, before: Option<&str>) {
+    if before == Some(key) {
+        return;
+    }
     let m = model();
     let groups = untrack(|| m.groups.get());
     let mut keys: Vec<String> = groups.iter().map(|g| g.key.clone()).collect();
@@ -379,8 +392,10 @@ pub fn move_button(key: &str, index: usize) {
         return;
     };
     let moved = keys.remove(from);
-    let to = if from < index { index - 1 } else { index };
-    keys.insert(to.min(keys.len()), moved);
+    let to = before
+        .and_then(|target| keys.iter().position(|k| k == target))
+        .unwrap_or(keys.len());
+    keys.insert(to, moved);
     let pins: Vec<String> = keys
         .iter()
         .filter_map(|k| groups.iter().find(|g| &g.key == k))
@@ -391,8 +406,8 @@ pub fn move_button(key: &str, index: usize) {
     change(|s| s.taskbar_pinned = pins);
 }
 
-/// Pins a program dropped on the taskbar, before the button now at `index`.
-pub fn pin_dropped_at(id: &str, index: usize) {
+/// Pins a program dropped on the taskbar, before another button or last without a target.
+pub fn pin_dropped_at(id: &str, before: Option<&str>) {
     let Some(entry) = entry_by_id(id) else {
         return;
     };
@@ -403,7 +418,10 @@ pub fn pin_dropped_at(id: &str, index: usize) {
         .map(|g| g.key.clone())
         .filter(|k| *k != key)
         .collect();
-    keys.insert(index.min(keys.len()), key);
+    let to = before
+        .and_then(|target| keys.iter().position(|k| k == target))
+        .unwrap_or(keys.len());
+    keys.insert(to, key);
     m.button_order.set(keys);
     if !is_taskbar_pinned(&entry) {
         set_taskbar_pinned(&entry, true);
@@ -461,14 +479,10 @@ pub fn activate_group(group: &WindowGroup) {
     }
 }
 
-/// Super+1 to Super+9, as Windows 7: the button `number` (from 1). Not running: start it. One
-/// window: show it, or put it away when it is in front. Several: the next one each time.
+/// Activates a numbered taskbar button. If the program has no windows, start it.
+/// If it has one window, toggle it. If it has several, activate the next window.
 /// `another` starts a new instance instead (Super+Shift+N).
-pub fn activate_button(number: usize, another: bool) {
-    let groups = untrack(|| model().groups.get());
-    let Some(group) = number.checked_sub(1).and_then(|i| groups.get(i)) else {
-        return;
-    };
+pub fn activate_button(group: &WindowGroup, another: bool) {
     if another {
         if let Some(entry) = &group.entry {
             launch(entry);
