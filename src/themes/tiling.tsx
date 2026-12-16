@@ -171,7 +171,7 @@ function I3Button({ icon, label, close = false, onClick }: I3ButtonProps) {
     >
       <Image
         src={icon}
-        style={{ width: 10, height: 10, pointerEvents: "none" }}
+        style={{ width: 12, height: 12, pointerEvents: "none" }}
       />
       <Button
         onClick={onClick}
