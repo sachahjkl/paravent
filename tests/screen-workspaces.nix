@@ -8,7 +8,13 @@
   # Only the TTY backend supports a second output without a connector.
   monitor = pkgs.writeText "monitor.ts" ''
     COMPOSITOR.key.bind("open-terminal", "F8", () => {
-      COMPOSITOR.process.spawn({ command: "foot" });
+      COMPOSITOR.process.spawn({ command: "foot -m" });
+    });
+    COMPOSITOR.key.bind("close-restored-terminal", "F7", () => {
+      const window = WINDOWS.focusedWindow();
+      if (!window || window.state[WIN_TILED]()) return;
+      const { width, height } = window.state[WIN_RECT]();
+      if (width >= 100 && height >= 80) window.close();
     });
     COMPOSITOR.key.bind("point-at-second", "F10", () => {
       COMPOSITOR.cursor.setPosition({ output: "SECOND", anchor: "center" });
@@ -73,6 +79,13 @@ in
       machine.send_key("f11")
       expect(".outputs.SECOND == 1 and (.outputs | length) == 2")
       machine.send_key("f10")
+      machine.send_key("f8")
+      expect('.workspace == 1 and .occupied == [1] and .owners["1"] == "SECOND"')
+      # A maximize request before the first buffer must not save an empty frame.
+      expect(".outputs.SECOND == 1", tiling=False)
+      machine.send_key("f7")
+      expect(".occupied == []", tiling=False)
+      expect(".outputs.SECOND == 1")
       machine.send_key("f8")
       expect('.workspace == 1 and .occupied == [1] and .owners["1"] == "SECOND"')
       machine.send_key("meta_l-3")

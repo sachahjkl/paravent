@@ -19,6 +19,9 @@ pointer grips. On entry to Tiling, keep each window's last floating bounds
 relative to its output work area. Keep maximized and snapped states too.
 On return, restore those bounds, clamped to the available work area. Give
 windows first opened in Tiling the usual Desktop placement on return.
+Clients can request maximization before the first buffer arrives. Only
+save restore bounds after initial placement. The unmapped rectangle can
+be empty and leave the client with a single pixel on return to Desktop.
 Never write a tile rectangle into the floating placement history.
 
 Keep the inactive tree while Desktop is active. Remove closed windows.

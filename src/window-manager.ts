@@ -3592,6 +3592,9 @@ export class FloatingWindowManager {
   // ----- client requests --------------------------------------------------
 
   public onMaximizeRequest(event: WindowMaximizeRequestEvent): void {
+    // The first commit reads the client's maximize state after placing the window.
+    // Before then, the restore rectangle can have zero size.
+    if (!event.window.state[WIN_PLACED].peek()) return;
     if (event.window.state[WIN_TILED].peek()) {
       if (event.maximized && event.source !== "api") event.window.unmaximize();
       return;

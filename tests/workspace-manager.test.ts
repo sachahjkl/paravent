@@ -71,7 +71,9 @@ mock.module("shoji_wm", () => ({
 
 const {
   FloatingWindowManager: Manager,
+  naturalRect,
   WIN_DESKTOP,
+  WIN_MAXIMIZED,
   WIN_MINIMIZED,
   WIN_RECT,
   WIN_TILED,
@@ -79,9 +81,13 @@ const {
 const { tilingMode } = await import("../src/themes/choice");
 const { setAnimations } = await import("../src/motion");
 
-function addWindow(manager: FloatingWindowManager, id: string, appId = id) {
-  const x = outputs[pointer].x;
-  const rect = { x, y: 0, width: 220, height: 160 };
+function createWindow(
+  manager: FloatingWindowManager,
+  id: string,
+  appId = id,
+  rect = { x: outputs[pointer].x, y: 0, width: 220, height: 160 },
+  maximized = signal(false),
+): WaylandWindow {
   const window = {
     id,
     rect,
@@ -93,7 +99,9 @@ function addWindow(manager: FloatingWindowManager, id: string, appId = id) {
     isTransient: signal(false),
     isResizable: signal(true),
     isFullscreen: signal(false),
-    isMaximized: signal(false),
+    isMaximized: maximized,
+    maximize: () => maximized.set(true),
+    unmaximize: () => maximized.set(false),
     isFocused: Object.assign(() => window === focused, {
       peek: () => window === focused,
     }),
@@ -126,6 +134,11 @@ function addWindow(manager: FloatingWindowManager, id: string, appId = id) {
       if (focused === window) focused = undefined;
     },
   } as unknown as WaylandWindow;
+  return window;
+}
+
+function addWindow(manager: FloatingWindowManager, id: string, appId = id) {
+  const window = createWindow(manager, id, appId);
   manager.onFirstCommit(window);
   return window;
 }
@@ -144,6 +157,45 @@ function setup(tiling: boolean) {
 }
 
 for (const tiling of [false, true]) {
+  test(`a maximize request before first commit keeps usable restore bounds in ${tiling ? "Tiling" : "Desktop"}`, () => {
+    const manager = setup(tiling);
+    pointer = "second";
+    const initial = { x: screens.second.x, y: 0, width: 0, height: 0 };
+    const maximized = signal(false);
+    const window = createWindow(manager, "foot", "foot", initial, maximized);
+    manager.onOpen(window);
+    assert.deepEqual(window.state[WIN_RECT].peek(), initial);
+    manager.onMaximizeRequest({
+      window,
+      maximized: true,
+      source: "client-csd",
+      timestamp: 0,
+    });
+    maximized.set(true);
+    Object.assign(initial, { width: 220, height: 160 });
+    const natural = naturalRect(window);
+    manager.onFirstCommit(window);
+
+    if (tiling) {
+      assert.equal(window.state[WIN_TILED].peek(), true);
+      manager.setTiling(false);
+    } else {
+      assert.equal(window.state[WIN_MAXIMIZED].peek(), true);
+      assert.deepEqual(window.state[WIN_RECT].peek(), screens.second);
+      manager.setMaximized(window, false);
+    }
+
+    const frame = window.state[WIN_RECT].peek();
+    assert.equal(window.state[WIN_MAXIMIZED].peek(), false);
+    assert.equal(frame.width, natural.width);
+    assert.equal(frame.height, natural.height);
+    assert.ok(Number(frame.x) >= screens.second.x);
+    assert.ok(
+      Number(frame.x) + natural.width <=
+        screens.second.x + screens.second.width,
+    );
+  });
+
   test(`independent workspace selection and activation in ${tiling ? "Tiling" : "Desktop"}`, () => {
     const manager = setup(tiling);
     const left = addWindow(manager, "left");
