@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
-import { mock, test } from "bun:test";
+import { mock, spyOn, test } from "bun:test";
 import type { WaylandWindow } from "shoji_wm";
 import type { FloatingWindowManager, Rect } from "../src/window-manager";
 
 function signal<T>(value: T) {
   const get = () => value;
+  const listeners = new Set<() => void>();
   return Object.assign(get, {
     peek: get,
     set(next: T) {
+      if (Object.is(value, next)) return;
       value = next;
+      for (const listener of listeners) listener();
     },
-    subscribe: () => () => {},
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   });
 }
 
@@ -76,10 +82,13 @@ const {
   WIN_MAXIMIZED,
   WIN_MINIMIZED,
   WIN_RECT,
+  WIN_RESIZE_EDGES,
   WIN_TILED,
+  WIN_WORKSPACE_EXIT,
 } = await import("../src/window-manager");
 const { tilingMode } = await import("../src/themes/choice");
-const { setAnimations } = await import("../src/motion");
+const { setAnimations, setMotionMode, setMotionProfile, windowMotion } =
+  await import("../src/motion");
 
 function createWindow(
   manager: FloatingWindowManager,
@@ -109,7 +118,12 @@ function createWindow(
     decoration: signal({ mode: "server" }),
     transform: {},
     setCloseAnimationDuration() {},
-    animation: { set() {}, variable: () => signal(1) },
+    animation: {
+      set() {},
+      variable: () => signal(1),
+      running: () => true,
+      start: () => new Promise<boolean>(() => {}),
+    },
     state: new Proxy(
       {},
       {
@@ -273,6 +287,134 @@ test("sending a tile to the neighboring workspace keeps the source visible", () 
   assert.equal(manager.focusedWindow(), left);
   assert.equal(moved.state[WIN_DESKTOP].peek(), 1);
   assert.equal(moved.state[WIN_RECT].peek().x, screens.second.x + 4);
+});
+
+test("repeat workspace visits keep applied tiles and skip visual setup with motion off", () => {
+  const manager = setup(true);
+  const left = addWindow(manager, "left");
+  const right = addWindow(manager, "right");
+  manager.selectDesktop(2, "primary");
+  const other = addWindow(manager, "other");
+
+  const minimum = spyOn(left.sizeConstraints, "peek");
+  const edges = spyOn(left.state[WIN_RESIZE_EDGES], "set");
+  const variable = spyOn(left.animation, "variable");
+  const reset = spyOn(left.animation, "set");
+  manager.selectDesktop(0, "primary");
+  assert.ok(minimum.mock.calls.length > 0);
+  assert.ok(edges.mock.calls.length > 0);
+  const frames = [left.state[WIN_RECT].peek(), right.state[WIN_RECT].peek()];
+  minimum.mockClear();
+  edges.mockClear();
+
+  manager.selectDesktop(2, "primary");
+  assert.equal(manager.focusedWindow(), other);
+  manager.selectDesktop(0, "primary");
+  assert.equal(manager.focusedWindow(), right);
+  assert.deepEqual(
+    [left.state[WIN_RECT].peek(), right.state[WIN_RECT].peek()],
+    frames,
+  );
+  assert.equal(minimum.mock.calls.length, 0);
+  assert.equal(edges.mock.calls.length, 0);
+  assert.equal(variable.mock.calls.length, 0);
+  assert.equal(reset.mock.calls.length, 0);
+
+  manager.selectDesktop(2, "primary");
+  manager.navigateTiles("Right", false);
+  assert.equal(manager.outputName(), "second");
+  assert.equal(right.isFocused.peek(), false);
+  assert.equal(manager.focusedWindow(), undefined);
+});
+
+test("a hidden tile's changed constraints and output work area invalidate its layout", () => {
+  const manager = setup(true);
+  const left = addWindow(manager, "left");
+  const right = addWindow(manager, "right");
+  manager.selectDesktop(2, "primary");
+  left.sizeConstraints.set({ min: { width: 850, height: 80 } });
+  manager.selectDesktop(0, "primary");
+  assert.equal(left.state[WIN_TILED].peek(), true);
+  assert.equal(right.state[WIN_TILED].peek(), false);
+  assert.equal(left.state[WIN_RECT].peek().width, 892);
+
+  manager.selectDesktop(2, "primary");
+  outputs.primary = { ...screens.primary, width: 1200 };
+  manager.onLayoutChange();
+  manager.selectDesktop(0, "primary");
+  assert.equal(right.state[WIN_TILED].peek(), true);
+  assert.ok(Number(left.state[WIN_RECT].peek().width) >= 850);
+  const rightFrame = right.state[WIN_RECT].peek();
+  assert.equal(Number(rightFrame.x) + Number(rightFrame.width), 1196);
+});
+
+test("reconnecting an output invalidates the layout of its hidden workspace", () => {
+  const manager = setup(true);
+  pointer = "second";
+  const tile = addWindow(manager, "tile");
+  manager.selectDesktop(2, "second");
+
+  outputs = { primary: screens.primary };
+  manager.onLayoutChange();
+  outputs = { ...screens };
+  manager.onLayoutChange();
+  assert.equal(manager.isWorkspaceVisible(1), false);
+
+  const minimum = spyOn(tile.sizeConstraints, "peek");
+  manager.selectDesktop(1, "second");
+  assert.ok(minimum.mock.calls.length > 0);
+  assert.equal(tile.state[WIN_RECT].peek().x, screens.second.x + 4);
+  assert.equal(manager.focusedWindow(), tile);
+});
+
+test("an instant return clears an interrupted exit without setting up a transition", () => {
+  const manager = setup(true);
+  const first = addWindow(manager, "first");
+  const events = [
+    "open",
+    "close",
+    "minimize",
+    "restore",
+    "rearrange",
+    "workspace",
+  ] as const;
+  const profile = (tiling: boolean, speed: number) => {
+    setMotionMode(tiling);
+    return {
+      ...Object.fromEntries(
+        events.map((event) => [event, windowMotion(event)]),
+      ),
+      classic: !tiling,
+      speed,
+    };
+  };
+  setAnimations(true);
+  const desktop = profile(false, 1);
+  const tiling = profile(true, 0);
+  setMotionProfile({
+    desktop,
+    tiling: {
+      ...tiling,
+      speed: 1,
+      workspace: { ...windowMotion("workspace"), durationMs: 120 },
+    },
+  });
+  try {
+    manager.selectDesktop(2, "primary");
+    assert.equal(first.state[WIN_WORKSPACE_EXIT].peek(), true);
+    setAnimations(false);
+    const reset = spyOn(first.animation, "set");
+    const variable = spyOn(first.animation, "variable");
+    manager.selectDesktop(0, "primary");
+    assert.equal(first.state[WIN_WORKSPACE_EXIT].peek(), false);
+    assert.equal(first.transform.opacity, 1);
+    assert.equal(reset.mock.calls.length, 1);
+    assert.equal(variable.mock.calls.length, 0);
+    assert.equal(manager.focusedWindow(), first);
+  } finally {
+    setMotionProfile({ desktop, tiling });
+    setAnimations(false);
+  }
 });
 
 test("selecting a visible empty workspace moves the pointer for the next number key", () => {

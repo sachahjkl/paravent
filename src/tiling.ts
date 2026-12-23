@@ -58,6 +58,8 @@ export class TilingLayout {
   private nextAxis?: Axis;
   public gaps: Gaps = DEFAULT_GAPS;
   private included = new Map<Workspace, Map<string, Size>>();
+  private projected = new Set<number>();
+  // Hidden workspaces keep their last projection until reconciliation.
   public tiles = new Map<string, Tile>();
 
   public snapshot(): TilingSnapshot {
@@ -76,6 +78,8 @@ export class TilingLayout {
     this.members = new Map(snapshot.members);
     this.floating = new Set(snapshot.floating);
     this.admitted = new Set(snapshot.admitted);
+    this.included.clear();
+    this.projected.clear();
     this.tiles.clear();
   }
 
@@ -202,54 +206,70 @@ export class TilingLayout {
     }
     this.workspaces = next;
     this.members = new Map(containers.map(({ id, members }) => [id, members]));
-    this.project(byId, areas);
+    this.tiles = new Map();
+    this.included.clear();
+    this.projected = new Set(areas.keys());
+    for (const id of this.admitted) {
+      if (!byId.has(id)) this.admitted.delete(id);
+    }
+    for (const workspace of next) {
+      const area = areas.get(workspace.desktop);
+      if (area) this.project(workspace, byId, area);
+    }
+  }
+
+  public visit(
+    desktop: number,
+    area: Rect,
+    sameOutput: boolean,
+    collect: () => Container[],
+  ): boolean {
+    if (sameOutput && this.projected.has(desktop)) return false;
+    const workspace = this.workspaces.find((item) => item.desktop === desktop);
+    if (workspace) {
+      for (const id of this.included.get(workspace)?.keys() ?? [])
+        this.tiles.delete(id);
+      const containers = new Map(collect().map((item) => [item.id, item]));
+      this.project(workspace, containers, area);
+    }
+    this.projected.add(desktop);
+    return true;
   }
 
   private project(
+    workspace: Workspace,
     containers: ReadonlyMap<string, Container>,
-    areas: ReadonlyMap<number, Rect>,
+    area: Rect,
   ): void {
-    this.tiles = new Map();
-    this.included.clear();
-    const admitted = new Set<string>();
-    for (const workspace of this.workspaces) {
-      const ids = leaves(workspace.tree);
-      const area = areas.get(workspace.desktop);
-      if (!area) {
-        for (const id of ids) {
-          if (this.admitted.has(id)) admitted.add(id);
-        }
-        continue;
-      }
-      const sizes = new Map<string, Size>();
-      const candidates = [
-        ...ids.filter((id) => this.admitted.has(id)),
-        ...ids.filter((id) => !this.admitted.has(id)),
-      ];
-      for (const id of candidates) {
-        const container = containers.get(id)!;
-        if (container.visible && !this.floating.has(id))
-          sizes.set(id, container.minimum);
-      }
-      let tiles = solve(workspace.tree, area, sizes, this.gaps);
-      if (!tiles) {
-        const all = [...sizes];
-        sizes.clear();
-        tiles = new Map();
-        for (const [id, minimum] of all) {
-          sizes.set(id, minimum);
-          const next = solve(workspace.tree, area, sizes, this.gaps);
-          if (next) tiles = next;
-          else sizes.delete(id);
-        }
-      }
-      for (const [id, tile] of tiles) {
-        this.tiles.set(id, tile);
-        admitted.add(id);
-      }
-      this.included.set(workspace, sizes);
+    const ids = leaves(workspace.tree);
+    const sizes = new Map<string, Size>();
+    const candidates = [
+      ...ids.filter((id) => this.admitted.has(id)),
+      ...ids.filter((id) => !this.admitted.has(id)),
+    ];
+    for (const id of candidates) {
+      const container = containers.get(id);
+      if (container?.visible && !this.floating.has(id))
+        sizes.set(id, container.minimum);
     }
-    this.admitted = admitted;
+    let tiles = solve(workspace.tree, area, sizes, this.gaps);
+    if (!tiles) {
+      const all = [...sizes];
+      sizes.clear();
+      tiles = new Map();
+      for (const [id, minimum] of all) {
+        sizes.set(id, minimum);
+        const next = solve(workspace.tree, area, sizes, this.gaps);
+        if (next) tiles = next;
+        else sizes.delete(id);
+      }
+    }
+    for (const id of ids) this.admitted.delete(id);
+    for (const [id, tile] of tiles) {
+      this.tiles.set(id, tile);
+      this.admitted.add(id);
+    }
+    this.included.set(workspace, sizes);
   }
 
   public swap(first: string, second: string): void {
@@ -261,14 +281,17 @@ export class TilingLayout {
   }
 
   public updateResizeMinimums(
+    desktop: number,
     minimum: (members: string[], rect: Rect) => Size,
   ): void {
-    for (const sizes of this.included.values()) {
+    for (const [workspace, sizes] of this.included) {
+      if (workspace.desktop !== desktop) continue;
       for (const id of sizes.keys()) {
         const members = this.members.get(id);
         const rect = this.tiles.get(id)?.rect;
         if (members && rect) sizes.set(id, minimum(members, rect));
       }
+      return;
     }
   }
 

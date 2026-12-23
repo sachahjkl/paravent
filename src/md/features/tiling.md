@@ -44,6 +44,12 @@ Use the same sides for pointer hits and cursors in every frame style.
 
 ## Workspaces and splits
 
+Switching between unchanged workspaces only changes visibility and focus.
+Keep the last solved layout while its windows, constraints and work area
+stay the same. A change to the layout or the output must invalidate it.
+With workspace motion disabled, leave stationary windows alone. Cancel
+unfinished transitions before showing a window at its final position.
+
 Keep one set of ten numbered workspaces. Each enabled output displays a
 different workspace. Assign the lowest free numbers to outputs at startup,
 starting with the primary output. Apply the same rules in Desktop when
