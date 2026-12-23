@@ -1,4 +1,3 @@
-use super::note_text;
 use super::pages_a::{field, flow, group};
 use crate::paths::asset;
 use crate::settings::appearance::{self, Look, Part};
@@ -221,12 +220,6 @@ pub(super) fn component_styles() -> Div {
                     .map(|(part, label)| part_choice(part, label)),
             ),
         )
-        .child(note_text(|| {
-            format!(
-                "Automatic follows {}. In Tiling, it uses i3 for window frames and the taskbar.",
-                appearance::preset().label()
-            )
-        }))
 }
 
 fn part_choice(part: Part, label: &'static str) -> Div {

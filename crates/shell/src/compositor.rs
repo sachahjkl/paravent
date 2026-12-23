@@ -421,6 +421,7 @@ pub fn share_settings() {
             "start": resolved(Part::Start).key(),
             "launcher": resolved(Part::Launcher).key(),
             "controls": resolved(Part::Controls).key(),
+            "modusAccent": settings().with(|s| json!(s.modus_accent)),
         })
     });
     share("programs", crate::programs::compositor_programs);

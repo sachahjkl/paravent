@@ -6,10 +6,17 @@ Keep one appearance page. Start with complete Aero, Modus and i3 presets.
 Choosing one clears the overrides. Keep the light and dark scheme choice
 beside the page title. Show the three previews together, then colors and
 the six component choices. Show the preset's colors even when Tiling
-overrides the frames. Keep manual color choices across preset changes.
-The Modus accent changes selections in the shell. Keep window title bars
-independent of the page typography and accent. Retain the existing Aero
-glass tint and detailed i3 frame colors.
+overrides the frames. An explicit frame choice can expose its editor,
+but automatic placement changes must not add another preset's editor.
+Name color controls after what they change. The preset and component
+selectors already identify the style. Keep manual colors across presets.
+Show one frame state at a time. Keep drafts for all states until the
+user applies them together. Reveal the first state with an invalid color.
+Use the Modus accent for shell selections and the focused Modus caption.
+Keep the original blue gradient for the default. For custom colors,
+shade the same hue from left to right and limit brightness under white
+text. Keep inactive captions, typography, geometry and buttons unchanged.
+Retain the existing Aero glass tint and detailed i3 frame colors.
 
 Pair each scheme name with a monochrome symbol so the three choices
 remain distinct at small sizes. Keep the true accent in the middle of

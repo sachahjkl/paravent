@@ -81,6 +81,60 @@ export const KCOLOR = {
   tooltipText: "#dbe6f2ff",
 } as const;
 
+const DEFAULT_CAPTION = {
+  left: KCOLOR.captionLeftActive,
+  right: KCOLOR.captionRightActive,
+  tint: KCOLOR.tintActive,
+};
+
+/** Match the accent's hue at each stop and keep light title text readable. */
+export function modusCaptionColors(accent: unknown) {
+  if (
+    typeof accent !== "string" ||
+    !/^#[\da-f]{6}$/i.test(accent) ||
+    accent.toLowerCase() === KCOLOR.captionLeftActive.slice(0, 7)
+  ) {
+    return DEFAULT_CAPTION;
+  }
+
+  const [red, green, blue] = [1, 3, 5].map(
+    (offset) =>
+      0.13 + (0.87 * parseInt(accent.slice(offset, offset + 2), 16)) / 255,
+  );
+  // Allow for the shader's 6% white lift under the title. A common scale
+  // keeps the hue, and the neutral floor gives even black a visible gradient.
+  const lifted = (channel: number) => {
+    const srgb = 0.94 * channel + 0.06;
+    return ((srgb + 0.055) / 1.055) ** 2.4;
+  };
+  const luminance = (scale: number) =>
+    0.2126 * lifted(red * scale) +
+    0.7152 * lifted(green * scale) +
+    0.0722 * lifted(blue * scale);
+  const maxLuminance = 0.16;
+  let scale = 1;
+  if (luminance(scale) > maxLuminance) {
+    let high = 1;
+    scale = 0;
+    for (let step = 0; step < 8; step++) {
+      const middle = (scale + high) / 2;
+      if (luminance(middle) <= maxLuminance) scale = middle;
+      else high = middle;
+    }
+  }
+  const shade = (factor: number) =>
+    "#" +
+    [red, green, blue]
+      .map((channel) =>
+        Math.floor(255 * channel * scale * factor)
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("") +
+    "ff";
+  return { left: shade(1), right: shade(0.45), tint: shade(0.72) };
+}
+
 /** The title's face: monospaced, crisp at every size (no bitmap). */
 export const KFONT_TITLE = [
   "JetBrainsMono NF",

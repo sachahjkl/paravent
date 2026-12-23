@@ -32,6 +32,7 @@ import {
   WIN_TILED,
 } from "../../window-manager";
 import { KCOLOR, KFONT_TEXT, KFONT_TITLE, KFRAME } from "./metrics";
+import { modusCaption } from "../choice";
 import { captionTabs, type TabStyle } from "../tabs";
 import { highlightShadow } from "../../highlight";
 
@@ -118,13 +119,13 @@ function colour(hex: string): [number, number, number, number] {
 /** A colour uniform that is `on` or `off` as `when` says. */
 function pick(
   when: ReadonlySignal<boolean>,
-  on: string,
+  on: string | (() => string),
   off: string,
 ): ShaderUniformVec4 {
-  const a = colour(on);
+  const a = computed(() => colour(typeof on === "string" ? on : on()));
   const b = colour(off);
   return [0, 1, 2, 3].map((i) =>
-    computed(() => (when() ? a[i] : b[i])),
+    computed(() => (when() ? a()[i] : b[i])),
   ) as unknown as ShaderUniformVec4;
 }
 
@@ -325,16 +326,16 @@ export function modusFrame(
       outer,
       cap_left: pick(
         focused,
-        KCOLOR.captionLeftActive,
+        () => modusCaption().left,
         KCOLOR.captionLeftInactive,
       ),
       cap_right: pick(
         focused,
-        KCOLOR.captionRightActive,
+        () => modusCaption().right,
         KCOLOR.captionRightInactive,
       ),
       line_outer: pick(focused, KCOLOR.outline, KCOLOR.outlineInactive),
-      line_tint: pick(focused, KCOLOR.tintActive, KCOLOR.tintInactive),
+      line_tint: pick(focused, () => modusCaption().tint, KCOLOR.tintInactive),
       light: computed(() => (focused() ? 0.22 : 0.08)),
     },
   });

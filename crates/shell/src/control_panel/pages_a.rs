@@ -6,7 +6,7 @@ use super::picture_chooser::{picture_chooser, user_picture_source};
 use super::{heading, note, sub_heading};
 use crate::desktop::wallpaper::built_in as built_in_wallpaper;
 use crate::paths::asset;
-use crate::settings::appearance::{Look, Part, resolved};
+use crate::settings::appearance::{self, Look, Part};
 use crate::settings::{
     Settings, TILING_GAP_DEFAULT, TILING_GAP_MAX, TilingColors, change, set_tiling, settings,
 };
@@ -552,7 +552,7 @@ fn tiling_gap_slider(
         .child(super::note_text(move || format!("{} px", settings().with(get))).w(44.0))
 }
 
-fn i3_palette() -> Div {
+fn frame_colors() -> Div {
     const STATES: [&str; 4] = [
         "Focused",
         "Selected in an inactive group",
@@ -561,11 +561,12 @@ fn i3_palette() -> Div {
     ];
     const PARTS: [&str; 4] = [
         "Title background",
-        "Title rules",
+        "Title lines",
         "Title text",
         "Client frame",
     ];
     let palette = memo(|| settings().with(|s| s.tiling_colors.clone()));
+    let selected = signal(0_usize);
     let drafts = [(); 4].map(|_| [(); 4].map(|_| signal(String::new())));
     let error = signal(String::new());
     let sync = move |colors: TilingColors| {
@@ -590,6 +591,7 @@ fn i3_palette() -> Div {
                 let Some(color) =
                     field.with_untracked(|value| TilingColors::parse_color(value.trim()))
                 else {
+                    selected.set(state);
                     error.set(format!(
                         "{} — {}: enter a color as #rrggbb.",
                         STATES[state], PARTS[part]
@@ -610,44 +612,48 @@ fn i3_palette() -> Div {
         change(move |s| s.tiling_colors = colors);
     };
 
-    let mut editor = group("i3 frame colors").gap(10.0_f32);
-    for (state, fields) in STATES.into_iter().zip(drafts) {
+    let state_choice = cp_combo(
+        STATES.map(str::to_owned).to_vec(),
+        Binding::new(move || selected.get(), move |index| selected.set(index)),
+    )
+    .w(216.0)
+    .access(|a| a.label("Window state"));
+    let fields = dyn_view(move || {
+        let index = selected.get();
+        let state = STATES[index];
         let mut colors = flow(8.0);
-        for (part, value) in PARTS.into_iter().zip(fields) {
-            let (frame, input) = field(value, 106.0);
+        for (part, value) in PARTS.into_iter().zip(drafts[index]) {
+            let (frame, input) = field(value, 134.0);
             colors = colors.child(
-                page(4.0)
-                    .w(142.0)
-                    .flex_none()
-                    .child(
-                        row(4.0)
-                            .child(div().size(10.0).border(1.0_f32).dyn_style(move |s| {
-                                let color = value.with(|v| {
-                                    TilingColors::parse_color(v.trim()).and_then(|v| parse_hex(&v))
-                                });
-                                s.border_color(scheme().field_border)
-                                    .bg(color.unwrap_or(Color::TRANSPARENT))
-                            }))
-                            .child(note(part)),
-                    )
-                    .child(
-                        frame.child(
+                page(4.0).w(134.0).flex_none().child(note(part)).child(
+                    frame
+                        .h(30.0)
+                        .gap(8.0_f32)
+                        .child(div().size(18.0).border(1.0_f32).dyn_style(move |s| {
+                            let color = value.with(|v| {
+                                TilingColors::parse_color(v.trim()).and_then(|v| parse_hex(&v))
+                            });
+                            s.border_color(scheme().field_border)
+                                .bg(color.unwrap_or(Color::TRANSPARENT))
+                        }))
+                        .child(
                             input
                                 .access(move |a| a.label(format!("{state}: {part}")))
                                 .on_submit(move |_| apply()),
                         ),
-                    ),
+                ),
             );
         }
-        editor = editor.child(
-            page(4.0)
-                .self_stretch()
-                .child(label_text(state))
-                .child(colors),
-        );
-    }
-
-    editor
+        colors
+    });
+    page(8.0)
+        .self_stretch()
+        .child(
+            flow(12.0)
+                .child(sub_heading("Frame colors").pt(0.0_f32))
+                .child(state_choice),
+        )
+        .child(fields)
         .child(show(
             move || !error.with(String::is_empty),
             move || super::note_text(move || error.get()),
@@ -957,7 +963,7 @@ fn color_scheme_notes() -> Div {
 /// Presets, component styles and settings for specific looks.
 pub fn appearance_page() -> Div {
     use super::appearance::{component_styles, modus_accent, presets, scheme_switch};
-    use crate::settings::appearance::preset;
+    use Part::{Bar, Controls, Frames, Launcher, Start};
 
     page(18.0)
         .self_stretch()
@@ -973,34 +979,28 @@ pub fn appearance_page() -> Div {
             color_scheme_notes,
         ))
         .child(presets())
-        .child(show(|| preset() == Look::Modus, modus_accent))
         .child(show(
+            || uses_style(Look::Modus, &[Frames, Bar, Start, Launcher, Controls]),
+            modus_accent,
+        ))
+        .child(show(
+            || uses_style(Look::Aero, &[Frames, Bar, Start, Launcher, Controls]),
             || {
-                preset() == Look::Aero
-                    || uses_aero(&[
-                        Part::Frames,
-                        Part::Bar,
-                        Part::Start,
-                        Part::Launcher,
-                        Part::Controls,
-                    ])
-            },
-            || {
-                group("Aero").child(aero_corners()).child(show(
-                    || preset() == Look::Aero || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
+                group("Window effects").child(aero_corners()).child(show(
+                    || uses_style(Look::Aero, &[Frames, Bar, Start]),
                     aero_glass,
                 ))
             },
         ))
+        .child(show(|| uses_style(Look::I3, &[Frames]), frame_colors))
         .child(component_styles())
-        .child(show(
-            || preset() == Look::I3 || resolved(Part::Frames) == Look::I3,
-            i3_palette,
-        ))
 }
 
-fn uses_aero(parts: &[Part]) -> bool {
-    parts.iter().any(|&part| resolved(part) == Look::Aero)
+fn uses_style(style: Look, parts: &[Part]) -> bool {
+    appearance::preset() == style
+        || parts
+            .iter()
+            .any(|&part| appearance::choice(part) == Some(style))
 }
 
 fn aero_corners() -> Div {
@@ -1027,10 +1027,7 @@ fn aero_glass() -> Div {
         )
         .child(wide_note("More blur increases graphics load."))
         .child(show(
-            || {
-                crate::settings::appearance::preset() == Look::Aero
-                    || uses_aero(&[Part::Bar, Part::Start])
-            },
+            || uses_style(Look::Aero, &[Part::Bar, Part::Start]),
             aero_glass_tint,
         ))
 }

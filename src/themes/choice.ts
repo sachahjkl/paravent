@@ -2,13 +2,13 @@
  * The shell resolves the style of each surface before sending it. The
  * compositor uses the frame style for drawing and measuring window frames.
  *
- * This file holds the choice and the metrics only: the window manager reads
+ * This file holds the choices and the metrics: the window manager reads
  * them, and the frames (`frames.tsx`) import the window manager.
  */
 import { computed, signal } from "shoji_wm";
 import type { TabMetrics } from "../groups";
 import { AERO_METRICS } from "./aero/metrics";
-import { MODUS_METRICS } from "./modus/metrics";
+import { MODUS_METRICS, modusCaptionColors } from "./modus/metrics";
 
 export type ThemeName = "aero" | "modus" | "i3";
 export type ShellSurface = "bar" | "start" | "launcher" | "controls";
@@ -109,15 +109,21 @@ const METRICS: Record<ThemeName, FrameMetrics> = {
   i3: I3_METRICS,
 };
 
-const chosen = signal<Record<"name" | ShellSurface, ThemeName>>({
+const chosen = signal<
+  Record<"name" | ShellSurface, ThemeName> & {
+    modusCaption: ReturnType<typeof modusCaptionColors>;
+  }
+>({
   name: "modus",
   bar: "modus",
   start: "modus",
   launcher: "modus",
   controls: "modus",
+  modusCaption: modusCaptionColors(undefined),
 });
 
 export const frameTheme = computed(() => chosen().name);
+export const modusCaption = computed(() => chosen().modusCaption);
 export const tilingMode = signal(false);
 
 export function surfaceTheme(surface: ShellSurface): ThemeName {
@@ -141,6 +147,7 @@ export function setTheme(params: unknown): ThemeName {
     start: themeName(styles.start),
     launcher: themeName(styles.launcher),
     controls: themeName(styles.controls),
+    modusCaption: modusCaptionColors(styles.modusAccent),
   });
   return name;
 }
