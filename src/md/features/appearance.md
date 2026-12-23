@@ -1,5 +1,11 @@
 # Appearance
 
+Use full-color artwork for objects and devices in Control Panel. Keep
+small command symbols and the three scheme icons monochrome. Hover and
+press feedback must preserve focus, selection and disabled states.
+Keep individual tray choices visibly available. Clearing one checkbox
+leaves the global show-all mode and keeps the other icons visible.
+
 The same workspace can contain floating windows and tiles. Styling must
 not move a window between them, change its shortcuts or discard its slot.
 Keep one appearance page. Start with complete Aero, Modus and i3 presets.

@@ -39,3 +39,21 @@ Inactive segments keep a faint silhouette. Keep a second cue such as
 the number of bars, an icon, a label or a percentage for every state.
 The panel surface takes a little of the accent near the top. It must
 not obscure the status colors or change the contrast of body text.
+
+The volume meter must agree with the speaker at mute and above 100%.
+Use muted green for ordinary levels. Keep the speaker, its waves
+and the number neutral so the meter is the only colored level cue.
+Fit the popup to the visible device names. Reserve space for playback
+controls only while a player is present. Bound long names so the volume
+slider stays close to the tray icon. Anchor each layout at the speaker.
+Changing the list must not leave the smaller popup at the upper left
+corner of its previous surface.
+When the smaller buffer already matches the configured size, commit
+the new Wayland position even if the image needs no further repaint.
+Keep the existing volume range and input controls. Distinguish today
+from hover and from the same day number in an adjacent month.
+Keep month navigation in the same position. Reuse the date row for
+the return link when the user browses another month.
+Only a critical notification gets an urgency label and a warning color.
+Keep that distinction after restart. An unavailable application icon
+must leave a visible fallback. Keep notification actions unchanged.

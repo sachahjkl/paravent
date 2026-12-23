@@ -251,7 +251,9 @@ fn bar_cell(
     let length = untrack(|| motion(bar_theme().fade));
     let veil = follow(
         move || {
-            if active() {
+            if ui.pressed() {
+                0.30
+            } else if active() {
                 VEIL_OPEN
             } else if ui.hovered() {
                 VEIL_HOVER
@@ -485,6 +487,8 @@ fn panel_link(label: impl IntoTextSource, small: bool, on_click: impl Fn() + 'st
         .whitespace_nowrap()
         .select_none()
         .cursor(CursorIcon::Pointer)
+        .focusable()
+        .access(|a| a.role(Role::Link))
         .interaction(ui)
         .on_click(move |e| {
             e.stop_propagation();
@@ -499,8 +503,16 @@ fn panel_link(label: impl IntoTextSource, small: bool, on_click: impl Fn() + 'st
                 } else {
                     t.font_size
                 })
-                .text_color(scheme().link);
-            if ui.hovered() { s.underline() } else { s }
+                .text_color(if ui.pressed() {
+                    scheme().text
+                } else {
+                    scheme().link
+                });
+            if ui.hovered() || ui.focus_visible() {
+                s.underline()
+            } else {
+                s
+            }
         })
         .child(text(label))
 }
@@ -555,9 +567,12 @@ fn footer(height: f32, centred: bool, content: impl IntoView) -> Div {
 fn lit_row_style(s: Style, chosen: bool, ui: Interaction) -> Style {
     let c = scheme();
     let s = s.rounded(item_radius()).border(1.0_f32);
-    if chosen {
+    if ui.pressed() {
+        s.bg(c.selection.mix(c.field_focus, 0.18))
+            .border_color(c.selection_border)
+    } else if chosen {
         s.bg(c.selection).border_color(c.selection_border)
-    } else if ui.hovered() {
+    } else if ui.hovered() || ui.focus_visible() {
         s.bg(c.hover).border_color(c.selection_border)
     } else {
         s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)

@@ -27,13 +27,17 @@ const KINDS: &[(&str, &str)] = &[
     ("keyboard", "input-keyboard"),
     ("desktop", "input-keyboard"),
     ("mouse", "input-mouse"),
+    ("touchpad", "input-touchpad"),
+    ("gamepad", "input-gamepad"),
     ("dongle", "input-mouse"),
     ("webcam", "camera-web"),
     ("camera", "camera-web"),
     ("mv5", "audio-input-microphone"),
     ("microphone", "audio-input-microphone"),
-    ("audio", "audio-card"),
     ("headset", "audio-headset"),
+    ("headphone", "audio-headphones"),
+    ("speaker", "audio-speakers"),
+    ("audio", "audio-card"),
     ("monitor", "video-display"),
     ("display", "video-display"),
     ("yubikey", "dialog-password"),
@@ -118,6 +122,9 @@ fn read_devices() -> Devices {
 /// An icon of the theme that fits a device's name. It looks in the theme: call it on a worker
 /// thread only.
 fn device_icon(icon: &str, asset: &str) -> String {
+    if let Some(file) = crate::paths::device_artwork(icon) {
+        return crate::paths::asset(file).to_string_lossy().into_owned();
+    }
     icon_or(
         icon,
         &crate::paths::asset(&format!("icons/{asset}.png")).to_string_lossy(),
@@ -131,11 +138,6 @@ fn icon_for(name: &str) -> String {
         .find(|(word, _)| lower.contains(word))
         .map_or("drive-harddisk-usb", |(_, icon)| icon);
     let asset = match icon {
-        "audio-input-microphone" => "microphone",
-        "audio-headset" => "headset",
-        "audio-card" => "sound-card",
-        "camera-web" => "webcam",
-        "video-display" => "display",
         "drive-removable-media" => "folder",
         _ => "control-panel",
     };
@@ -152,7 +154,10 @@ fn interactive(tile: Div, action: impl Fn() + 'static) -> Div {
         .access(|a| a.role(Role::Button))
         .dyn_style(move |s| {
             let c = scheme();
-            if ui.hovered() || ui.focus_visible() {
+            if ui.pressed() {
+                s.bg(c.selection.mix(c.field_focus, 0.18))
+                    .border_color(c.selection_border)
+            } else if ui.hovered() || ui.focus_visible() {
                 s.bg(c.selection).border_color(c.selection_border)
             } else {
                 s.border_color(rgba(0))
@@ -165,7 +170,14 @@ fn usb_settings(name: &str) -> (&'static str, &'static str) {
     let has = |words: &[&str]| words.iter().any(|word| lower.contains(word));
     if has(&["mouse", "keyboard", "dongle", "receiver", "touchpad"]) {
         ("Input settings", "input")
-    } else if has(&["audio", "headset", "microphone", "mixer"]) {
+    } else if has(&[
+        "audio",
+        "headset",
+        "headphone",
+        "speaker",
+        "microphone",
+        "mixer",
+    ]) {
         ("Sound settings", "sound")
     } else if has(&["bluetooth"]) {
         ("Bluetooth settings", "bluetooth")
@@ -511,4 +523,22 @@ fn tile(label: String, detail: String, icon: String, marked: bool) -> Div {
         );
     }
     column
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn specific_devices_take_priority_over_generic_audio() {
+        for (name, image) in [
+            ("USB Audio Headphones", "headphones.png"),
+            ("USB Audio Headset", "headset.png"),
+            ("USB Audio Speaker", "speaker.png"),
+        ] {
+            assert!(icon_for(name).ends_with(image));
+            assert_eq!(usb_settings(name).1, "sound");
+        }
+        assert!(icon_for("USB Keyboard").ends_with("device-keyboard.svg"));
+    }
 }

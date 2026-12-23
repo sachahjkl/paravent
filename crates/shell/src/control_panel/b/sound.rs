@@ -3,10 +3,9 @@
 
 use super::common::{control_row, flow_row, muted_small, page_column, section, tinted_text};
 use crate::control_panel::{heading, note};
-use crate::sound::Page;
+use crate::sound::{Page, device_picture_of, devices, picture};
 use crate::theme::scheme;
-use crate::ui::glyph;
-use crate::ui::{cp_button, cp_link, ink_asset};
+use crate::ui::{cp_button, cp_link};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 
@@ -18,11 +17,7 @@ pub fn page() -> Div {
         .child(heading("Sound"))
         .child(
             section("Playback")
-                .child(for_each(
-                    move || sound.sinks(),
-                    |d| (d.id, d.name.clone(), d.description.clone()),
-                    move |d| device_row(d, true),
-                ))
+                .child(device_list(true))
                 .child(show(
                     move || sound.sinks().is_empty(),
                     || note("No output devices."),
@@ -38,11 +33,7 @@ pub fn page() -> Div {
         )
         .child(
             section("Recording")
-                .child(for_each(
-                    move || sound.sources(),
-                    |d| (d.id, d.name.clone(), d.description.clone()),
-                    move |d| device_row(d, false),
-                ))
+                .child(device_list(false))
                 .child(show(
                     move || sound.sources().is_empty(),
                     || note("No input devices."),
@@ -73,8 +64,31 @@ fn sound_link(label: &'static str, page: Page) -> Div {
     cp_link(label, false, move || crate::sound::open_page(page))
 }
 
+fn device_list(playback: bool) -> impl IntoView {
+    for_each(
+        move || {
+            devices(!playback)
+                .into_iter()
+                .map(|device| {
+                    let artwork = device_picture_of(!playback, &device);
+                    (device, artwork)
+                })
+                .collect::<Vec<_>>()
+        },
+        |(device, artwork)| {
+            (
+                device.id,
+                device.name.clone(),
+                device.description.clone(),
+                *artwork,
+            )
+        },
+        move |(device, artwork)| device_row(device, playback, artwork),
+    )
+}
+
 /// A device: its icon, name and default status or action.
-fn device_row(device: AudioDevice, playback: bool) -> Div {
+fn device_row(device: AudioDevice, playback: bool, artwork: &'static str) -> Div {
     let sound = audio();
     let id = device.id;
     let is_default = memo(move || {
@@ -85,16 +99,7 @@ fn device_row(device: AudioDevice, playback: bool) -> Div {
         };
         default.is_some_and(|d| d.id == id)
     });
-    let icon = if playback {
-        img(|| ink_asset("speaker-3.svg"))
-            .size(ROW_ICON)
-            .object_fit(ObjectFit::Contain)
-            .into_view()
-    } else {
-        glyph::microphone(24.0)
-            .dyn_style(|s| s.text_color(scheme().text_muted))
-            .into_view()
-    };
+    let icon = picture(artwork, if playback { ROW_ICON } else { 24.0 });
     let name = if device.description.is_empty() {
         device.name.clone()
     } else {

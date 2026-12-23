@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18">
   <defs>
     <linearGradient id="frame" x2="0" y2="1">
-      <stop stop-color="#f4fbff"/>
-      <stop offset=".38" stop-color="#a8d1e8"/>
-      <stop offset=".55" stop-color="#598baa"/>
-      <stop offset="1" stop-color="#253c56"/>
+      <stop stop-color="#faf9f2"/>
+      <stop offset=".38" stop-color="#d4d4d0"/>
+      <stop offset=".55" stop-color="#929391"/>
+      <stop offset="1" stop-color="#535554"/>
     </linearGradient>
     <linearGradient id="cone" x2="0" y2="1">
-      <stop stop-color="#4c7e9f"/>
-      <stop offset=".47" stop-color="#224c71"/>
-      <stop offset=".51" stop-color="#142d47"/>
-      <stop offset="1" stop-color="#417b9f"/>
+      <stop stop-color="#a1a39f"/>
+      <stop offset=".47" stop-color="#777774"/>
+      <stop offset=".51" stop-color="#474746"/>
+      <stop offset="1" stop-color="#989893"/>
     </linearGradient>
   </defs>
   <path d="M1 6.4h3.1l4.7-3.7q1.2-.8 1.2.6v11.4q0 1.4-1.2.6l-4.7-3.7H1q-.6 0-.6-.6V7q0-.6.6-.6Z"
-        fill="url(#frame)" stroke="#101c2c" stroke-width=".8" stroke-linejoin="round"/>
+        fill="url(#frame)" stroke="#272824" stroke-width=".8" stroke-linejoin="round"/>
   <path d="M4.6 7.3 8 4.7v8.6l-3.4-2.6Z" fill="url(#cone)"/>
-  <path d="M1.4 7.2h2.4m.8-.2L8 4.3" fill="none" stroke="#edf9ff" stroke-width=".7" stroke-linecap="round"/>
-  <path d="M8.8 3.8v10.4" fill="none" stroke="#d7efff" stroke-opacity=".85" stroke-width=".7" stroke-linecap="round"/>
+  <path d="M1.4 7.2h2.4m.8-.2L8 4.3" fill="none" stroke="#fffef6" stroke-width=".7" stroke-linecap="round"/>
+  <path d="M8.8 3.8v10.4" fill="none" stroke="#f0f0eb" stroke-opacity=".85" stroke-width=".7" stroke-linecap="round"/>
 </svg>

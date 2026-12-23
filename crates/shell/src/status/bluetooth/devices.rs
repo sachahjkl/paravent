@@ -1,6 +1,7 @@
 //! Rows keep their identity when a device connects or reports a new battery level.
 
 use super::*;
+use crate::paths::device_artwork as artwork;
 use crate::ui::resolved_icon;
 
 pub(super) fn list(advanced: bool) -> Div {
@@ -34,24 +35,6 @@ pub(super) fn list(advanced: bool) -> Div {
 }
 
 type Device = Memo<Option<BluetoothDevice>>;
-
-fn artwork(icon: &str) -> Option<&'static str> {
-    let file = match icon.trim_end_matches("-symbolic") {
-        "audio-headphones" | "audio-earbuds" => "icons/headphones.png",
-        "audio-headset" | "audio-handsfree" => "icons/headset.png",
-        "audio-speakers" | "audio-speaker" | "audio-card" => "icons/speaker.png",
-        "audio-microphone" => "icons/microphone.png",
-        "camera-web" | "camera-video" => "icons/webcam.png",
-        "computer" | "computer-laptop" => "icons/computer.png",
-        "video-display" => "icons/display.png",
-        "input-mouse" | "input-touchpad" => "bluetooth-device-mouse.svg",
-        "input-keyboard" => "bluetooth-device-keyboard.svg",
-        "phone" | "phone-smartphone" | "phone-mobile" => "bluetooth-device-phone.svg",
-        "input-gaming" | "input-gamepad" | "input-joystick" => "bluetooth-device-gamepad.svg",
-        _ => return None,
-    };
-    Some(file)
-}
 
 fn artwork_for_name(name: &str) -> Option<&'static str> {
     name.to_ascii_lowercase()

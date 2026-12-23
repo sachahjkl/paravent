@@ -6,8 +6,8 @@
 //! hold; the dark colours lighten the scheme's instead, so that the light text stays readable.
 
 use super::gradient::vertical_gradient;
-use super::{dark_look, font, ink_asset, label_text, lighter, themed_scroll};
-use crate::theme::{button_radius, corner, field_radius, is_modus, scheme, theme};
+use super::{dark_look, font, ink_asset, label_text, themed_scroll};
+use crate::theme::{button_radius, corner, field_radius, scheme, theme};
 use crate::ui::glyph;
 use anti_webui::prelude::*;
 use std::cell::Cell;
@@ -36,9 +36,6 @@ const RADIO_DOT: [Color; 2] = [rgb(0x5aa9f0), rgb(0x1c63ae)];
 /// The row under the pointer in an open combo box's list, and its text.
 const COMBO_LIT: Color = rgb(0x3399ff);
 const COMBO_LIT_TEXT: Color = Color::WHITE;
-/// A link under the pointer, in light and in dark Aero.
-const LINK_HOT_LIGHT: Color = rgb(0x3399ff);
-const LINK_HOT_DARK: Color = rgb(0xa8d4ff);
 
 /// The height of a push button and of a combo box's field.
 const CONTROL_HEIGHT: f32 = 24.0;
@@ -349,8 +346,7 @@ pub fn cp_combo(labels: Vec<String>, current: impl Into<Binding<usize>>) -> Div 
     })
 }
 
-/// A link of the Control Panel in `link2`, underlined and lighter under the pointer. `large`
-/// for a page's main links.
+/// Use large links for the main actions on a page.
 pub fn cp_link(label: impl IntoTextSource, large: bool, on_click: impl Fn() + 'static) -> Div {
     link_with(text(label).into_view(), large, on_click)
 }
@@ -383,15 +379,14 @@ fn link_with(label: View, large: bool, on_click: impl Fn() + 'static) -> Div {
         .on_click(move |_| on_click())
         .dyn_style(move |s| {
             let t = theme();
-            let rest = scheme().link2;
-            let colour = if !ui.hovered() {
-                rest
-            } else if is_modus() {
-                lighter(rest, 1.35)
-            } else if dark_look() {
-                LINK_HOT_DARK
+            let c = scheme();
+            let hot = ui.hovered() || ui.focus_visible();
+            let colour = if ui.pressed() {
+                c.text
+            } else if hot {
+                c.link2.mix(c.text, 0.24)
             } else {
-                LINK_HOT_LIGHT
+                c.link2
             };
             let s = s
                 .font_family(font())
@@ -401,7 +396,7 @@ fn link_with(label: View, large: bool, on_click: impl Fn() + 'static) -> Div {
                     t.font_size
                 })
                 .text_color(colour);
-            if ui.hovered() { s.underline() } else { s }
+            if hot { s.underline() } else { s }
         })
         .child(label)
 }

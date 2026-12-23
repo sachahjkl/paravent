@@ -3,7 +3,7 @@
 //!
 //! The clock shows the time over the date. Its tooltip is the long date and the additional
 //! clocks. A click opens the calendar, as Windows 7 shows it: the long date at the top, then a
-//! month with today framed, arrows for the months around it, and the additional clocks under
+//! month with today highlighted, arrows for the months around it, and the additional clocks under
 //! it. Weeks start on the locale's first day.
 
 use super::locale::{locale, long_date, month_title, short_date, short_time};
@@ -13,9 +13,9 @@ use super::{
 };
 use crate::paths::asset;
 use crate::settings::settings;
-use crate::theme::{Align, bar_is_i3, bar_theme, corner, item_radius, scheme, theme};
+use crate::theme::{Align, Scheme, bar_is_i3, bar_theme, item_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{MenuLine, bar_menu_options, font, popup_menu};
+use crate::ui::{MenuLine, bar_menu_options, font, popup_menu, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -262,7 +262,7 @@ fn weekday(year: i32, month: u8, day: i32) -> i32 {
 }
 
 /// A day of the grid: its month (as a [`month_index`]) and its day of that month.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Day {
     month: i32,
     day: i32,
@@ -323,7 +323,7 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
                 || scheme().text,
             )
             .font_weight(FontWeight::BOLD)
-            .dyn_style(|s| s.text_size(theme().font_size + 1.0)),
+            .dyn_style(|s| s.text_size(theme().font_size + 2.0)),
         )
         .child(arrow(Direction::Right, move || shown.update(|m| *m += 1)));
     let weekdays = dyn_view(move || {
@@ -342,7 +342,10 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
                         .items_center()
                         .w(CELL)
                         .h(WEEKDAY_HEIGHT)
-                        .child(small_text(name, || scheme().menu_heading))
+                        .child(
+                            small_text(name, || scheme().text_muted)
+                                .font_weight(FontWeight::SEMIBOLD),
+                        )
                 })
                 .collect::<Vec<_>>(),
         )
@@ -357,19 +360,14 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
                 .collect::<Vec<_>>(),
         )
     });
-    let back_to_today = div()
-        .flex()
-        .justify_center()
-        .dyn_style(move |s| {
-            if shown.get() == today.get().0 {
-                s.hidden()
-            } else {
-                s
-            }
-        })
-        .child(panel_link("Today", false, move || {
-            shown.set(untrack(|| today.get().0))
-        }));
+    let date = dyn_view(move || {
+        let label = || long_date(&local_time(Every::Minute));
+        if shown.get() == today.get().0 {
+            small_text(label, || scheme().text_muted).into_view()
+        } else {
+            panel_link(label, true, move || shown.set(untrack(|| today.get().0))).into_view()
+        }
+    });
     let others = dyn_view(move || {
         let list = world_clocks();
         div()
@@ -391,15 +389,11 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
                     .justify_center()
                     .overflow_clip()
                     .whitespace_nowrap()
-                    .child(body_text(
-                        || long_date(&local_time(Every::Minute)),
-                        || scheme().link,
-                    )),
+                    .child(date),
             )
             .child(divider())
             .child(header)
             .child(div().flex().flex_col().child(weekdays).child(grid))
-            .child(back_to_today)
             .children(show_clocks.then_some(others)),
     )
 }
@@ -414,25 +408,37 @@ fn arrow(way: Direction, on_click: impl Fn() + 'static) -> Div {
         .w(24.0)
         .h(22.0)
         .border(1.0_f32)
+        .cursor(CursorIcon::Pointer)
         .interaction(ui)
         .on_click(move |_| on_click())
         .dyn_style(move |s| {
             let c = scheme();
-            let s = s
-                .rounded(item_radius())
+            let (fill, edge) = calendar_feedback(c, ui, true);
+            s.rounded(item_radius())
                 .font_family(font())
                 .text_size(theme().font_size)
-                .text_color(c.text);
-            if ui.hovered() {
-                s.bg(c.hover).border_color(c.selection_border)
-            } else {
-                s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
-            }
+                .text_color(c.text)
+                .bg(fill)
+                .border_color(edge)
         })
         .child(glyph::arrow(way, 8.0))
 }
 
-/// A day of the grid: today framed; a day of the month around turns to it when clicked.
+fn calendar_feedback(c: Scheme, ui: Interaction, actionable: bool) -> (Color, Color) {
+    if ui.hovered() {
+        if actionable && ui.pressed() {
+            (c.text.with_alpha(0.12), c.field_focus)
+        } else if actionable {
+            (c.text.with_alpha(0.08), c.field_focus.with_alpha(0.55))
+        } else {
+            (c.text.with_alpha(0.06), Color::TRANSPARENT)
+        }
+    } else {
+        (Color::TRANSPARENT, Color::TRANSPARENT)
+    }
+}
+
+/// An adjacent day opens its month. Today keeps its underline even in an adjacent month.
 fn day_cell(d: Day, month: i32, today: Memo<(i32, i32)>, shown: Signal<i32>) -> Div {
     let ui = Interaction::new();
     let in_month = d.month == month;
@@ -442,6 +448,13 @@ fn day_cell(d: Day, month: i32, today: Memo<(i32, i32)>, shown: Signal<i32>) -> 
         .w(CELL)
         .h(DAY_HEIGHT)
         .p(1.0_f32)
+        .dyn_style(move |s| {
+            if in_month {
+                s
+            } else {
+                s.cursor(CursorIcon::Pointer)
+            }
+        })
         .on_click(move |_| {
             if !in_month {
                 shown.set(d.month);
@@ -456,21 +469,51 @@ fn day_cell(d: Day, month: i32, today: Memo<(i32, i32)>, shown: Signal<i32>) -> 
                 .items_center()
                 .justify_center()
                 .border(1.0_f32)
+                .fill(move || {
+                    if !in_month || !is_today.get() {
+                        return None;
+                    }
+                    let accent = scheme().field_focus;
+                    let depth = if ui.hovered() { 0.32 } else { 0.48 };
+                    // Keep every stop at least half white for contrast with the black numeral.
+                    Some(vertical_gradient(&[
+                        (0.0, Color::WHITE.mix(accent, depth * 0.5)),
+                        (0.45, Color::WHITE.mix(accent, depth * 0.8)),
+                        (1.0, Color::WHITE.mix(accent, depth)),
+                    ]))
+                })
                 .dyn_style(move |s| {
                     let c = scheme();
                     let s = s
-                        .rounded(corner(2.0))
+                        .rounded(item_radius())
                         .font_family(font())
-                        .text_size(theme().font_size)
-                        .text_color(if in_month { c.text } else { c.other_month });
-                    if is_today.get() {
-                        s.bg(c.selection)
-                            .border_color(c.today)
+                        .text_size(theme().font_size);
+                    let current = is_today.get();
+                    if current && in_month {
+                        return s
+                            .border_color(c.field_focus.mix(Color::BLACK, 0.25))
+                            .text_color(Color::BLACK)
                             .font_weight(FontWeight::BOLD)
-                    } else if ui.hovered() {
-                        s.bg(c.hover).border_color(c.selection_border)
+                            .underline();
+                    }
+                    let (fill, edge) = calendar_feedback(c, ui, !in_month);
+                    let ink = if in_month {
+                        c.text
                     } else {
-                        s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
+                        let muted = c.text_muted.mix(c.other_month, 0.12);
+                        if ui.hovered() {
+                            muted.mix(c.text, 0.32)
+                        } else {
+                            muted
+                        }
+                    };
+                    let s = s.bg(fill).border_color(edge).text_color(ink);
+                    if current {
+                        s.border_color(if ui.hovered() { edge } else { c.today })
+                            .font_weight(FontWeight::BOLD)
+                            .underline()
+                    } else {
+                        s
                     }
                 })
                 .child(text(d.day.to_string())),
@@ -497,4 +540,56 @@ fn world_clock_row(clock: WorldClock) -> Div {
                 .font_weight(FontWeight::LIGHT)
                 .dyn_style(|s| s.text_size(theme().font_size + 4.0)),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn date(year: i32, month: u8, day: i32) -> Day {
+        Day {
+            month: month_index(year, month),
+            day,
+        }
+    }
+
+    #[test]
+    fn january_grid_crosses_the_year_and_uses_the_local_week_start() {
+        let january = month_index(2024, 1);
+        assert_eq!(from_month_index(january - 1), (2023, 12));
+        assert_eq!(from_month_index(january + 1), (2024, 2));
+
+        let sunday_start = days_shown(january, 0);
+        assert_eq!(sunday_start.len(), 42);
+        assert_eq!(&sunday_start[..2], &[date(2023, 12, 31), date(2024, 1, 1)]);
+        assert_eq!(
+            &sunday_start[31..33],
+            &[date(2024, 1, 31), date(2024, 2, 1)]
+        );
+        assert_eq!(sunday_start[41], date(2024, 2, 10));
+
+        let monday_start = days_shown(january, 1);
+        assert_eq!(monday_start.len(), 42);
+        assert_eq!(monday_start[0], date(2024, 1, 1));
+        assert_eq!(
+            &monday_start[30..32],
+            &[date(2024, 1, 31), date(2024, 2, 1)]
+        );
+    }
+
+    #[test]
+    fn february_grid_includes_leap_days_only_in_leap_years() {
+        for (year, last, first_march) in [(1900, 28, 31), (2000, 29, 30), (2024, 29, 32)] {
+            let days = days_shown(month_index(year, 2), 1);
+            assert_eq!(days.len(), 42);
+            assert_eq!(days[first_march - last as usize], date(year, 2, 1));
+            assert_eq!(
+                &days[first_march - 1..first_march + 1],
+                &[date(year, 2, last), date(year, 3, 1)],
+            );
+        }
+
+        let march = days_shown(month_index(2024, 3), 1);
+        assert_eq!(&march[3..5], &[date(2024, 2, 29), date(2024, 3, 1)]);
+    }
 }

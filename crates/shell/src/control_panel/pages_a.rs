@@ -1953,8 +1953,6 @@ fn power_choice(
 
 /// The size of an icon in the list.
 const TRAY_ICON_SIZE: f32 = 20.0;
-/// How faint the list is while every icon shows anyway.
-const OVERRIDDEN_OPACITY: f32 = 0.5;
 
 /// "Select which icons appear on the taskbar": a line for each icon of the notification area.
 pub fn notifications_page() -> Div {
@@ -2050,10 +2048,6 @@ fn tray_line(item: TrayItem) -> Div {
     let shown = id.clone();
     row(12.0)
         .self_stretch()
-        .dyn_style(|s| {
-            let all = settings().with(|s| s.tray_show_all);
-            s.opacity(if all { OVERRIDDEN_OPACITY } else { 1.0 })
-        })
         .child(icon)
         .child(
             div()

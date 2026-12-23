@@ -9,13 +9,13 @@
 //! and a new session.
 
 use super::{
-    ERROR_RED, Panel, bar_cell, bar_picture, body_text, footer, icon_or_signal, icon_width,
-    is_open, one_line, panel_link, panel_popup, small_text,
+    Panel, bar_cell, bar_picture, body_text, footer, icon_width, is_open, one_line, panel_link,
+    panel_popup, small_text,
 };
 use crate::paths::{asset, state_dir};
 use crate::theme::{Align, item_radius, scheme, theme};
 use crate::ui::{
-    MenuLine, bar_menu_options, cp_check, font, popup_menu, shell_icon, themed_scroll,
+    MenuLine, bar_menu_options, cp_check, font, popup_menu, resolved_icon, themed_scroll,
     vertical_gradient,
 };
 use anti_webui::prelude::*;
@@ -48,12 +48,47 @@ struct Entry {
     icon: String,
     summary: String,
     body: String,
+    critical: bool,
     /// When it came, in milliseconds since 1970.
     time: i64,
     action: Option<ActionKey>,
 }
 
 impl Entry {
+    fn from_notify(message: &Value, data: &[Value]) -> Option<Self> {
+        let hints = data.get(6)?;
+        if hints.pointer("/transient/data") == Some(&Value::Bool(true))
+            || hints.get("x-canonical-private-synchronous").is_some()
+            || hints.get("x-dunst-stack-tag").is_some()
+        {
+            return None;
+        }
+        let s = |i: usize| data[i].as_str().unwrap_or("").to_owned();
+        let summary = s(3);
+        let body = strip_markup(data[4].as_str().unwrap_or(""));
+        if summary.is_empty() && body.is_empty() {
+            return None;
+        }
+        // busctl prints each hint variant as its D-Bus type and value.
+        let critical = hints.pointer("/urgency/type").and_then(Value::as_str) == Some("y")
+            && hints.pointer("/urgency/data").and_then(Value::as_u64) == Some(2);
+        Some(Self {
+            id: next_id(),
+            app: s(0),
+            desktop_entry: hints
+                .pointer("/desktop-entry/data")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
+            icon: s(2),
+            summary,
+            body,
+            critical,
+            time: now_ms(),
+            action: ActionKey::from_notify(message, &data[5]),
+        })
+    }
+
     fn from_json(v: &Value) -> Option<Self> {
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
         let time = v.get("time")?.as_f64()? as i64;
@@ -64,6 +99,7 @@ impl Entry {
             icon: s("icon"),
             summary: s("summary"),
             body: s("body"),
+            critical: v.get("critical").and_then(Value::as_bool).unwrap_or(false),
             time,
             action: None,
         })
@@ -76,6 +112,7 @@ impl Entry {
             "icon": self.icon,
             "summary": self.summary,
             "body": self.body,
+            "critical": self.critical,
             "time": self.time,
         })
     }
@@ -326,36 +363,10 @@ fn add(line: &str) {
     let Some(data) = message.pointer("/payload/data").and_then(Value::as_array) else {
         return;
     };
-    if data.len() < 7 {
+    let Some(entry) = Entry::from_notify(&message, data) else {
         return;
-    }
-    let hints = &data[6];
-    if hints.pointer("/transient/data") == Some(&Value::Bool(true)) {
-        return;
-    }
-    if hints.get("x-canonical-private-synchronous").is_some()
-        || hints.get("x-dunst-stack-tag").is_some()
-    {
-        return;
-    }
-    let s = |i: usize| data[i].as_str().unwrap_or("").to_owned();
-    let entry = Entry {
-        id: next_id(),
-        app: s(0),
-        desktop_entry: hints
-            .pointer("/desktop-entry/data")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned(),
-        icon: s(2),
-        summary: s(3),
-        body: strip_markup(&s(4)),
-        time: now_ms(),
-        action: ActionKey::from_notify(&message, &data[5]),
     };
-    if entry.summary.is_empty() && entry.body.is_empty() {
-        return;
-    }
+    let hints = &data[6];
     let h = history();
     if data[1].as_u64() == Some(0)
         && hints.pointer("/suppress-sound/data") != Some(&Value::Bool(true))
@@ -883,18 +894,50 @@ fn panel() -> Div {
         ))
 }
 
-/// A notification of the panel: its icon, title, age, text and program; a cross under the
-/// pointer removes it.
+/// Keep a bundled program icon visible while the icon theme resolves the requested icon.
+fn card_icon(entry: &Entry) -> Div {
+    const SIZE: f32 = 24.0;
+    let wanted = entry.icon.clone();
+    let desktop_entry = entry.desktop_entry.clone();
+    let app = entry.app.to_lowercase();
+    let path = memo(move || {
+        let pixels = (SIZE * window_scale().as_f32()).ceil().max(1.0) as u32;
+        resolved_icon(&wanted, pixels)
+            .or_else(|| {
+                let index = crate::apps::program_index();
+                let program = index.find(&desktop_entry).or_else(|| index.find(&app))?;
+                resolved_icon(program.entry.icon.as_deref()?, pixels)
+            })
+            .or_else(|| resolved_icon(&app, pixels))
+    });
+    let fallback = asset("icons/run.png");
+    div().flex_none().size(SIZE).child(dyn_view(move || {
+        let path = path.get().unwrap_or_else(|| fallback.clone());
+        let fallback = fallback.clone();
+        let failed = signal(false);
+        img(move || {
+            if failed.get() {
+                fallback.clone()
+            } else {
+                path.clone()
+            }
+        })
+        .on_error(move |_| {
+            if !failed.get_untracked() {
+                failed.set(true);
+            }
+        })
+        .size(SIZE)
+        .object_fit(ObjectFit::Contain)
+    }))
+}
+
+/// A notification of the panel. The close button removes it without activating it.
 fn card(entry: Entry) -> Div {
     let id = entry.id;
     let ui = Interaction::new();
     let cross = Interaction::new();
-    let wanted = if entry.icon.is_empty() {
-        entry.app.to_lowercase()
-    } else {
-        entry.icon.clone()
-    };
-    let icon = icon_or_signal(&wanted, "dialog-information");
+    let icon = card_icon(&entry);
     let title = if entry.summary.is_empty() {
         entry.app.clone()
     } else {
@@ -918,6 +961,11 @@ fn card(entry: Entry) -> Div {
                     one_line(body_text(title, || scheme().text).font_weight(FontWeight::BOLD))
                         .flex_1(),
                 )
+                .children(entry.critical.then(|| {
+                    small_text("Critical", || scheme().danger_text)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .flex_none()
+                }))
                 .child(small_text(
                     move || age(time, &local_time(Every::Minute)),
                     || scheme().text_muted,
@@ -956,39 +1004,44 @@ fn card(entry: Entry) -> Div {
         .dyn_style(move |s| {
             let c = scheme();
             let s = s.rounded(item_radius());
-            if ui.hovered() {
+            if ui.hovered() && ui.pressed() && !cross.pressed() {
+                s.bg(c.selection).border_color(c.selection_border)
+            } else if ui.hovered() {
                 s.bg(c.hover).border_color(c.selection_border)
             } else {
                 s.bg(Color::TRANSPARENT).border_color(Color::TRANSPARENT)
             }
         })
-        // Its room is kept while the icon theme is asked.
-        .child(
-            div()
-                .flex_none()
-                .w(24.0)
-                .pt(1.0_f32)
-                .child(shell_icon(move || icon.get(), 24.0)),
-        )
+        .child(icon.mt(1.0_f32))
         .child(words)
         .child(
             div()
                 .absolute()
-                .right(8.0)
+                .right(4.0)
                 .top(4.0)
-                .px(2.0_f32)
+                .size(20.0)
+                .flex()
+                .items_center()
+                .justify_center()
                 .interaction(cross)
                 .on_click(move |e| {
                     e.stop_propagation();
                     remove(id);
                 })
                 .dyn_style(move |s| {
-                    let s = s.text_size(16.0_f32).text_color(if cross.hovered() {
-                        ERROR_RED
+                    let c = scheme();
+                    let s = s.rounded(item_radius()).text_size(16.0_f32);
+                    let s = if cross.hovered() {
+                        s.bg(if cross.pressed() {
+                            c.danger_selection
+                        } else {
+                            c.hover
+                        })
+                        .text_color(c.danger_text)
                     } else {
-                        scheme().text_muted
-                    });
-                    if ui.hovered() || cross.hovered() {
+                        s.text_color(c.text_muted)
+                    };
+                    if ui.hovered() || cross.hovered() || cross.pressed() {
                         s
                     } else {
                         s.hidden()
@@ -1010,6 +1063,7 @@ mod tests {
             icon: String::new(),
             summary: summary.into(),
             body: "text".into(),
+            critical: false,
             time,
             action: None,
         }
@@ -1021,6 +1075,80 @@ mod tests {
         let text = saved_text(&list, 3);
         let (read, unread) = parse_saved(&text);
         assert_eq!(saved_text(&read, unread), text);
+    }
+
+    fn notify_with_hints(hints: Value) -> Option<Entry> {
+        let message = json!({
+            "type": "method_call",
+            "sender": ":1.42",
+            "cookie": 75,
+            "payload": {
+                "type": "susssasa{sv}i",
+                "data": ["Mail", 0, "mail", "Summary", "<b>Body</b>", ["default", "Open"], hints, 1000],
+            },
+        });
+        Entry::from_notify(&message, message["payload"]["data"].as_array().unwrap())
+    }
+
+    #[test]
+    fn only_a_critical_byte_hint_marks_a_notify_entry() {
+        for urgency in [
+            json!({"type": "y", "data": 0}),
+            json!({"type": "y", "data": 1}),
+            json!({"type": "y", "data": 3}),
+            json!({"type": "u", "data": 2}),
+            json!({"type": "y", "data": "2"}),
+        ] {
+            assert!(
+                !notify_with_hints(json!({"urgency": urgency}))
+                    .unwrap()
+                    .critical
+            );
+        }
+
+        let entry = notify_with_hints(json!({"urgency": {"type": "y", "data": 2}})).unwrap();
+        assert!(entry.critical);
+        assert_eq!(entry.body, "Body");
+        assert_eq!(entry.action.unwrap().cookie, 75);
+    }
+
+    #[test]
+    fn missing_urgency_keeps_the_notify_entry_normal() {
+        assert!(!notify_with_hints(json!({})).unwrap().critical);
+        let entry = notify_with_hints(json!({
+            "desktop-entry": {"type": "s", "data": "org.example.Mail"},
+        }))
+        .unwrap();
+        assert!(!entry.critical);
+        assert_eq!(entry.desktop_entry, "org.example.Mail");
+    }
+
+    #[test]
+    fn critical_urgency_does_not_override_history_filters() {
+        for (hint, value) in [
+            ("transient", json!({"type": "b", "data": true})),
+            (
+                "x-canonical-private-synchronous",
+                json!({"type": "s", "data": "volume"}),
+            ),
+            ("x-dunst-stack-tag", json!({"type": "s", "data": "volume"})),
+        ] {
+            let mut hints = json!({"urgency": {"type": "y", "data": 2}});
+            hints[hint] = value;
+            assert!(notify_with_hints(hints).is_none());
+        }
+    }
+
+    #[test]
+    fn saved_history_keeps_critical_urgency_and_defaults_to_normal() {
+        let critical = notify_with_hints(json!({"urgency": {"type": "y", "data": 2}})).unwrap();
+        let normal = notify_with_hints(json!({})).unwrap();
+        let (read, _) = parse_saved(&saved_text(&[critical, normal], 0));
+        assert!(read[0].critical);
+        assert!(!read[1].critical);
+
+        let (old, _) = parse_saved(r#"{"entries":[{"summary":"Before urgency","time":1000}]}"#);
+        assert!(!old[0].critical);
     }
 
     #[test]

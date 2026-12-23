@@ -1,5 +1,5 @@
 //! Small marks drawn as vector shapes, in the colour of the text around them: the arrows of the
-//! menus, the tick, the cross, the grip of a note, the lock and the microphone.
+//! menus, the tick, the cross, the grip of a note and the lock.
 //!
 //! They are shapes and not font glyphs: a glyph that the shell's font lacks falls back to a font
 //! the system may not have (the minimal DejaVu, a symbol or an emoji font), and then shows as an
@@ -76,21 +76,6 @@ pub fn lock(size: f32) -> Svg {
                     .fill_none()
                     .stroke(SvgPaint::CurrentColor)
                     .stroke_width(1.3_f32),
-            ),
-    )
-}
-
-/// A microphone: a device that records sound.
-pub fn microphone(size: f32) -> Svg {
-    mark(size).child(
-        svg::group()
-            .child(svg::rounded_rect(3.5, 0.5, 3.0, 5.5, 1.5).fill_current())
-            .child(
-                svg::path("M2 4.5 A3 3 0 0 0 8 4.5 M5 7.5 V9.5 M3.2 9.5 H6.8")
-                    .fill_none()
-                    .stroke(SvgPaint::CurrentColor)
-                    .stroke_width(1.0_f32)
-                    .line_cap(LineCap::Round),
             ),
     )
 }

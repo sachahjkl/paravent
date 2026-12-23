@@ -228,3 +228,20 @@ index e99287a..128672d 100644
 +            .push(Presentation { token, shown });
      }
  }
+
+diff --git a/src/anti-webui-wayland/src/popup.rs b/src/anti-webui-wayland/src/popup.rs
+index 81653f6..a59b6e7 100644
+--- a/src/anti-webui-wayland/src/popup.rs
++++ b/src/anti-webui-wayland/src/popup.rs
+@@ -388,6 +388,11 @@ impl State {
+         };
+         let (x, y, w, h) = p.configure;
+         let geometry = p.params.geometry;
++        // A shrinking popup can already have painted its smaller buffer.
++        // Commit the acknowledged position even if no pixels change again.
++        if p.repositions != 0 && geometry.width == w && geometry.height == h {
++            p.surface.commit();
++        }
+         let parent = self.parent_box(p.params.parent);
+         let offset = PointI::new(parent.x + x - geometry.x, parent.y + y - geometry.y);
+         let origin = self.logical_to_physical(offset);

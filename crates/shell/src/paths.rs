@@ -24,6 +24,25 @@ pub fn asset(name: &str) -> PathBuf {
     shell_dir().join("assets").join(name)
 }
 
+pub fn device_artwork(icon: &str) -> Option<&'static str> {
+    let file = match icon.trim_end_matches("-symbolic") {
+        "audio-headphones" | "audio-earbuds" => "icons/headphones.png",
+        "audio-headset" | "audio-handsfree" => "icons/headset.png",
+        "audio-speakers" | "audio-speaker" => "icons/speaker.png",
+        "audio-card" => "icons/sound-card.png",
+        "audio-microphone" | "audio-input-microphone" => "icons/microphone.png",
+        "camera-web" | "camera-video" => "icons/webcam.png",
+        "computer" | "computer-laptop" => "icons/computer.png",
+        "video-display" => "icons/display.png",
+        "input-mouse" | "input-touchpad" => "bluetooth-device-mouse.svg",
+        "input-keyboard" => "bluetooth-device-keyboard.svg",
+        "phone" | "phone-smartphone" | "phone-mobile" => "bluetooth-device-phone.svg",
+        "input-gaming" | "input-gamepad" | "input-joystick" => "bluetooth-device-gamepad.svg",
+        _ => return None,
+    };
+    Some(file)
+}
+
 /// `$XDG_RUNTIME_DIR`, else the temporary directory.
 pub fn runtime_dir() -> PathBuf {
     std::env::var_os("XDG_RUNTIME_DIR")

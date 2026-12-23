@@ -267,7 +267,7 @@ fn small_text(label: impl IntoTextSource) -> Text {
 }
 
 /// The picture `name` of `assets/icons`, `side` pixels square.
-fn picture(name: &str, side: f32) -> Img {
+pub(crate) fn picture(name: &str, side: f32) -> Img {
     img(asset(&format!("icons/{name}.png")))
         .flex_none()
         .size(side)
@@ -314,7 +314,7 @@ fn device_picture(input: bool, texts: &[&str]) -> &'static str {
 }
 
 /// [`device_picture`] of a device as PipeWire gives it.
-fn device_picture_of(input: bool, device: &AudioDevice) -> &'static str {
+pub(crate) fn device_picture_of(input: bool, device: &AudioDevice) -> &'static str {
     let port = device
         .port
         .and_then(|index| device.ports.iter().find(|p| p.index == index));
