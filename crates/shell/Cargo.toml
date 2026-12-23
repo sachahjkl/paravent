@@ -15,7 +15,7 @@ async-channel = "2"
 async-io = "2"
 futures-lite = "2"
 zbus = "5"
-anti-webui = { git = "https://github.com/sachahjkl/AntiWebUI.git", rev = "f11fc0f4ce8786c8cdeaa21ad0187c18006dbc4c", features = [
+anti-webui = { git = "https://github.com/sachahjkl/AntiWebUI.git", rev = "ce2b66be8238f37691aaaf5d5f1a817798bfa37d", features = [
   "wayland-shell",
   "shell-network",
   "shell-battery",
@@ -34,6 +34,14 @@ serde_json = "1"
 roxmltree = "0.21"
 nucleo-matcher = "0.3"
 xdg-mime = "0.4"
+
+# Cargo only reads patches from the root manifest. Keep AntiWebUI's font
+# query cache and use one set of text types throughout the shell.
+[patch.crates-io]
+parley = { git = "https://github.com/bea4dev/parley", rev = "635673990cc5edf7620e4895d34d45546d559279" }
+fontique = { git = "https://github.com/bea4dev/parley", rev = "635673990cc5edf7620e4895d34d45546d559279" }
+parlance = { git = "https://github.com/bea4dev/parley", rev = "635673990cc5edf7620e4895d34d45546d559279" }
+parley_engine = { git = "https://github.com/bea4dev/parley", rev = "635673990cc5edf7620e4895d34d45546d559279" }
 
 [profile.dev]
 opt-level = 1

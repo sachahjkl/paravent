@@ -76,7 +76,7 @@ function windowGlass(blur: { radius: number; passes: number }) {
     input: backdropSource(),
     capturePadding: 24,
     invalidate: { kind: "on-source-damage-box", damagePadding: 8 },
-    pipeline: [dualKawaseBlur(blur)],
+    pipeline: [dualKawaseBlur({ ...blur, scale: 0.5 })],
   });
 }
 
@@ -96,7 +96,7 @@ function layerGlass(
     invalidate: { kind: "on-source-damage-box", damagePadding: 8 },
     alpha: "preserve",
     pipeline: [
-      dualKawaseBlur(blur),
+      dualKawaseBlur({ ...blur, scale: 0.25 }),
       shaderStage(loadShader("./assets/layer-mask.frag"), {
         textures: { layer_mask: layerSource() },
         // The taskbar's glass is only 12 to 30 % opaque, so anything the
@@ -122,7 +122,7 @@ function popupGlass(blur: { radius: number; passes: number }) {
     invalidate: { kind: "on-source-damage-box", damagePadding: 8 },
     alpha: "preserve",
     pipeline: [
-      dualKawaseBlur(blur),
+      dualKawaseBlur({ ...blur, scale: 0.25 }),
       shaderStage(loadShader("./assets/layer-mask.frag"), {
         textures: { layer_mask: popupSource() },
         uniforms: {

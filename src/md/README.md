@@ -123,6 +123,14 @@ directory that the system already keeps across boots.
   override for an explicitly selected Xwayland satellite. The default package
   tries the consumer's graphics drivers before its bundled Mesa drivers.
 
+## Glass
+
+Only the backdrop needs a reduced resolution. Follow ShojiWM's blur scales:
+half of each dimension for narrow captions and a quarter for panels and
+popups. Keep the radius and pass count independent of the scale. The mask
+reads the blurred color directly at the same UV and samples the original
+surface at full resolution. This keeps text and rounded edges sharp.
+
 ## File Index
 
 - [features/notifications.md](features/notifications.md): opening the right item from notification history.
