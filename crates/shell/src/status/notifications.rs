@@ -817,7 +817,7 @@ fn panel() -> Div {
         .h(22.0)
         .mx(10.0)
         .mt(8.0)
-        .child(section_title("Notifications").dyn_style(|s| s.text_size(theme().font_size)))
+        .child(section_title("Notifications"))
         .child(panel_link("Clear all", true, clear).dyn_style(move |s| {
             if h.entries.with(Vec::is_empty) {
                 s.hidden()

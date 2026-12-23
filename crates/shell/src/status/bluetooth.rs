@@ -8,8 +8,8 @@ pub(crate) use exchange::send_file_menu;
 mod prompt;
 
 use super::{
-    ERROR_RED, Panel, bar_cell, bar_picture, body_text, divider, footer, icon_width, is_open,
-    lit_row_style, one_line, panel_link, panel_popup, small_text,
+    ERROR_RED, Panel, bar_cell, bar_picture, body_text, footer, icon_width, is_open, lit_row_style,
+    one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
 use crate::theme::{Align, scheme};
@@ -282,14 +282,12 @@ fn header(advanced: bool) -> Div {
         .min_w(0.0)
         .child(show(
             move || !advanced || bluetooth().available(),
-            || {
-                one_line(
-                    body_text(
-                        || adapter().map_or_else(|| "Bluetooth".to_owned(), |a| a.name),
-                        || scheme().text,
-                    )
-                    .font_weight(FontWeight::BOLD),
-                )
+            move || {
+                let name = || adapter().map_or_else(|| "Bluetooth".to_owned(), |a| a.name);
+                if !advanced {
+                    return one_line(section_title(name));
+                }
+                one_line(body_text(name, || scheme().text).font_weight(FontWeight::SEMIBOLD))
             },
         ))
         .child(small_text(adapter_status, || scheme().text_muted));
@@ -442,7 +440,6 @@ fn content(advanced: bool) -> Div {
                     error.set(String::new())
                 })),
         )
-        .child(divider().dyn_style(visible(powered)))
         .child(list.dyn_style(visible(powered)))
 }
 

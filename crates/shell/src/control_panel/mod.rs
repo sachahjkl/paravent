@@ -17,7 +17,7 @@ mod tools;
 use crate::theme::{field_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
 use crate::ui::{
-    MenuLine, desktop_icon, font, popup_menu, section_title_with, themed_scroll_gutter,
+    MenuLine, desktop_icon, font, heading_font, popup_menu, section_title, themed_scroll_gutter,
     vertical_gradient,
 };
 use anti_webui::prelude::*;
@@ -127,7 +127,7 @@ pub fn close() {
 
 // ----- the page styles, for every page ----------------------------------------------------------
 
-/// A page's title, in the page heading colour, 8 px over the text.
+/// The main title of a Control Panel page.
 pub fn heading(label: impl Into<String>) -> Div {
     heading_text(label.into())
 }
@@ -135,20 +135,16 @@ pub fn heading(label: impl Into<String>) -> Div {
 /// [`heading`], with text that can change.
 pub fn heading_text(label: impl IntoTextSource) -> Div {
     div()
-        .dyn_style(|s| {
-            s.font_family(font())
-                .text_size(theme().font_size + 8.0)
-                .text_color(scheme().page_heading)
-        })
+        .font_family(heading_font())
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(26.0_f32)
+        .dyn_style(|s| s.text_color(scheme().text))
         .child(text(label))
 }
 
-/// The title of a part of a page: the theme's section title in the page heading colour, 2 px
-/// over the text, with room above it.
+/// Page groups can remove the top inset when their parent supplies the gap.
 pub fn sub_heading(label: impl Into<String>) -> Div {
-    section_title_with(label.into(), || scheme().page_heading)
-        .pt(10.0_f32)
-        .dyn_style(|s| s.text_size(theme().font_size + 2.0))
+    section_title(label.into()).pt(10.0_f32)
 }
 
 /// A line of explanation, in the muted text colour. It wraps.

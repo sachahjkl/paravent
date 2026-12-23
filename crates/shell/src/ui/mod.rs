@@ -31,7 +31,7 @@ pub use menu::{
 pub(crate) use menu::{MenuRowStyle, menu_row_with};
 pub use scroll::{themed_scroll, themed_scroll_gutter};
 pub(crate) use scroll::{themed_scroll_for, themed_scroll_gutter_restore};
-pub use text::{label_text, section_title, section_title_with, shadow_text, soft_shadowed};
+pub use text::{label_text, section_title, shadow_text, soft_shadowed};
 pub use volume::{VolumeControl, balance_bar, mute_button, volume_bar, volume_slider, wheel_steps};
 
 use crate::settings::dark;
@@ -54,16 +54,9 @@ pub fn font() -> FontFamily {
     FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
 }
 
-/// The face of the section titles (monospaced in Modus), with the text's face as fallback.
+/// Keep the same heading metrics when the user mixes component styles.
 pub fn heading_font() -> FontFamily {
-    let t = theme();
-    FontFamily(
-        format!(
-            "{}, {}, {}",
-            t.heading_family, t.font_family, t.font_fallback
-        )
-        .into(),
-    )
+    FontFamily("Inter, Noto Sans, sans-serif".into())
 }
 
 /// The face of the clock and its tooltip (monospaced in Modus).

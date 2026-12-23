@@ -157,6 +157,8 @@ pub struct Settings {
     pub move_between_screens: bool,
     pub theme: Look,
     pub choices: Choices,
+    /// Empty to use the Modus palette, or an opaque `#rrggbb` color.
+    pub modus_accent: String,
     /// The programs the desktop starts, by key (terminal, fileManager, taskManager, clipboard,
     /// screenshot, ...): command lines. A key missing or empty: the session's.
     pub programs: Map<String, Value>,
@@ -288,6 +290,7 @@ impl Default for Settings {
             move_between_screens: true,
             theme: Look::Modus,
             choices: Choices::default(),
+            modus_accent: String::new(),
             programs: Map::new(),
             input: Map::new(),
             motion_desktop: Profile::new(Preset::Classic),
@@ -409,6 +412,7 @@ const KEYS: &[&str] = &[
     "moveBetweenScreens",
     "theme",
     "appearance",
+    "modusAccent",
     "programs",
     "input",
     "animationSpeed",
@@ -590,6 +594,12 @@ impl Settings {
         set!(move_between_screens, b("moveBetweenScreens"));
         s.theme = Look::parse(&v["theme"]).unwrap_or_default();
         s.choices = Choices::from_json(&v["appearance"]);
+        set!(
+            modus_accent,
+            v["modusAccent"]
+                .as_str()
+                .and_then(TilingColors::parse_color)
+        );
         set!(programs, m("programs"));
         set!(input, m("input"));
         s.motion_desktop = Profile::from_json(&v["motionDesktop"], Preset::Classic);
@@ -721,6 +731,7 @@ impl Settings {
             "moveBetweenScreens": self.move_between_screens,
             "theme": self.theme.key(),
             "appearance": self.choices.to_json(),
+            "modusAccent": self.modus_accent,
             "programs": self.programs,
             "input": self.input,
             "animationSpeed": self.motion_desktop.speed,
@@ -1360,6 +1371,40 @@ mod tests {
             json!(TilingColors::default().urgent)
         );
         assert_eq!(Settings::from_json(&saved), settings);
+    }
+
+    #[test]
+    fn modus_accent_round_trips_and_can_be_reset() {
+        let mut settings = Settings::from_json(&json!({
+            "theme": "aero",
+            "appearance": { "controls": "modus" },
+            "modusAccent": "#ABCDEF",
+        }));
+        let saved = settings.to_json();
+        assert_eq!(saved["modusAccent"], "#abcdef");
+        assert_eq!(Settings::from_json(&saved), settings);
+
+        settings.modus_accent.clear();
+        let saved = settings.to_json();
+        assert_eq!(saved["modusAccent"], "");
+        assert_eq!(Settings::from_json(&saved), settings);
+    }
+
+    #[test]
+    fn invalid_or_missing_modus_accent_uses_the_default() {
+        for accent in [
+            json!("#123"),
+            json!("#12345678"),
+            json!("#xxxxxx"),
+            json!(42),
+        ] {
+            assert!(
+                Settings::from_json(&json!({"modusAccent": accent}))
+                    .modus_accent
+                    .is_empty()
+            );
+        }
+        assert!(Settings::from_json(&json!({})).modus_accent.is_empty());
     }
 
     #[test]

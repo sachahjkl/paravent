@@ -1,20 +1,18 @@
-//! The network (QML `Network`, `NetworkIcon`, `NetworkPopup`), from NetworkManager: the icon of
-//! the notification area, and the network panel it opens, as Windows 7 shows it: the connection
-//! in use and its access at the top, then the wireless networks in reach with their bars. A
-//! click on a network unfolds it with its Connect button, and a field for the key of a new
-//! secured network. The link at the bottom opens the Network and Sharing Center of the Control
-//! Panel.
+//! The network tray icon and popup. The popup shows the primary connection and nearby Wi-Fi
+//! networks. A network row opens its connection controls.
 
 use super::{
-    ERROR_RED, Panel, badge, bar_cell, bar_picture, body_text, compact_status, divider, footer,
+    ERROR_RED, FOOTER_DARK, FOOTER_LIGHT, Panel, badge, bar_cell, bar_picture, compact_status,
     icon_width, is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
 };
 use crate::paths::asset;
-use crate::theme::{Align, away_from_bar, bar_is_i3, field_radius, scheme, theme};
+use crate::theme::{
+    Align, away_from_bar, bar_is_i3, corner, field_radius, popup_radius, scheme, theme,
+};
 use crate::ui::glyph;
 use crate::ui::{
-    MenuLine, bar_menu_options, cp_button, font, ink_asset, popup_frame, popup_menu, section_title,
-    shell_tooltip, themed_scroll,
+    MenuLine, bar_menu_options, cp_button, dark_look, font, heading_font, ink_asset, popup_frame,
+    popup_menu, section_title, shell_tooltip, themed_scroll,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -22,8 +20,9 @@ use anti_webui::shell::{AccessPoint, DeviceKind, NetError, Security};
 use std::cell::Cell;
 use std::collections::BTreeMap;
 
-/// Keep the popup's footer in place when a row opens.
-const POPUP_LIST_HEIGHT: f32 = 220.0;
+const POPUP_ROW_HEIGHT: f32 = 39.0;
+/// Keep six rows readable and the footer in place when a row opens.
+const POPUP_LIST_HEIGHT: f32 = 6.0 * POPUP_ROW_HEIGHT;
 
 /// The connection in use.
 #[derive(Clone, Debug, PartialEq)]
@@ -365,80 +364,221 @@ pub(crate) fn rate_label() -> Signal<String> {
 
 fn rates() -> Div {
     let label = rate_label();
-    div().child(small_text(move || label.get(), || scheme().text))
+    div().h(18.0).child(
+        text(move || label.get())
+            .text_size(13.0_f32)
+            .dyn_style(|s| s.text_color(scheme().text_muted)),
+    )
 }
 
-/// The network panel.
-fn panel() -> Div {
-    let current = div()
+fn connection_summary() -> Div {
+    let current = memo(primary);
+    div()
         .flex()
         .flex_row()
         .items_center()
-        .gap(10.0_f32)
+        .gap(12.0_f32)
         .child(
             img(move || {
-                let picture = match primary() {
+                current.with(|current| match current {
                     Some(Primary::Wifi { strength, .. }) => {
-                        format!("network-wifi-{}.svg", bars_of(strength))
+                        ink_asset(&format!("network-wifi-{}.svg", bars_of(*strength)))
                     }
-                    _ => "network-wired.svg".into(),
-                };
-                ink_asset(&picture)
+                    _ => ink_asset("network-wired.svg"),
+                })
             })
-            .size(28.0)
+            .flex_none()
+            .size(30.0)
             .object_fit(ObjectFit::Contain),
         )
         .child(
             div()
+                .flex_1()
+                .min_w(0.0)
                 .flex()
                 .flex_col()
+                .gap(3.0_f32)
+                .child(one_line(
+                    text(move || {
+                        current.with(|current| match current {
+                            Some(Primary::Wifi { ssid, .. }) => ssid.clone(),
+                            Some(Primary::Wired { .. }) => "Wired connection".into(),
+                            None => "Not connected".into(),
+                        })
+                    })
+                    .text_size(14.0_f32)
+                    .font_weight(FontWeight::SEMIBOLD),
+                ))
                 .child(
                     one_line(
-                        body_text(
-                            || primary().map_or("Not connected".into(), |p| primary_name(&p)),
-                            || scheme().text,
-                        )
-                        .font_weight(FontWeight::BOLD),
+                        text(move || {
+                            let access = match network().connectivity() {
+                                Connectivity::Full => "Internet access",
+                                Connectivity::Portal => "Sign-in required",
+                                Connectivity::Unknown => "Connected",
+                                _ => "No Internet access",
+                            };
+                            current.with(|current| match current {
+                                Some(Primary::Wired { interface }) => {
+                                    format!("{access} · {interface}")
+                                }
+                                Some(Primary::Wifi { .. }) => format!("{access} · Wi-Fi"),
+                                None => String::new(),
+                            })
+                        })
+                        .text_size(13.0_f32)
+                        .dyn_style(|s| s.text_color(scheme().text_muted)),
                     )
-                    .w(210.0),
-                )
-                .child(small_text(
-                    || match (primary(), network().connectivity()) {
-                        (None, _) => "No connections are available",
-                        (_, Connectivity::Full) => "Internet access",
-                        (_, Connectivity::Portal) => "Sign-in required",
-                        (_, Connectivity::Unknown) => "Connected",
-                        _ => "No Internet access",
-                    },
-                    || scheme().text_muted,
-                )),
-        );
+                    .dyn_style(move |s| {
+                        if current.with(Option::is_some) {
+                            s
+                        } else {
+                            s.hidden()
+                        }
+                    }),
+                ),
+        )
+}
+
+fn settings_link() -> Div {
+    let ui = Interaction::new();
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .justify_between()
+        .h(44.0)
+        .px(16.0_f32)
+        .focusable()
+        .access(|a| a.role(Role::Link).label("Network settings"))
+        .cursor(CursorIcon::Pointer)
+        .interaction(ui)
+        .dyn_style(move |s| {
+            let c = scheme();
+            let fill = if ui.hovered() || ui.focus_visible() {
+                c.hover
+            } else if dark_look() {
+                FOOTER_DARK
+            } else {
+                FOOTER_LIGHT
+            };
+            s.rounded_b(corner((popup_radius() - 1.0).max(0.0)))
+                .bg(fill)
+                .text_color(c.link)
+        })
+        .on_click(|_| {
+            open_editor();
+            super::close(Panel::Network);
+        })
+        .child(text("Network settings").text_size(13.0_f32))
+        .child(
+            svg().view_box(0.0, 0.0, 10.0, 10.0).size(10.0).child(
+                svg::polyline([(3.0, 1.0), (7.0, 5.0), (3.0, 9.0)])
+                    .fill_none()
+                    .stroke(SvgPaint::CurrentColor)
+                    .line_cap(LineCap::Round)
+                    .line_join(LineJoin::Round),
+            ),
+        )
+}
+
+fn panel() -> Div {
     popup_frame()
-        .w(290.0)
+        .w(316.0)
         .child(
             div()
                 .flex()
                 .flex_col()
-                .gap(8.0_f32)
-                .p(10.0_f32)
-                .pb(14.0_f32)
-                .child(section_title("Currently connected to:"))
-                .child(current)
-                .child(show(
-                    || crate::settings::settings().with(|s| s.network_rates) && primary().is_some(),
-                    rates,
-                ))
-                .child(divider())
+                .px(7.0_f32)
+                .pt(16.0_f32)
+                .pb(12.0_f32)
+                .gap(16.0_f32)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .mx(9.0)
+                        .gap(16.0_f32)
+                        .child(
+                            text("Network")
+                                .font_family(heading_font())
+                                .text_size(20.0_f32)
+                                .font_weight(FontWeight::SEMIBOLD),
+                        )
+                        .child(connection_summary())
+                        .child(show(
+                            || {
+                                crate::settings::settings().with(|s| s.network_rates)
+                                    && primary().is_some()
+                            },
+                            rates,
+                        )),
+                )
                 .child(wifi_list(true)),
         )
-        .child(footer(
-            28.0,
-            true,
-            panel_link("Open Network Connections", false, || {
-                open_editor();
-                super::close(Panel::Network);
-            }),
-        ))
+        .child(settings_link())
+}
+
+fn wifi_action(width: f32, blocked: Signal<bool>, action: impl Fn() + 'static) -> Div {
+    let ui = Interaction::new();
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .w(width)
+        .h(28.0)
+        .focusable()
+        .cursor(CursorIcon::Pointer)
+        .disabled(move || blocked.get())
+        .interaction(ui)
+        .on_click(move |_| action())
+        .dyn_style(move |s| {
+            let c = scheme();
+            s.rounded(field_radius())
+                .text_color(if blocked.get() { c.text_muted } else { c.text })
+                .bg(if ui.hovered() || ui.focus_visible() {
+                    c.hover
+                } else {
+                    Color::TRANSPARENT
+                })
+        })
+}
+
+fn refresh_icon() -> Svg {
+    svg().view_box(0.0, 0.0, 16.0, 16.0).size(16.0).child(
+        svg::path("M13.5 2.5 V6.5 H9.5 M13.5 6.5 A5.75 5.75 0 1 0 13 11.1")
+            .fill_none()
+            .stroke(SvgPaint::CurrentColor)
+            .stroke_width(1.3_f32)
+            .line_join(LineJoin::Round)
+            .line_cap(LineCap::Round),
+    )
+}
+
+fn wifi_switch(on: Memo<bool>, busy: Signal<bool>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .w(32.0)
+        .h(17.0)
+        .px(3.0_f32)
+        .rounded(9.0_f32)
+        .dyn_style(move |s| {
+            let c = scheme();
+            let s = s.bg(if on.get() {
+                c.field_focus
+            } else {
+                c.field_border
+            });
+            let s = if on.get() {
+                s.justify_end()
+            } else {
+                s.justify_start()
+            };
+            if busy.get() { s.opacity(0.55_f32) } else { s }
+        })
+        .child(div().size(11.0).rounded(6.0_f32).bg(Color::WHITE))
 }
 
 /// Nearby networks use the page's scroll area in Control Panel and a fixed one in the popup.
@@ -491,12 +631,75 @@ pub(crate) fn wifi_list(in_popup: bool) -> Div {
     });
     let toggling = signal(false);
     let radio_error = signal(String::new());
+    let toggle = move || {
+        if toggling.get_untracked() {
+            return;
+        }
+        toggling.set(true);
+        radio_error.set(String::new());
+        network()
+            .set_wifi_enabled(!untrack(|| wifi_on.get()))
+            .then(move |done| {
+                if toggling.is_alive() {
+                    toggling.set(false);
+                    if let Err(e) = done {
+                        radio_error.set(format!("Cannot change Wi-Fi: {e}"));
+                    }
+                }
+            });
+    };
+    let refresh_label = move || {
+        if scanning.get() {
+            "Refreshing Wi-Fi networks…"
+        } else {
+            "Refresh Wi-Fi networks"
+        }
+    };
+    let refresh = if in_popup {
+        shell_tooltip(
+            wifi_action(28.0, scanning, scan)
+                .access(move |a| a.role(Role::Button).label(refresh_label()))
+                .child(refresh_icon()),
+            untrack(|| away_from_bar(Align::Center)),
+            move || refresh_label().into(),
+        )
+    } else {
+        panel_link(
+            move || {
+                if scanning.get() {
+                    "Refreshing…"
+                } else {
+                    "Refresh"
+                }
+            },
+            true,
+            scan,
+        )
+        .focusable()
+        .access(|a| a.role(Role::Button))
+        .disabled(move || scanning.get())
+    };
+    let power = if in_popup {
+        wifi_action(34.0, toggling, toggle)
+            .access(move |a| a.role(Role::Switch).label("Wi-Fi").checked(wifi_on.get()))
+            .child(wifi_switch(wifi_on, toggling))
+    } else {
+        panel_link(
+            move || if wifi_on.get() { "Turn off" } else { "Turn on" },
+            true,
+            toggle,
+        )
+        .focusable()
+        .access(|a| a.role(Role::Button))
+        .disabled(move || toggling.get())
+    };
     let controls = div()
         .flex()
         .flex_row()
         .items_center()
         .justify_between()
         .gap(12.0_f32)
+        .px(if in_popup { 9.0_f32 } else { 0.0 })
         .child(section_title(if in_popup {
             "Wi-Fi"
         } else {
@@ -506,54 +709,16 @@ pub(crate) fn wifi_list(in_popup: bool) -> Div {
             div()
                 .flex()
                 .flex_row()
-                .gap(12.0_f32)
-                .child(
-                    panel_link(
-                        move || {
-                            if scanning.get() {
-                                "Refreshing…"
-                            } else {
-                                "Refresh"
-                            }
-                        },
-                        true,
-                        scan,
-                    )
-                    .focusable()
-                    .access(|a| a.role(Role::Button))
-                    .disabled(move || scanning.get())
-                    .dyn_style(move |s| if ready.get() { s } else { s.hidden() }),
-                )
-                .child(
-                    panel_link(
-                        move || if wifi_on.get() { "Turn off" } else { "Turn on" },
-                        true,
-                        move || {
-                            toggling.set(true);
-                            radio_error.set(String::new());
-                            network().set_wifi_enabled(!untrack(|| wifi_on.get())).then(
-                                move |done| {
-                                    if toggling.is_alive() {
-                                        toggling.set(false);
-                                        if let Err(e) = done {
-                                            radio_error.set(format!("Cannot change Wi-Fi: {e}"));
-                                        }
-                                    }
-                                },
-                            );
-                        },
-                    )
-                    .focusable()
-                    .access(|a| a.role(Role::Button))
-                    .disabled(move || toggling.get())
-                    .dyn_style(move |s| {
-                        if available.get() && adapter.get() {
-                            s
-                        } else {
-                            s.hidden()
-                        }
-                    }),
-                ),
+                .items_center()
+                .gap(if in_popup { 8.0_f32 } else { 12.0 })
+                .child(refresh.dyn_style(move |s| if ready.get() { s } else { s.hidden() }))
+                .child(power.dyn_style(move |s| {
+                    if available.get() && adapter.get() {
+                        s
+                    } else {
+                        s.hidden()
+                    }
+                })),
         );
     let nearby = memo(|| {
         let mut points = network().access_points();
@@ -579,17 +744,29 @@ pub(crate) fn wifi_list(in_popup: bool) -> Div {
         }
         rows
     });
-    let list = div().flex().flex_col().gap(1.0_f32).child(for_each(
-        move || rows.get(),
-        String::clone,
-        move |ssid| {
-            let lookup = ssid.clone();
-            let found = memo(move || nearby.with(|(_, points)| points.get(&lookup).cloned()));
-            network_row(state, found, ssid, in_popup)
-        },
-    ));
+    let list = div()
+        .flex()
+        .flex_col()
+        .gap(if in_popup { 0.0_f32 } else { 1.0 })
+        .child(for_each(
+            move || rows.get(),
+            String::clone,
+            move |ssid| {
+                let lookup = ssid.clone();
+                let found = memo(move || nearby.with(|(_, points)| points.get(&lookup).cloned()));
+                network_row(state, found, ssid, in_popup)
+            },
+        ));
     let list = if in_popup {
-        themed_scroll(list).h(POPUP_LIST_HEIGHT)
+        themed_scroll(list).dyn_style(move |s| {
+            // Leave room for credentials when the user expands a network.
+            let height = if state.ssid.with(Option::is_some) {
+                POPUP_LIST_HEIGHT
+            } else {
+                (rows.with(Vec::len) as f32 * POPUP_ROW_HEIGHT).min(POPUP_LIST_HEIGHT)
+            };
+            s.h(height)
+        })
     } else {
         list
     };
@@ -613,19 +790,33 @@ pub(crate) fn wifi_list(in_popup: bool) -> Div {
     div()
         .flex()
         .flex_col()
-        .gap(8.0_f32)
+        .gap(if in_popup { 4.0_f32 } else { 8.0 })
         .child(controls)
         .child(show(
             move || !status().is_empty(),
-            move || small_text(status, || scheme().text_muted),
+            move || {
+                small_text(status, || scheme().text_muted).px(if in_popup { 9.0_f32 } else { 0.0 })
+            },
         ))
         .child(show(
             move || !radio_error.with(String::is_empty),
-            move || small_text(move || radio_error.get(), || ERROR_RED),
+            move || {
+                small_text(move || radio_error.get(), || ERROR_RED).px(if in_popup {
+                    9.0_f32
+                } else {
+                    0.0
+                })
+            },
         ))
         .child(show(
             move || ready.get() && !scan_error.with(String::is_empty),
-            move || small_text(move || scan_error.get(), || ERROR_RED),
+            move || {
+                small_text(move || scan_error.get(), || ERROR_RED).px(if in_popup {
+                    9.0_f32
+                } else {
+                    0.0
+                })
+            },
         ))
         .child(list.dyn_style(move |s| {
             if ready.get() && !rows.with(Vec::is_empty) {
@@ -657,9 +848,13 @@ fn network_row(
         .flex()
         .flex_row()
         .items_center()
-        .gap(6.0_f32)
-        .h(30.0)
-        .px(8.0_f32)
+        .gap(if in_popup { 8.0_f32 } else { 6.0 })
+        .h(if in_popup {
+            POPUP_ROW_HEIGHT - 2.0
+        } else {
+            30.0
+        })
+        .px(if in_popup { 9.0_f32 } else { 8.0 })
         .focusable()
         .access({
             let ssid = ssid.clone();
@@ -691,28 +886,48 @@ fn network_row(
             }
         })
         .child(
-            one_line(
-                body_text(ssid.clone(), || scheme().text).dyn_style(move |s| {
-                    if active.get() {
-                        s.font_weight(FontWeight::BOLD)
+            one_line(text(ssid.clone()).dyn_style(move |s| {
+                let s = s
+                    .font_family(font())
+                    .text_size(if in_popup { 13.0 } else { theme().font_size })
+                    .text_color(scheme().text);
+                if active.get() {
+                    s.font_weight(if in_popup {
+                        FontWeight::SEMIBOLD
                     } else {
-                        s
-                    }
-                }),
-            )
+                        FontWeight::BOLD
+                    })
+                } else {
+                    s
+                }
+            }))
             .flex_1(),
         )
-        .child(small_text(
+        .child(show(
+            move || active.get() || !available.get(),
             move || {
-                if active.get() {
-                    "Connected"
-                } else if !available.get() {
-                    "Out of range"
-                } else {
-                    ""
-                }
+                text(move || {
+                    if active.get() {
+                        "Connected"
+                    } else {
+                        "Out of range"
+                    }
+                })
+                .flex_none()
+                .dyn_style(move |s| {
+                    let c = scheme();
+                    let s = s.font_family(font()).text_size(if in_popup {
+                        12.0
+                    } else {
+                        theme().font_size_small
+                    });
+                    if active.get() && in_popup {
+                        s.text_color(c.link).font_weight(FontWeight::SEMIBOLD)
+                    } else {
+                        s.text_color(c.text_muted)
+                    }
+                })
             },
-            || scheme().text_muted,
         ))
         .child(glyph::lock(10.0).dyn_style(move |s| {
             let s = s.text_color(scheme().text_muted);
@@ -727,7 +942,8 @@ fn network_row(
                 let strength = found.with(|ap| ap.as_ref().map_or(0, |ap| ap.strength));
                 ink_asset(&format!("network-wifi-{}.svg", bars_of(strength)))
             })
-            .size(16.0)
+            .flex_none()
+            .size(if in_popup { 18.0 } else { 16.0 })
             .object_fit(ObjectFit::Contain)
             .dyn_style(move |s| if available.get() { s } else { s.hidden() }),
         );
@@ -735,7 +951,7 @@ fn network_row(
         .flex()
         .flex_col()
         .dyn_style(move |s| {
-            let s = lit_row_style(s, unfolded.get(), ui);
+            let s = lit_row_style(s, unfolded.get() || (in_popup && active.get()), ui);
             if ui.focus_visible() {
                 s.border_color(scheme().selection_border)
             } else {

@@ -222,15 +222,6 @@ pub fn icon(output_name: &str) -> Div {
 fn panel() -> Div {
     untrack(refresh);
     let issues = issues_signal();
-    let title = section_title(move || {
-        let n = issues.with(Vec::len);
-        match n {
-            0 => "Action Center".to_owned(),
-            1 => "1 message".to_owned(),
-            n => format!("{n} messages"),
-        }
-    })
-    .dyn_style(|s| s.text_size(theme().font_size));
     let all_well = small_text(
         "No current issues detected: every service runs, and the disks have room.",
         || scheme().text,
@@ -255,7 +246,7 @@ fn panel() -> Div {
             .flex_col()
             .gap(8.0_f32)
             .p(10.0_f32)
-            .child(title)
+            .child(section_title("Action Center"))
             .child(all_well)
             .child(list),
     )

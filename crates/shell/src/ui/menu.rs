@@ -388,13 +388,16 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
         .dyn_style(move |s| {
             let t = theme();
             let c = scheme();
-            let s = s.opacity(if enabled { 1.0 } else { DISABLED_OPACITY });
+            let s = s.opacity(if enabled || heading {
+                1.0
+            } else {
+                DISABLED_OPACITY
+            });
             if heading {
                 s.font_family(heading_font())
-                    .text_size(t.font_size_small)
-                    .font_weight(FontWeight::BOLD)
-                    .letter_spacing(t.heading_spacing)
-                    .text_color(c.menu_heading)
+                    .text_size(t.font_size + 1.0)
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c.text)
             } else {
                 let s = s
                     .font_family(font())
@@ -407,13 +410,7 @@ fn line_row(state: MenuState, i: usize, line: &MenuLine, gutter: bool, choosable
                 }
             }
         })
-        .child(text(move || {
-            if heading && theme().heading_caps {
-                words.to_uppercase()
-            } else {
-                words.clone()
-            }
-        }));
+        .child(text(words));
     let row = div()
         .relative()
         .flex_none()
@@ -520,7 +517,7 @@ fn description(
         .dyn_style(move |s| {
             let t = (style.theme)();
             let muted = (style.scheme)().text_muted;
-            let s = s.font_family(row_font(t, false));
+            let s = s.font_family(row_font(t));
             if let Some((_, description)) = selected_text.get() {
                 s.ml(DESCRIPTION_GAP + 4.0)
                     .text_size(t.font_size - 1.0)
@@ -597,7 +594,7 @@ fn pin_button(
 pub struct RowLook {
     /// Pinned programs and "All Programs" are set in bold, as on Windows.
     pub bold: bool,
-    /// A section title: smaller, in `menu_heading`, not lit under the pointer.
+    /// A section title ignores pointer hover.
     pub heading: bool,
     /// The program has a jump list: an arrow at the end.
     pub arrow: bool,
@@ -687,16 +684,8 @@ impl Default for MenuRowStyle {
     }
 }
 
-fn row_font(t: Theme, heading: bool) -> FontFamily {
-    let names = if heading {
-        format!(
-            "{}, {}, {}",
-            t.heading_family, t.font_family, t.font_fallback
-        )
-    } else {
-        format!("{}, {}", t.font_family, t.font_fallback)
-    };
-    FontFamily(names.into())
+fn row_font(t: Theme) -> FontFamily {
+    FontFamily(format!("{}, {}", t.font_family, t.font_fallback).into())
 }
 
 /// A row with an icon and label, lit under the pointer or while `selected` says so.
@@ -757,7 +746,9 @@ pub(crate) fn menu_row_with(
         .dyn_style(move |s| {
             let t = (style.theme)();
             let c = (style.scheme)();
-            let s = if bold || heading {
+            let s = if heading {
+                s.font_weight(FontWeight::SEMIBOLD)
+            } else if bold {
                 s.font_weight(FontWeight::BOLD)
             } else if selected_text.get().is_some() {
                 s.font_weight(FontWeight::SEMIBOLD)
@@ -765,12 +756,11 @@ pub(crate) fn menu_row_with(
                 s
             };
             if heading {
-                s.font_family(row_font(t, true))
-                    .text_size(t.font_size_small)
-                    .letter_spacing(t.heading_spacing)
-                    .text_color(c.menu_heading)
+                s.font_family(heading_font())
+                    .text_size(t.font_size + 1.0)
+                    .text_color(c.text)
             } else {
-                s.font_family(row_font(t, false))
+                s.font_family(row_font(t))
                     .text_size(t.font_size)
                     .text_color(name_color(if places { c.places_text } else { c.text }))
             }
@@ -780,12 +770,7 @@ pub(crate) fn menu_row_with(
             if !marks.is_empty() {
                 return rich_text(marked_spans(&now, &marks, match_text.get())).into_view();
             }
-            text(if heading && (style.theme)().heading_caps {
-                now.to_uppercase()
-            } else {
-                now
-            })
-            .into_view()
+            text(now).into_view()
         }))
         .children(arrow_after.map(|d| glyph::arrow(d, ARROW_SIZE)));
     // The name keeps its width: only a name wider than the row alone is clipped.

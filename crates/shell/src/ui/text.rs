@@ -22,39 +22,16 @@ pub fn label_text(label: impl IntoTextSource) -> Text {
 
 /// A section heading in the menu palette.
 pub fn section_title(label: impl IntoTextSource) -> Div {
-    section_title_with(label, || scheme().menu_heading)
-}
-
-/// Align section headings with their content in every theme.
-pub fn section_title_with(label: impl IntoTextSource, color: impl Fn() -> Color + 'static) -> Div {
-    let label = text_fn(label);
     div()
         .flex()
         .flex_row()
         .items_center()
         .select_none()
-        .dyn_style(move |s| {
-            let t = theme();
-            s.font_family(heading_font())
-                .text_size(t.font_size_small)
-                .letter_spacing(t.heading_spacing)
-                .text_color(color())
-        })
-        .child(
-            div()
-                .flex_1()
-                .min_w(0.0)
-                .overflow_clip()
-                .whitespace_nowrap()
-                .child(text(move || {
-                    let words = label();
-                    if theme().heading_caps {
-                        words.to_uppercase()
-                    } else {
-                        words
-                    }
-                })),
-        )
+        .font_family(heading_font())
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(16.0_f32)
+        .dyn_style(|s| s.text_color(scheme().text))
+        .child(text(label))
 }
 
 /// White text with the soft dark shadow Windows 7 puts under the text of the log-on screen, so

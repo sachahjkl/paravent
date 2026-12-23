@@ -132,9 +132,6 @@ pub struct Theme {
     pub font_size: f32,
     pub font_size_small: f32,
     pub clock_family: &'static str,
-    pub heading_family: &'static str,
-    pub heading_caps: bool,
-    pub heading_spacing: f32,
     pub fade: f32,
     pub menu_fade: f32,
     pub hover_in: f32,
@@ -256,9 +253,6 @@ pub const AERO: Theme = Theme {
     font_size: 12.0,
     font_size_small: 11.0,
     clock_family: "Inter",
-    heading_family: "Inter",
-    heading_caps: false,
-    heading_spacing: 0.0,
     fade: 90.0,
     menu_fade: 120.0,
     hover_in: 120.0,
@@ -365,7 +359,7 @@ pub const MODUS: Theme = Theme {
     menu_outline: rgba(0x03060aff),
     menu_divider: rgba(0x2f4b6626),
     text_on_glass: rgb(0xeef5fd),
-    text_muted: rgb(0x7d8a98),
+    text_muted: rgb(0xaab8c7),
     text_on_menu: rgb(0xdbe6f2),
     menu_heading: rgb(0x7fb2ea),
     calendar_link: rgb(0x7fb2ea),
@@ -380,9 +374,6 @@ pub const MODUS: Theme = Theme {
     font_size: 12.0,
     font_size_small: 11.0,
     clock_family: "JetBrainsMono NF",
-    heading_family: "JetBrainsMono NF",
-    heading_caps: true,
-    heading_spacing: 1.2,
     fade: 90.0,
     menu_fade: 120.0,
     hover_in: 120.0,
@@ -564,6 +555,8 @@ pub const AERO_DARK: Scheme = Scheme {
     link2: rgb(0x7fbfff),
 };
 
+pub const MODUS_ACCENT_DEFAULT: Color = rgb(0x3f7fcd);
+
 pub const MODUS_SCHEME: Scheme = Scheme {
     popup_top: rgba(0x18212bfa),
     popup_bottom: rgba(0x131a22fa),
@@ -584,13 +577,13 @@ pub const MODUS_SCHEME: Scheme = Scheme {
     text: rgb(0xdbe6f2),
     danger_text: rgb(0xff9a99),
     danger_selection: rgb(0x47262f),
-    text_muted: rgb(0x7d8a98),
+    text_muted: MODUS.text_muted,
     placeholder: rgb(0x5d6b79),
     selection: rgba(0x3f7fcd59),
     selection_border: rgba(0x3f7fcdcc),
     field: rgb(0x0d131a),
     field_border: rgb(0x2b3744),
-    field_focus: rgb(0x3f7fcd),
+    field_focus: MODUS_ACCENT_DEFAULT,
     button_top: rgb(0x2a3644),
     button_bottom: rgb(0x1e2833),
     button_hot_top: rgb(0x344354),
@@ -647,3 +640,92 @@ pub const I3_SCHEME: Scheme = Scheme {
     link2: rgb(0x9cc8eb),
     ..MODUS_SCHEME
 };
+
+impl Theme {
+    pub fn with_modus_accent(accent: Color) -> Self {
+        Self {
+            task_active: modus_selection(accent),
+            task_front_mark: modus_selection_mark(accent),
+            ..MODUS
+        }
+    }
+}
+
+impl Scheme {
+    pub fn with_modus_accent(accent: Color) -> Self {
+        let mark = modus_selection_mark(accent);
+        Self {
+            selection: modus_selection(accent),
+            selection_border: mark.with_alpha(0.85),
+            field_focus: mark,
+            ..MODUS_SCHEME
+        }
+    }
+}
+
+fn modus_selection(accent: Color) -> Color {
+    let fill = rgb(0x141b24).mix(accent, 0.64);
+    let channels = [fill.r, fill.g, fill.b].map(linear);
+    let brightness = luminance(channels);
+    // Scale linear RGB together to retain the chosen hue when the fill is too bright.
+    const MAX_LUMINANCE: f32 = 0.035;
+    if brightness <= MAX_LUMINANCE {
+        return fill;
+    }
+    let scale = MAX_LUMINANCE / brightness;
+    let [red, green, blue] = channels.map(|channel| srgb(channel * scale));
+    Color::new(red, green, blue, 1.0)
+}
+
+fn modus_selection_mark(accent: Color) -> Color {
+    accent.mix(Color::WHITE, 0.42)
+}
+
+fn linear(channel: f32) -> f32 {
+    if channel <= 0.04045 {
+        channel / 12.92
+    } else {
+        ((channel + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn srgb(channel: f32) -> f32 {
+    if channel <= 0.0031308 {
+        channel * 12.92
+    } else {
+        1.055 * channel.powf(1.0 / 2.4) - 0.055
+    }
+}
+
+fn luminance([red, green, blue]: [f32; 3]) -> f32 {
+    0.2126 * red + 0.7152 * green + 0.0722 * blue
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn contrast(text: Color, fill: Color) -> f32 {
+        let brightness = |color: Color| luminance([color.r, color.g, color.b].map(linear));
+        (brightness(text) + 0.05) / (brightness(fill) + 0.05)
+    }
+
+    #[test]
+    fn modus_selection_keeps_label_contrast_with_light_and_dark_accents() {
+        for accent in [0x000000, 0xffffff, 0x0000ff, 0xffff00] {
+            let scheme = Scheme::with_modus_accent(rgb(accent));
+            assert!(contrast(scheme.text, scheme.selection) >= 4.5);
+            assert!(contrast(scheme.link, scheme.selection) >= 4.5);
+            assert!(contrast(scheme.text_muted, scheme.selection) >= 4.5);
+        }
+    }
+
+    #[test]
+    fn modus_selection_fill_retains_blue_and_violet() {
+        let blue = modus_selection(MODUS_ACCENT_DEFAULT);
+        assert!(blue.b - blue.r > 0.18);
+        let violet = modus_selection(rgb(0x8252ac));
+        assert!(violet.r - violet.g > 0.07);
+        assert!(violet.b - violet.r > 0.09);
+    }
+}

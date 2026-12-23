@@ -119,6 +119,11 @@ pub fn reset_choices() {
     change(|s| s.choices = Choices::default());
 }
 
+pub fn set_modus_accent(value: &str) {
+    let accent = super::TilingColors::parse_color(value).unwrap_or_default();
+    change(|s| s.modus_accent = accent);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

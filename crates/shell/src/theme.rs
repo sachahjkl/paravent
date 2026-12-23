@@ -23,6 +23,11 @@ pub fn theme() -> Theme {
 
 fn part_theme(part: Part) -> Theme {
     match resolved(part) {
+        Look::I3 if part == Part::Controls => Theme {
+            font_family: MODUS.font_family,
+            font_fallback: MODUS.font_fallback,
+            ..I3
+        },
         Look::I3 if part == Part::Launcher => Theme {
             font_size: 14.0,
             font_size_small: 13.0,
@@ -30,7 +35,7 @@ fn part_theme(part: Part) -> Theme {
         },
         Look::I3 => I3,
         Look::Aero => AERO,
-        Look::Modus => MODUS,
+        Look::Modus => modus_accent().map_or(MODUS, Theme::with_modus_accent),
     }
 }
 
@@ -48,10 +53,14 @@ fn part_scheme(part: Part) -> Scheme {
             ..I3_SCHEME
         },
         Look::I3 => I3_SCHEME,
-        Look::Modus => MODUS_SCHEME,
+        Look::Modus => modus_accent().map_or(MODUS_SCHEME, Scheme::with_modus_accent),
         Look::Aero if dark() => AERO_DARK,
         Look::Aero => AERO_LIGHT,
     }
+}
+
+fn modus_accent() -> Option<Color> {
+    settings().with(|s| parse_hex(&s.modus_accent))
 }
 
 pub fn bar_theme() -> Theme {

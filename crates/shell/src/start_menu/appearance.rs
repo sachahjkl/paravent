@@ -66,8 +66,6 @@ pub(super) mod launcher {
                 menu_row_height: 32.0,
                 menu_row_height_small: 30.0,
                 menu_padding: 0.0,
-                heading_caps: false,
-                heading_spacing: 0.0,
                 ..t
             }
         } else {
@@ -101,8 +99,6 @@ pub(super) mod start {
                 menu_padding: 4.0,
                 menu_tile_size: 38.0,
                 menu_glass_border: 4.0,
-                heading_caps: false,
-                heading_spacing: 0.0,
                 ..t
             }
         } else {

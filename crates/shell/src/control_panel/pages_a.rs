@@ -10,7 +10,7 @@ use crate::settings::appearance::{Look, Part, resolved};
 use crate::settings::{
     Settings, TILING_GAP_DEFAULT, TILING_GAP_MAX, TilingColors, change, set_tiling, settings,
 };
-use crate::sun::{SunDay, choose_mode};
+use crate::sun::SunDay;
 use crate::taskbar::{set_tray_visible, tray_items, tray_visible};
 use crate::theme::{corner, field_radius, parse_hex, scheme, theme};
 use crate::ui::{
@@ -858,12 +858,6 @@ pub(super) fn field(value: Signal<String>, width: f32) -> (Div, TextInput) {
 
 // ----- light, dark and glass -------------------------------------------------------------------
 
-/// The small window each light or dark choice shows: its outline, its caption's gradient, its
-/// page and its lines of text, light then dark.
-const PREVIEW_OUTLINE: Color = rgb(0x5d7489);
-const PREVIEW_CAPTION: [Color; 2] = [rgb(0xa6c8e6), rgb(0x6f9cc4)];
-const PREVIEW_PAGE: [Color; 2] = [rgb(0xffffff), rgb(0x1e262e)];
-const PREVIEW_LINES: [Color; 2] = [rgb(0xc3d3e0), rgb(0x5d7489)];
 /// A warning that the choice reaches no program.
 const ERROR_TEXT: Color = rgb(0xc42b1c);
 /// The taskbar's glass under each colour swatch, as the swatches of Windows 7 show it.
@@ -941,14 +935,9 @@ fn system_scheme_available() -> bool {
     })
 }
 
-fn color_scheme_controls() -> Div {
-    group("System color scheme")
-        .child(
-            flow(8.0)
-                .child(scheme_choice("light", "Light"))
-                .child(scheme_choice("dark", "Dark"))
-                .child(scheme_choice("sun", "Follow the sun")),
-        )
+fn color_scheme_notes() -> Div {
+    div()
+        .self_stretch()
         .child(show(
             || settings().with(|s| s.color_scheme_mode == "sun"),
             || super::note_text(sun_note).self_stretch(),
@@ -967,29 +956,47 @@ fn color_scheme_controls() -> Div {
 
 /// Presets, component styles and settings for specific looks.
 pub fn appearance_page() -> Div {
+    use super::appearance::{component_styles, modus_accent, presets, scheme_switch};
+    use crate::settings::appearance::preset;
+
     page(18.0)
-        .child(page_title("appearance"))
-        .child(super::appearance::presets())
-        .child(super::appearance::individual_styles())
-        .child(color_scheme_controls())
+        .self_stretch()
+        .max_w(720.0)
+        .child(
+            flow(8.0)
+                .justify_between()
+                .child(page_title("appearance"))
+                .child(scheme_switch()),
+        )
+        .child(show(
+            || settings().with(|s| s.color_scheme_mode == "sun") || !system_scheme_available(),
+            color_scheme_notes,
+        ))
+        .child(presets())
+        .child(show(|| preset() == Look::Modus, modus_accent))
         .child(show(
             || {
-                uses_aero(&[
-                    Part::Frames,
-                    Part::Bar,
-                    Part::Start,
-                    Part::Launcher,
-                    Part::Controls,
-                ])
+                preset() == Look::Aero
+                    || uses_aero(&[
+                        Part::Frames,
+                        Part::Bar,
+                        Part::Start,
+                        Part::Launcher,
+                        Part::Controls,
+                    ])
             },
             || {
                 group("Aero").child(aero_corners()).child(show(
-                    || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
+                    || preset() == Look::Aero || uses_aero(&[Part::Frames, Part::Bar, Part::Start]),
                     aero_glass,
                 ))
             },
         ))
-        .child(i3_palette())
+        .child(component_styles())
+        .child(show(
+            || preset() == Look::I3 || resolved(Part::Frames) == Look::I3,
+            i3_palette,
+        ))
 }
 
 fn uses_aero(parts: &[Part]) -> bool {
@@ -1020,7 +1027,10 @@ fn aero_glass() -> Div {
         )
         .child(wide_note("More blur increases graphics load."))
         .child(show(
-            || uses_aero(&[Part::Bar, Part::Start]),
+            || {
+                crate::settings::appearance::preset() == Look::Aero
+                    || uses_aero(&[Part::Bar, Part::Start])
+            },
             aero_glass_tint,
         ))
 }
@@ -1028,7 +1038,17 @@ fn aero_glass() -> Div {
 fn aero_glass_tint() -> Div {
     page(8.0)
         .self_stretch()
-        .child(label_text("Taskbar and Start menu tint"))
+        .child(
+            flow(8.0)
+                .justify_between()
+                .child(label_text("Taskbar and Start menu tint"))
+                .child(cp_link("Restore default", false, || {
+                    change(|s| {
+                        s.glass_color.clear();
+                        s.glass_color_strength = Settings::default().glass_color_strength;
+                    })
+                })),
+        )
         .child(
             flow(8.0).children(
                 GLASS_COLOURS
@@ -1079,67 +1099,6 @@ fn sun_note() -> String {
             time(set)
         ),
     }
-}
-
-fn scheme_choice(mode: &'static str, label: &'static str) -> Div {
-    let sun = mode == "sun";
-    let dark = mode == "dark";
-    let preview = div()
-        .relative()
-        .w(94.0)
-        .h(58.0)
-        .overflow_clip()
-        .pointer_events_none()
-        .rounded(3.0_f32)
-        .bg(PREVIEW_PAGE[usize::from(dark)])
-        .child(
-            div()
-                .absolute()
-                .top(0.0)
-                .bottom(0.0)
-                .right(0.0)
-                .w(47.0)
-                .bg(PREVIEW_PAGE[1])
-                .dyn_style(move |s| if sun { s } else { s.hidden() }),
-        )
-        .child(
-            div()
-                .absolute()
-                .top(0.0)
-                .left(0.0)
-                .right(0.0)
-                .h(10.0)
-                .fill(|| {
-                    vertical_gradient(&[(0.0, PREVIEW_CAPTION[0]), (1.0, PREVIEW_CAPTION[1])])
-                }),
-        )
-        .child(
-            div()
-                .absolute()
-                .left(7.0)
-                .top(18.0)
-                .flex()
-                .flex_col()
-                .gap(6.0_f32)
-                .children([64.0, 54.0, 42.0].into_iter().map(move |width| {
-                    div()
-                        .w(width)
-                        .h(4.0)
-                        .rounded(2.0_f32)
-                        .bg(PREVIEW_LINES[usize::from(sun || dark)])
-                })),
-        )
-        .border(1.0_f32)
-        .border_color(PREVIEW_OUTLINE);
-    super::appearance::preview_choice(
-        Binding::new(
-            || settings().with(|s| s.color_scheme_mode.clone()),
-            |mode: String| choose_mode(&mode),
-        ),
-        mode.to_owned(),
-        label,
-        preview,
-    )
 }
 
 /// A colour of the glass: the colour over the taskbar's glass. A click chooses it.

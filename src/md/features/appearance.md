@@ -3,7 +3,24 @@
 The same workspace can contain floating windows and tiles. Styling must
 not move a window between them, change its shortcuts or discard its slot.
 Keep one appearance page. Start with complete Aero, Modus and i3 presets.
-Choosing one clears the overrides. Show the effective choices below.
+Choosing one clears the overrides. Keep the light and dark scheme choice
+beside the page title. Show the three previews together, then colors and
+the six component choices. Show the preset's colors even when Tiling
+overrides the frames. Keep manual color choices across preset changes.
+The Modus accent changes selections in the shell. Keep window title bars
+independent of the page typography and accent. Retain the existing Aero
+glass tint and detailed i3 frame colors.
+
+Pair each scheme name with a monochrome symbol so the three choices
+remain distinct at small sizes. Keep the true accent in the middle of
+each swatch. Light and shade at the edges give the control depth. A
+spectrum distinguishes custom input from the preset colors. A check
+mark identifies the selected color independently of hue.
+
+Use the same Inter hierarchy in Control Panel and tray menus. Sentence
+case and weight distinguish section titles from values. Reserve the accent
+for actions and selection. Use space between groups instead of rules.
+In Network, lead with the connection and put Wi-Fi actions beside Wi-Fi.
 
 Resolve each part separately: frames, taskbar, Start menu, launcher,
 shell controls and application theme. A component can follow the preset
