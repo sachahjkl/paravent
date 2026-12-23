@@ -15,7 +15,7 @@ use crate::paths::asset;
 use crate::settings::settings;
 use crate::theme::{Align, bar_is_i3, bar_theme, corner, item_radius, scheme, theme};
 use crate::ui::glyph::{self, Direction};
-use crate::ui::{MenuLine, bar_menu_options, font, popup_frame, popup_menu};
+use crate::ui::{MenuLine, bar_menu_options, font, popup_menu};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::Cell;
@@ -379,7 +379,7 @@ pub(crate) fn month_view(show_clocks: bool) -> Div {
             .children((!list.is_empty()).then(divider))
             .children(list.into_iter().map(world_clock_row).collect::<Vec<_>>())
     });
-    popup_frame().w(CELL * 7.0 + MARGIN * 2.0).child(
+    super::tray_frame().w(CELL * 7.0 + MARGIN * 2.0).child(
         div()
             .flex()
             .flex_col()

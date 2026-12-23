@@ -15,8 +15,8 @@ use super::{
 use crate::paths::{asset, state_dir};
 use crate::theme::{Align, item_radius, scheme, theme};
 use crate::ui::{
-    MenuLine, bar_menu_options, cp_check, font, popup_frame, popup_menu, section_title, shell_icon,
-    themed_scroll, vertical_gradient,
+    MenuLine, bar_menu_options, cp_check, font, popup_menu, shell_icon, themed_scroll,
+    vertical_gradient,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -751,16 +751,7 @@ pub fn icon(output_name: &str) -> Div {
         }));
     bar_cell(icon_width, 2.0, active)
         .node_ref(anchor)
-        .child(bar_picture(
-            || {
-                asset(if do_not_disturb() {
-                    "bell-off.svg"
-                } else {
-                    "bell.svg"
-                })
-            },
-            2.0,
-        ))
+        .child(bar_picture(bell_icon, 2.0))
         .child(count)
         .on_click(move |_| super::toggle(&opener, Panel::Notifications))
         .on_aux_click(move |e| match e.button {
@@ -800,9 +791,15 @@ pub fn icon(output_name: &str) -> Div {
         ))
 }
 
-/// The notification panel: the notifications, newest first, each with its program's icon, its
-/// title, its text and when it came. A cross removes one, Clear all removes them all, and the
-/// check box at the bottom is Hokum's Do not disturb.
+fn bell_icon() -> std::path::PathBuf {
+    asset(if do_not_disturb() {
+        "bell-off.svg"
+    } else {
+        "bell.svg"
+    })
+}
+
+/// The panel shows the newest notifications first. Hokum controls Do not disturb.
 fn panel() -> Div {
     let h = history();
     untrack(mark_read);
@@ -817,7 +814,7 @@ fn panel() -> Div {
         .h(22.0)
         .mx(10.0)
         .mt(8.0)
-        .child(section_title("Notifications"))
+        .child(super::tray_heading(bell_icon, "Notifications"))
         .child(panel_link("Clear all", true, clear).dyn_style(move |s| {
             if h.entries.with(Vec::is_empty) {
                 s.hidden()
@@ -846,7 +843,7 @@ fn panel() -> Div {
             }
         })
         .child(body_text("No new notifications.", || scheme().text_muted));
-    popup_frame()
+    super::tray_frame()
         .w(340.0)
         .on_resized(move |_, height| {
             if height > held.get_untracked() {

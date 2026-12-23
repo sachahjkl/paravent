@@ -145,7 +145,16 @@ fn mode_button(output: &str) -> Div {
             .expanded(is_open(&access_output, Panel::Tiling))
     })
     .on_click(move |_| toggle(&click_output, Panel::Tiling))
-    .child(dyn_view(|| layout_icon(layout_mode())))
+    .child(super::bar_picture(
+        || {
+            crate::paths::asset(if layout_mode() {
+                "layout-tiles.svg"
+            } else {
+                "layout-desktop.svg"
+            })
+        },
+        0.0,
+    ))
     .child(popup_menu(
         move || is_open(&menu_output, Panel::Tiling),
         || close(Panel::Tiling),
@@ -157,28 +166,6 @@ fn mode_button(output: &str) -> Div {
 
 fn mode_name() -> &'static str {
     if layout_mode() { "Tiling" } else { "Desktop" }
-}
-
-fn layout_icon(tiling: bool) -> Svg {
-    let path = if tiling {
-        "M1.5 2.5 H14.5 V13.5 H1.5 Z M8.5 2.5 V13.5 M8.5 8 H14.5"
-    } else {
-        "M1.5 5.5 V1.5 H10.5 V4.5 M4.5 11.5 H1.5 V5.5 H4.5 M4.5 4.5 H14.5 V14.5 H4.5 Z M4.5 8 H14.5"
-    };
-    svg()
-        .view_box(0.0, 0.0, 16.0, 16.0)
-        .flex_none()
-        .dyn_style(|s| {
-            let t = bar_theme();
-            s.size(t.tray_icon_size).text_color(t.text_on_glass)
-        })
-        .child(
-            svg::path(path)
-                .fill_none()
-                .stroke(SvgPaint::CurrentColor)
-                .stroke_width(1.0_f32)
-                .line_join(LineJoin::Round),
-        )
 }
 
 fn menu_lines(output: &str) -> Vec<MenuLine> {

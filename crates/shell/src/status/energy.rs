@@ -1,7 +1,7 @@
 use super::*;
 use crate::paths::asset;
 use crate::settings::settings as shell_settings;
-use crate::ui::{cp_button, popup_frame, section_title};
+use crate::ui::{cp_button, section_title, vertical_gradient};
 
 #[derive(Clone, Copy, PartialEq)]
 struct Charge {
@@ -42,6 +42,16 @@ impl Charge {
     fn percentage_label(self) -> String {
         format!("{:.0}%", self.percentage)
     }
+
+    fn level_tone(self) -> StatusTone {
+        if self.percentage <= 10.0 {
+            StatusTone::Bad
+        } else if self.percentage <= 25.0 {
+            StatusTone::Degraded
+        } else {
+            StatusTone::Good
+        }
+    }
 }
 
 fn charge() -> Option<Charge> {
@@ -65,13 +75,11 @@ fn compact_charge(charge: Charge, show_percentage: bool) -> (String, StatusTone)
     let (label, tone) = match charge.status {
         ChargeStatus::Charging => ("Charging", StatusTone::Good),
         ChargeStatus::PluggedIn => ("Plugged in", StatusTone::Neutral),
-        ChargeStatus::OnBattery if charge.percentage <= 10.0 => {
-            ("Battery critical", StatusTone::Bad)
-        }
-        ChargeStatus::OnBattery if charge.percentage <= 25.0 => {
-            ("Low battery", StatusTone::Degraded)
-        }
-        ChargeStatus::OnBattery => ("Battery", StatusTone::Neutral),
+        ChargeStatus::OnBattery => match charge.level_tone() {
+            StatusTone::Bad => ("Battery critical", StatusTone::Bad),
+            StatusTone::Degraded => ("Low battery", StatusTone::Degraded),
+            _ => ("Battery", StatusTone::Neutral),
+        },
     };
     let text = if show_percentage {
         format!("{label}: {}", charge.percentage_label())
@@ -81,12 +89,7 @@ fn compact_charge(charge: Charge, show_percentage: bool) -> (String, StatusTone)
     (text, tone)
 }
 
-fn gauge(
-    charge: Memo<Option<Charge>>,
-    width: f32,
-    height: f32,
-    ink: impl Fn() -> Color + Copy + 'static,
-) -> Div {
+fn gauge(charge: Memo<Option<Charge>>, width: f32, height: f32, panel: bool) -> Div {
     div()
         .flex()
         .items_center()
@@ -101,20 +104,39 @@ fn gauge(
                 .w(width)
                 .h(height)
                 .border(1.0_f32)
-                .dyn_style(move |s| {
-                    s.rounded(corner(2.0))
-                        .border_color(ink())
-                        .bg(ink().with_alpha(0.15))
+                .rounded(3.0_f32)
+                .border_color(rgb(0x182535))
+                .fill(|| {
+                    vertical_gradient(&[
+                        (0.0, rgb(0xe4eff7)),
+                        (0.48, rgb(0x91a6b8)),
+                        (1.0, rgb(0x536e87)),
+                    ])
                 })
+                .child(
+                    div()
+                        .absolute()
+                        .left(1.0)
+                        .right(1.0)
+                        .top(1.0)
+                        .bottom(1.0)
+                        .rounded(1.0_f32)
+                        .fill(|| vertical_gradient(&[(0.0, rgb(0x142232)), (1.0, rgb(0x354e60))])),
+                )
                 .child(
                     div()
                         .absolute()
                         .left(1.0)
                         .top(1.0)
                         .bottom(1.0)
+                        .rounded(1.0_f32)
                         .dyn_style(move |s| {
                             let fraction = charge.get().map_or(0.0, |c| c.percentage / 100.0);
-                            s.w((width - 4.0) * fraction as f32).bg(ink())
+                            s.w((width - 4.0) * fraction as f32)
+                        })
+                        .fill(move || {
+                            let tone = charge.get().map_or(StatusTone::Neutral, Charge::level_tone);
+                            indicator_fill(if panel { tone.panel_ink() } else { tone.ink() })
                         }),
                 )
                 .child(show(
@@ -136,11 +158,17 @@ fn gauge(
                                     .stroke_width(1.2_f32)
                                     .line_join(LineJoin::Round),
                             )
-                            .text_color(rgb(0xffde76))
+                            .text_color(rgb(0xffe9a1))
                     },
                 )),
         )
-        .child(div().w(2.0).h(5.0).dyn_style(move |s| s.bg(ink())))
+        .child(
+            div()
+                .w(2.0)
+                .h(5.0)
+                .rounded(1.0_f32)
+                .fill(|| indicator_fill(rgb(0x9caebe))),
+        )
 }
 
 pub(super) fn icon(output: &str) -> Div {
@@ -158,7 +186,7 @@ pub(super) fn icon(output: &str) -> Div {
         .dyn_style(move |s| if enabled.get() { s } else { s.hidden() })
         .child(show(
             move || charge.get().is_none(),
-            || bar_picture(|| asset("power-white.svg"), 3.0),
+            || bar_picture(|| asset("power-tray.svg"), 3.0),
         ))
         .child(show(
             move || bar_is_i3() && charge.get().is_some(),
@@ -181,7 +209,7 @@ pub(super) fn icon(output: &str) -> Div {
                     .gap(4.0_f32)
                     .px(4.0_f32)
                     .pointer_events_none()
-                    .child(gauge(charge, 24.0, 12.0, ink))
+                    .child(gauge(charge, 24.0, 12.0, false))
                     .child(show(
                         move || show_percentage.get(),
                         move || {
@@ -264,7 +292,7 @@ fn profiles() -> Div {
 }
 
 fn panel(charge: Memo<Option<Charge>>) -> Div {
-    popup_frame()
+    tray_frame()
         .w(274.0)
         .child(
             div()
@@ -285,7 +313,7 @@ fn panel(charge: Memo<Option<Charge>>) -> Div {
                                     .flex()
                                     .items_center()
                                     .gap(8.0_f32)
-                                    .child(gauge(charge, 34.0, 15.0, || scheme().text))
+                                    .child(gauge(charge, 34.0, 15.0, true))
                                     .child(body_text(
                                         move || summary(charge.get()),
                                         || scheme().text,

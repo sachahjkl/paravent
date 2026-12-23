@@ -1,6 +1,6 @@
 //! USB disks use the kernel disk sequence as well as a reusable /dev name.
 use super::*;
-use crate::ui::{cp_button, desktop_icon, popup_frame, section_title, themed_scroll};
+use crate::ui::{cp_button, desktop_icon, section_title, themed_scroll};
 use serde_json::Value;
 use std::process::Command;
 use std::sync::{
@@ -20,6 +20,7 @@ struct Action {
 struct Row {
     label: String,
     info: String,
+    tone: StatusTone,
     action: Option<Action>,
 }
 
@@ -64,6 +65,7 @@ fn rows(tree: &Value) -> Vec<Row> {
             path: path.into(),
             verb,
         };
+        let can_eject = !busy(disk);
         list.push(Row {
             label: disk["model"].as_str().unwrap_or(name).into(),
             info: format!(
@@ -71,7 +73,12 @@ fn rows(tree: &Value) -> Vec<Row> {
                 name,
                 capacity(disk["size"].as_u64().unwrap_or(0))
             ),
-            action: (!busy(disk)).then(|| action("power-off", name)),
+            tone: if can_eject {
+                StatusTone::Info
+            } else {
+                StatusTone::Neutral
+            },
+            action: can_eject.then(|| action("power-off", name)),
         });
         for part in std::iter::once(disk).chain(children(disk)) {
             let Some(fs) = part["fstype"].as_str() else {
@@ -104,6 +111,11 @@ fn rows(tree: &Value) -> Vec<Row> {
             list.push(Row {
                 label: part["label"].as_str().unwrap_or(path).into(),
                 info,
+                tone: if location.is_some() {
+                    StatusTone::Good
+                } else {
+                    StatusTone::Neutral
+                },
                 action: allowed.then(|| {
                     action(
                         if location.is_some() {
@@ -221,22 +233,39 @@ fn settings() {
 pub(super) fn icon(output: &str) -> Div {
     let name = output.to_owned();
     let active = memo(move || is_open(&name, Panel::Drives));
+    let present = memo(|| PRESENT.with(|p| p.get().is_some_and(|p| p.get())));
     let opener = output.to_owned();
     let cell = bar_cell(icon_width, 2.0, move || active.get())
         .dyn_style(move |s| {
-            if active.get() || PRESENT.with(|p| p.get().is_some_and(|p| p.get())) {
+            if active.get() || present.get() {
                 s
             } else {
                 s.hidden()
             }
         })
-        .child(dyn_view(|| {
+        .child(dyn_view(move || {
             let size = if crate::theme::bar_is_i3() {
                 crate::theme::bar_theme().tray_icon_size
             } else {
                 16.0
             };
-            untrack(|| desktop_icon("computer", size))
+            div()
+                .relative()
+                .flex_none()
+                .child(desktop_icon("computer", size))
+                .child(
+                    div()
+                        .absolute()
+                        .right(0.0)
+                        .bottom(0.0)
+                        .size(6.0)
+                        .rounded(3.0_f32)
+                        .border(1.0_f32)
+                        .border_color(rgba(0x152219aa))
+                        .fill(|| indicator_fill(StatusTone::Good.ink()))
+                        .dyn_style(move |s| if present.get() { s } else { s.hidden() })
+                        .pointer_events_none(),
+                )
         }))
         .on_click(move |_| toggle(&opener, Panel::Drives))
         .on_aux_click(|e| {
@@ -250,7 +279,7 @@ pub(super) fn icon(output: &str) -> Div {
 
 fn panel() -> Div {
     let data = signal(Vec::<Row>::new());
-    let message = signal(String::new());
+    let message = signal((String::new(), StatusTone::Neutral));
     let busy = signal(false);
     let owner = Owner::current();
     let run = move |action: Option<Action>| {
@@ -258,7 +287,7 @@ fn panel() -> Div {
             return;
         }
         busy.set(true);
-        message.set("Checking drives…".into());
+        message.set(("Checking drives…".into(), StatusTone::Info));
         crate::background::off_thread_in(
             owner,
             move || {
@@ -267,8 +296,8 @@ fn panel() -> Div {
             },
             move |(result, list)| {
                 let status = match result {
-                    Ok(s) => s.unwrap_or_default(),
-                    Err(e) => e,
+                    Ok(s) => (s.unwrap_or_default(), StatusTone::Good),
+                    Err(e) => (e, StatusTone::Bad),
                 };
                 match list {
                     Ok(list) => {
@@ -277,7 +306,7 @@ fn panel() -> Div {
                     }
                     Err(e) => {
                         data.set(vec![]);
-                        message.set(e);
+                        message.set((e, StatusTone::Bad));
                     }
                 }
                 busy.set(false);
@@ -285,7 +314,7 @@ fn panel() -> Div {
         );
     };
     run(None);
-    popup_frame()
+    tray_frame()
         .w(356.0)
         .child(
             div()
@@ -294,13 +323,17 @@ fn panel() -> Div {
                 .p(12.0_f32)
                 .gap(10.0_f32)
                 .child(section_title("USB drives"))
-                .child(crate::control_panel::note_text(move || message.get()))
+                .child(body_text(
+                    move || message.with(|(label, _)| label.clone()),
+                    move || message.with(|(_, tone)| tone.panel_ink()),
+                ))
                 .child(dyn_view(move || {
                     let mut list = div().flex().flex_col().gap(10.0_f32);
                     if busy.get() {
                         return list;
                     }
                     for item in data.get() {
+                        let tone = item.tone;
                         let mut row = div().flex().flex_row().items_center().gap(8.0_f32).child(
                             div()
                                 .flex_1()
@@ -308,7 +341,7 @@ fn panel() -> Div {
                                 .flex()
                                 .flex_col()
                                 .child(body_text(item.label, || scheme().text))
-                                .child(crate::control_panel::note(item.info)),
+                                .child(body_text(item.info, move || tone.panel_ink())),
                         );
                         if let Some(action) = item.action {
                             let label = match action.verb {

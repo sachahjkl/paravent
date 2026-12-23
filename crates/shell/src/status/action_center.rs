@@ -9,9 +9,7 @@ use super::{
 };
 use crate::paths::asset;
 use crate::theme::{Align, item_radius, scheme, theme};
-use crate::ui::{
-    MenuLine, bar_menu_options, cp_link, dark_look, popup_frame, popup_menu, section_title,
-};
+use crate::ui::{MenuLine, bar_menu_options, cp_link, dark_look, popup_menu};
 use anti_webui::prelude::*;
 use std::cell::Cell;
 use std::time::Duration;
@@ -240,13 +238,16 @@ fn panel() -> Div {
             .gap(8.0_f32)
             .children(issues.get().into_iter().map(issue_card).collect::<Vec<_>>())
     });
-    popup_frame().w(320.0).child(
+    super::tray_frame().w(320.0).child(
         div()
             .flex()
             .flex_col()
             .gap(8.0_f32)
             .p(10.0_f32)
-            .child(section_title("Action Center"))
+            .child(super::tray_heading(
+                || asset("action-center.svg"),
+                "Action Center",
+            ))
             .child(all_well)
             .child(list),
     )

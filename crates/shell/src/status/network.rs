@@ -2,17 +2,18 @@
 //! networks. A network row opens its connection controls.
 
 use super::{
-    ERROR_RED, FOOTER_DARK, FOOTER_LIGHT, Panel, badge, bar_cell, bar_picture, compact_status,
-    icon_width, is_open, lit_row_style, one_line, panel_link, panel_popup, small_text,
+    ERROR_RED, FOOTER_DARK, FOOTER_LIGHT, Panel, StatusTone, badge, bar_cell, compact_status,
+    icon_width, indicator_fill, is_open, lit_row_style, one_line, panel_link, panel_popup,
+    small_text, tray_frame,
 };
 use crate::paths::asset;
 use crate::theme::{
-    Align, away_from_bar, bar_is_i3, corner, field_radius, popup_radius, scheme, theme,
+    Align, away_from_bar, bar_is_i3, bar_theme, corner, field_radius, popup_radius, scheme, theme,
 };
 use crate::ui::glyph;
 use crate::ui::{
-    MenuLine, bar_menu_options, cp_button, dark_look, font, heading_font, ink_asset, popup_frame,
-    popup_menu, section_title, shell_tooltip, themed_scroll,
+    MenuLine, bar_menu_options, cp_button, dark_look, font, heading_font, popup_menu,
+    section_title, shell_tooltip, themed_scroll,
 };
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
@@ -103,14 +104,114 @@ fn open_enterprise(ssid: String) {
     super::close(Panel::Network);
 }
 
-/// The picture of the connection in use: bars for Wi-Fi, a screen for the wire.
-fn glyph(has_wifi: bool) -> String {
-    match primary() {
-        Some(Primary::Wifi { strength, .. }) => format!("network-wifi-{}", bars_of(strength)),
-        Some(Primary::Wired { .. }) => "network-wired".into(),
-        None if !has_wifi => "network-wired".into(),
-        None => "network-wifi-0".into(),
+fn status_ink(tone: StatusTone, on_bar: bool) -> Color {
+    if on_bar { tone.ink() } else { tone.panel_ink() }
+}
+
+#[derive(Clone, Copy)]
+enum SignalLocation {
+    Tray,
+    Summary,
+    Row,
+}
+
+fn wifi_bars(strength: impl Fn() -> u8 + 'static, location: SignalLocation) -> Div {
+    let on_bar = matches!(location, SignalLocation::Tray);
+    let bars = memo(move || bars_of(strength()));
+    let ink = move || match bars.get() {
+        4 => status_ink(StatusTone::Good, on_bar),
+        3 => status_ink(StatusTone::Info, on_bar),
+        2 => status_ink(StatusTone::Degraded, on_bar),
+        1 if on_bar || dark_look() => rgb(0xff9a52),
+        1 => rgb(0xc14a17),
+        _ => status_ink(StatusTone::Neutral, on_bar),
+    };
+    // Rounding percentage offsets separately gives the last gap an extra pixel.
+    let (width, gap, heights): (f32, f32, [f32; 4]) = match location {
+        SignalLocation::Summary => (5.0, 2.0, [6.0, 12.0, 18.0, 24.0]),
+        _ => (3.0, 1.0, [4.0, 7.0, 10.0, 13.0]),
+    };
+    let mut icon = div().flex().flex_row().items_end().gap(gap).h(heights[3]);
+    for (index, height) in heights.into_iter().enumerate() {
+        let lit = move || index < usize::from(bars.get());
+        icon = icon.child(
+            div()
+                .flex_none()
+                .w(width)
+                .h(height)
+                .rounded(0.55_f32)
+                .dyn_style(move |s| {
+                    if lit() {
+                        s
+                    } else {
+                        s.bg(status_ink(StatusTone::Neutral, on_bar).with_alpha(0.32))
+                    }
+                })
+                .fill(move || lit().then(|| indicator_fill(ink()))),
+        );
     }
+    div().flex().items_center().justify_center().child(icon)
+}
+
+fn wired_icon(connected: impl Fn() -> bool + 'static, on_bar: bool) -> Svg {
+    svg()
+        .view_box(0.0, 0.0, 18.0, 18.0)
+        .w_full()
+        .h_full()
+        .dyn_style(move |s| {
+            let ink = if connected() {
+                status_ink(StatusTone::Good, on_bar)
+            } else {
+                status_ink(StatusTone::Neutral, on_bar).with_alpha(0.55)
+            };
+            s.text_color(ink)
+        })
+        .child(
+            svg::rounded_rect(3.5, 2.5, 12.0, 9.0, 1.0)
+                .fill_current()
+                .fill_opacity(0.35_f32)
+                .stroke(SvgPaint::CurrentColor)
+                .stroke_width(1.6_f32),
+        )
+        .child(
+            svg::path("M9.5 11.5 V14 M6 15 H13 M3 15.5 H1.5")
+                .fill_none()
+                .stroke(SvgPaint::CurrentColor)
+                .stroke_width(1.6_f32)
+                .line_cap(LineCap::Round),
+        )
+}
+
+fn connection_icon(current: Memo<Option<Primary>>, on_bar: bool) -> Div {
+    let wifi = memo(move || {
+        current.with(|current| match current {
+            Some(Primary::Wifi { .. }) => true,
+            Some(Primary::Wired { .. }) => false,
+            None => has_wifi(),
+        })
+    });
+    div().relative().flex_none().child(dyn_view(move || {
+        if wifi.get() {
+            wifi_bars(
+                move || {
+                    current.with(|current| match current {
+                        Some(Primary::Wifi { strength, .. }) => *strength,
+                        _ => 0,
+                    })
+                },
+                if on_bar {
+                    SignalLocation::Tray
+                } else {
+                    SignalLocation::Summary
+                },
+            )
+            .w_full()
+            .h_full()
+            .into_view()
+        } else {
+            wired_icon(move || current.with(Option::is_some), on_bar).into_view()
+        }
+    }))
 }
 
 /// The mark on the icon: "error" with no connection, "warning" without the Internet, "" else.
@@ -165,10 +266,12 @@ pub fn icon(output_name: &str) -> Div {
             if bar_is_i3() {
                 compact_status(|| compact_network(primary(), network().connectivity()))
             } else {
-                bar_picture(|| asset(&format!("{}.svg", glyph(has_wifi()))), 2.0).child(badge(
-                    || asset(&format!("network-badge-{}.svg", badge_name())),
-                    || !badge_name().is_empty(),
-                ))
+                connection_icon(memo(primary), true)
+                    .dyn_style(|s| s.size(bar_theme().tray_icon_size + 2.0))
+                    .child(badge(
+                        || asset(&format!("network-badge-{}.svg", badge_name())),
+                        || !badge_name().is_empty(),
+                    ))
             }
         }))
         .on_click(move |_| super::toggle(&opener, Panel::Network))
@@ -288,7 +391,7 @@ fn needs_enterprise_form(ap: &AccessPoint) -> bool {
     ap.security == Security::Enterprise && !ap.known && !ap.active
 }
 
-pub(crate) fn rate_label() -> Signal<String> {
+fn rate_values() -> Signal<Option<(String, String)>> {
     use std::collections::BTreeMap;
     use std::time::Instant;
     type Counters = BTreeMap<String, (u64, u64)>;
@@ -324,7 +427,7 @@ pub(crate) fn rate_label() -> Signal<String> {
             format!("{rate:.0} KiB/s")
         }
     }
-    let label = signal(String::new());
+    let values = signal(None);
     let previous = std::rc::Rc::new(std::cell::RefCell::new(None::<(Instant, Counters)>));
     let busy = signal(false);
     let update = move || {
@@ -334,7 +437,7 @@ pub(crate) fn rate_label() -> Signal<String> {
         busy.set(true);
         let previous = previous.clone();
         crate::background::off_thread(sample, move |(now, current)| {
-            if !label.is_alive() {
+            if !values.is_alive() {
                 return;
             }
             if let Some((then, old)) = previous.borrow().as_ref() {
@@ -347,11 +450,7 @@ pub(crate) fn rate_label() -> Signal<String> {
                         up += tx.saturating_sub(*b);
                     }
                 }
-                label.set_if_changed(format!(
-                    "↓ {}     ↑ {}",
-                    speed(down, elapsed),
-                    speed(up, elapsed)
-                ));
+                values.set_if_changed(Some((speed(down, elapsed), speed(up, elapsed))));
             }
             *previous.borrow_mut() = Some((now, current));
             busy.set(false);
@@ -359,15 +458,52 @@ pub(crate) fn rate_label() -> Signal<String> {
     };
     update();
     super::every(std::time::Duration::from_secs(1), update);
-    label
+    values
+}
+
+pub(crate) fn rate_label() -> Memo<String> {
+    let values = rate_values();
+    memo(move || {
+        values.with(|values| {
+            values
+                .as_ref()
+                .map_or_else(String::new, |(down, up)| format!("↓ {down}     ↑ {up}"))
+        })
+    })
 }
 
 fn rates() -> Div {
-    let label = rate_label();
+    let values = rate_values();
+    let rate = move |upload: bool, arrow, tone: StatusTone| {
+        div()
+            .flex()
+            .flex_row()
+            .gap(4.0_f32)
+            .child(text(arrow).dyn_style(move |s| s.text_color(tone.panel_ink())))
+            .child(text(move || {
+                values.with(|values| {
+                    values.as_ref().map_or_else(String::new, |(down, up)| {
+                        if upload { up.clone() } else { down.clone() }
+                    })
+                })
+            }))
+    };
     div().h(18.0).child(
-        text(move || label.get())
+        div()
+            .flex()
+            .flex_row()
+            .gap(16.0_f32)
             .text_size(13.0_f32)
-            .dyn_style(|s| s.text_color(scheme().text_muted)),
+            .dyn_style(move |s| {
+                let s = s.text_color(scheme().text_muted);
+                if values.with(Option::is_some) {
+                    s
+                } else {
+                    s.hidden()
+                }
+            })
+            .child(rate(false, "↓", StatusTone::Info))
+            .child(rate(true, "↑", StatusTone::Good)),
     )
 }
 
@@ -378,19 +514,7 @@ fn connection_summary() -> Div {
         .flex_row()
         .items_center()
         .gap(12.0_f32)
-        .child(
-            img(move || {
-                current.with(|current| match current {
-                    Some(Primary::Wifi { strength, .. }) => {
-                        ink_asset(&format!("network-wifi-{}.svg", bars_of(*strength)))
-                    }
-                    _ => ink_asset("network-wired.svg"),
-                })
-            })
-            .flex_none()
-            .size(30.0)
-            .object_fit(ObjectFit::Contain),
-        )
+        .child(connection_icon(current, false).size(30.0))
         .child(
             div()
                 .flex_1()
@@ -427,7 +551,14 @@ fn connection_summary() -> Div {
                             })
                         })
                         .text_size(13.0_f32)
-                        .dyn_style(|s| s.text_color(scheme().text_muted)),
+                        .dyn_style(|s| {
+                            let tone = match network().connectivity() {
+                                Connectivity::Full => StatusTone::Good,
+                                Connectivity::Unknown => StatusTone::Neutral,
+                                _ => StatusTone::Degraded,
+                            };
+                            s.text_color(tone.panel_ink())
+                        }),
                     )
                     .dyn_style(move |s| {
                         if current.with(Option::is_some) {
@@ -483,7 +614,7 @@ fn settings_link() -> Div {
 }
 
 fn panel() -> Div {
-    popup_frame()
+    tray_frame()
         .w(316.0)
         .child(
             div()
@@ -938,13 +1069,12 @@ fn network_row(
             }
         }))
         .child(
-            img(move || {
-                let strength = found.with(|ap| ap.as_ref().map_or(0, |ap| ap.strength));
-                ink_asset(&format!("network-wifi-{}.svg", bars_of(strength)))
-            })
+            wifi_bars(
+                move || found.with(|ap| ap.as_ref().map_or(0, |ap| ap.strength)),
+                SignalLocation::Row,
+            )
             .flex_none()
             .size(if in_popup { 18.0 } else { 16.0 })
-            .object_fit(ObjectFit::Contain)
             .dyn_style(move |s| if available.get() { s } else { s.hidden() }),
         );
     div()

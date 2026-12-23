@@ -30,3 +30,12 @@ or charging, amber marks degraded connectivity, weak Wi-Fi or low charge,
 and red marks a disconnected network or critical charge. Light blue separates
 the time from the date without implying a warning. The status blocks keep the
 existing panel actions.
+
+Use the same status colors on the bar and inside its panels. Active
+controls use the accent. Green means a good connection or charge,
+amber means reduced service or a low level, and red signals a fault.
+Use light and shade inside indicators to keep small shapes legible.
+Inactive segments keep a faint silhouette. Keep a second cue such as
+the number of bars, an icon, a label or a percentage for every state.
+The panel surface takes a little of the accent near the top. It must
+not obscure the status colors or change the contrast of body text.

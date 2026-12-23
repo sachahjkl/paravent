@@ -32,7 +32,7 @@ use crate::settings::motion;
 use crate::theme::{
     Align, away_from_bar, bar_is_i3, bar_theme, corner, item_radius, popup_radius, scheme, theme,
 };
-use crate::ui::{dark_look, font};
+use crate::ui::{dark_look, font, popup_frame, vertical_gradient};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use std::cell::{Cell, RefCell};
@@ -326,6 +326,8 @@ pub(crate) fn bar_font() -> FontFamily {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum StatusTone {
     Neutral,
+    Info,
+    Accent,
     Good,
     Degraded,
     Bad,
@@ -335,11 +337,58 @@ impl StatusTone {
     fn ink(self) -> Color {
         match self {
             Self::Neutral => bar_theme().text_on_glass,
+            Self::Info => rgb(0x55d6ef),
+            Self::Accent => crate::theme::bar_scheme()
+                .field_focus
+                .mix(Color::WHITE, 0.30),
             Self::Good => rgb(0x86df74),
             Self::Degraded => rgb(0xffd75f),
             Self::Bad => rgb(0xff6666),
         }
     }
+
+    fn panel_ink(self) -> Color {
+        match self {
+            Self::Neutral => scheme().text_muted,
+            Self::Accent => scheme().field_focus,
+            _ if dark_look() => self.ink(),
+            Self::Good => rgb(0x14753d),
+            Self::Info => rgb(0x006985),
+            Self::Degraded => rgb(0x995200),
+            Self::Bad => rgb(0xb3222e),
+        }
+    }
+}
+
+fn indicator_fill(color: Color) -> ShaderPaint {
+    vertical_gradient(&[
+        (0.0, color.mix(Color::WHITE, 0.42)),
+        (0.32, color),
+        (1.0, color.mix(Color::BLACK, 0.28)),
+    ])
+}
+
+fn tray_heading(icon: impl Fn() -> std::path::PathBuf + 'static, title: &'static str) -> Div {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap(7.0_f32)
+        .child(img(icon).size(22.0))
+        .child(crate::ui::section_title(title))
+}
+
+fn tray_frame() -> Div {
+    popup_frame().fill(|| {
+        let c = scheme();
+        let accent = StatusTone::Accent.panel_ink();
+        vertical_gradient(&[
+            (0.0, c.popup_top.mix(accent, 0.28)),
+            (0.16, c.popup_top.mix(accent, 0.10)),
+            (0.46, c.popup_top),
+            (1.0, c.popup_bottom),
+        ])
+    })
 }
 
 fn compact_status(status: impl Fn() -> (String, StatusTone) + 'static) -> Div {

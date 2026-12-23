@@ -35,25 +35,92 @@ pub(super) fn list(advanced: bool) -> Div {
 
 type Device = Memo<Option<BluetoothDevice>>;
 
-fn status(d: &BluetoothDevice) -> String {
+fn artwork(icon: &str) -> Option<&'static str> {
+    let file = match icon.trim_end_matches("-symbolic") {
+        "audio-headphones" | "audio-earbuds" => "icons/headphones.png",
+        "audio-headset" | "audio-handsfree" => "icons/headset.png",
+        "audio-speakers" | "audio-speaker" | "audio-card" => "icons/speaker.png",
+        "audio-microphone" => "icons/microphone.png",
+        "camera-web" | "camera-video" => "icons/webcam.png",
+        "computer" | "computer-laptop" => "icons/computer.png",
+        "video-display" => "icons/display.png",
+        "input-mouse" | "input-touchpad" => "bluetooth-device-mouse.svg",
+        "input-keyboard" => "bluetooth-device-keyboard.svg",
+        "phone" | "phone-smartphone" | "phone-mobile" => "bluetooth-device-phone.svg",
+        "input-gaming" | "input-gamepad" | "input-joystick" => "bluetooth-device-gamepad.svg",
+        _ => return None,
+    };
+    Some(file)
+}
+
+fn artwork_for_name(name: &str) -> Option<&'static str> {
+    name.to_ascii_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .find_map(|word| {
+            artwork(match word {
+                "headphones" | "earbuds" | "airpods" => "audio-headphones",
+                "headset" => "audio-headset",
+                "speaker" => "audio-speakers",
+                "mouse" | "touchpad" => "input-mouse",
+                "keyboard" => "input-keyboard",
+                "phone" | "iphone" | "smartphone" => "phone",
+                "gamepad" | "controller" => "input-gaming",
+                _ => return None,
+            })
+        })
+}
+
+fn device_picture(d: &BluetoothDevice) -> std::path::PathBuf {
+    if let Some(file) = artwork(&d.icon) {
+        return asset(file);
+    }
+    if !matches!(
+        d.icon.as_str(),
+        "" | "bluetooth" | "bluetooth-symbolic" | "bluetooth-active"
+    ) && let Some(file) = resolved_icon(&d.icon, 48)
+    {
+        return file;
+    }
+    asset(artwork_for_name(&d.name).unwrap_or("bluetooth-device.svg"))
+}
+
+fn status(d: &BluetoothDevice) -> (&'static str, StatusTone, Option<u8>, bool) {
     if let Some(action) = state().working.with(|w| w.get(d.path()).copied()) {
-        return action.to_owned();
+        return (action, StatusTone::Info, None, false);
     }
-    let mut label = if d.connected {
-        "Connected"
+    let (label, tone) = if d.connected {
+        ("Connected", StatusTone::Good)
     } else if d.paired {
-        "Paired"
+        ("Paired", StatusTone::Info)
     } else {
-        "Not paired"
-    }
-    .to_owned();
-    if let Some(level) = d.battery {
-        label.push_str(&format!(" · Battery {level}%"));
-    }
-    if d.trusted {
-        label.push_str(" · Trusted");
-    }
-    label
+        ("Not paired", StatusTone::Neutral)
+    };
+    (label, tone, d.battery, d.trusted)
+}
+
+fn status_line(found: Device) -> View {
+    let status = memo(move || found.with(|d| d.as_ref().map(status)));
+    dyn_view(move || {
+        status.get().map(|(label, tone, battery, trusted)| {
+            let muted = StatusTone::Neutral.panel_ink();
+            let mut runs = vec![span(label).text_color(tone.panel_ink())];
+            if let Some(level) = battery {
+                let tone = match level {
+                    0..=10 => StatusTone::Bad,
+                    11..=25 => StatusTone::Degraded,
+                    _ => StatusTone::Good,
+                };
+                runs.push(span(" · ").text_color(muted));
+                runs.push(span(format!("Battery {level}%")).text_color(tone.panel_ink()));
+            }
+            if trusted {
+                runs.push(span(" · Trusted").text_color(muted));
+            }
+            rich_text(runs)
+                .font_family(crate::ui::font())
+                .text_size(crate::theme::theme().font_size_small)
+        })
+    })
 }
 
 fn device_row(path: String, expanded: Signal<String>, advanced: bool) -> Div {
@@ -65,8 +132,8 @@ fn device_row(path: String, expanded: Signal<String>, advanced: bool) -> Div {
     let size = if advanced { 36.0 } else { 28.0 };
     let icon = memo(move || {
         found
-            .with(|device| device.as_ref().and_then(|d| resolved_icon(&d.icon, 48)))
-            .unwrap_or_else(|| asset("bluetooth.svg"))
+            .with(|device| device.as_ref().map(device_picture))
+            .unwrap_or_else(|| asset("bluetooth-device.svg"))
     });
     let head = row()
         .p(6.0_f32)
@@ -104,10 +171,7 @@ fn device_row(path: String, expanded: Signal<String>, advanced: bool) -> Div {
                         }
                     }),
                 ))
-                .child(small_text(
-                    move || found.with(|d| d.as_ref().map(status).unwrap_or_default()),
-                    || scheme().text_muted,
-                )),
+                .child(status_line(found)),
         )
         .child(body_text(
             move || if open.get() { "−" } else { "+" },
@@ -287,4 +351,30 @@ fn actions(found: Device) -> Div {
                         })),
                 ),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_artwork_covers_standard_classes_and_known_names() {
+        assert_eq!(
+            artwork("audio-headphones-symbolic"),
+            Some("icons/headphones.png")
+        );
+        assert_eq!(
+            artwork("input-keyboard"),
+            Some("bluetooth-device-keyboard.svg")
+        );
+        assert_eq!(
+            artwork_for_name("Magic Mouse"),
+            Some("bluetooth-device-mouse.svg")
+        );
+        assert_eq!(
+            artwork_for_name("iPhone 16"),
+            Some("bluetooth-device-phone.svg")
+        );
+        assert_eq!(artwork_for_name("Soundbox"), None);
+    }
 }

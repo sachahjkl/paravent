@@ -8,14 +8,12 @@ pub(crate) use exchange::send_file_menu;
 mod prompt;
 
 use super::{
-    ERROR_RED, Panel, bar_cell, bar_picture, body_text, footer, icon_width, is_open, lit_row_style,
-    one_line, panel_link, panel_popup, small_text,
+    ERROR_RED, Panel, StatusTone, bar_cell, bar_picture, body_text, footer, icon_width, is_open,
+    lit_row_style, one_line, panel_link, panel_popup, small_text, tray_frame,
 };
 use crate::paths::asset;
 use crate::theme::{Align, scheme};
-use crate::ui::{
-    MenuLine, bar_menu_options, cp_button, popup_frame, popup_menu, section_title, themed_scroll,
-};
+use crate::ui::{MenuLine, bar_menu_options, cp_button, popup_menu, section_title, themed_scroll};
 use anti_webui::prelude::*;
 use anti_webui::shell::prelude::*;
 use anti_webui::shell::{BluetoothAdapter, BluetoothAgent, BluetoothDevice};
@@ -221,7 +219,7 @@ pub fn icon(output_name: &str) -> Div {
 }
 
 fn panel() -> Div {
-    popup_frame()
+    tray_frame()
         .w(342.0)
         .child(content(false).p(12.0_f32))
         .child(footer(
@@ -250,31 +248,32 @@ fn visible(when: impl Fn() -> bool + 'static) -> impl Fn(Style) -> Style {
     move |s| if when() { s } else { s.hidden() }
 }
 
-fn adapter_status() -> String {
+fn adapter_status() -> (String, StatusTone) {
     let Some(a) = adapter() else {
-        return if bluetooth().running() {
+        let label = if bluetooth().running() {
             "No Bluetooth adapter found."
         } else {
             "Bluetooth service unavailable."
-        }
-        .into();
+        };
+        return (label.into(), StatusTone::Degraded);
     };
     if let Some(action) = state().working.with(|w| w.get(a.path()).copied()) {
-        return action.into();
+        return (action.into(), StatusTone::Info);
     }
     if !a.powered {
-        return "Bluetooth is off".into();
+        return ("Bluetooth is off".into(), StatusTone::Neutral);
     }
-    match (a.discovering, a.discoverable) {
-        (true, true) => "Searching · Visible",
-        (true, false) => "Searching for devices…",
-        (false, true) => "On · Visible to nearby devices",
-        (false, false) => "On · Hidden",
-    }
-    .into()
+    let (label, tone) = match (a.discovering, a.discoverable) {
+        (true, true) => ("Searching · Visible", StatusTone::Info),
+        (true, false) => ("Searching for devices…", StatusTone::Info),
+        (false, true) => ("On · Visible to nearby devices", StatusTone::Info),
+        (false, false) => ("On · Hidden", StatusTone::Good),
+    };
+    (label.into(), tone)
 }
 
 fn header(advanced: bool) -> Div {
+    let status = memo(adapter_status);
     let details = div()
         .flex()
         .flex_col()
@@ -290,7 +289,10 @@ fn header(advanced: bool) -> Div {
                 one_line(body_text(name, || scheme().text).font_weight(FontWeight::SEMIBOLD))
             },
         ))
-        .child(small_text(adapter_status, || scheme().text_muted));
+        .child(small_text(
+            move || status.with(|(label, _)| label.clone()),
+            move || status.with(|(_, tone)| tone.panel_ink()),
+        ));
     let details = if advanced {
         details.child(show(
             || bluetooth().available(),
@@ -430,12 +432,12 @@ fn content(advanced: bool) -> Div {
         .child(search_controls())
         .child(show(
             move || !status.with(String::is_empty),
-            move || small_text(move || status.get(), || scheme().text_muted),
+            move || small_text(move || status.get(), || StatusTone::Degraded.panel_ink()),
         ))
         .child(
             row()
                 .dyn_style(visible(move || !error.with(String::is_empty)))
-                .child(small_text(move || error.get(), || ERROR_RED).flex_1())
+                .child(small_text(move || error.get(), || StatusTone::Bad.panel_ink()).flex_1())
                 .child(panel_link("Dismiss", true, move || {
                     error.set(String::new())
                 })),

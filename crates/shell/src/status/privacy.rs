@@ -1,6 +1,6 @@
 //! PipeWire publishes incremental graph updates. Keep only nodes and links.
 use super::*;
-use crate::ui::{cp_button, desktop_icon, popup_frame, section_title, themed_scroll};
+use crate::ui::{cp_button, desktop_icon, section_title, themed_scroll};
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::io::BufReader;
@@ -220,22 +220,53 @@ fn settings() {
 pub(super) fn icon(output: &str) -> Div {
     let name = output.to_owned();
     let active = memo(move || is_open(&name, Panel::Privacy));
+    let capture_icon = memo(|| {
+        streams().with(|items| {
+            if items.is_empty() {
+                None
+            } else if items.iter().all(|c| c.device == "Camera") {
+                Some("webcam")
+            } else {
+                Some("microphone")
+            }
+        })
+    });
     let opener = output.to_owned();
     let cell = bar_cell(icon_width, 2.0, move || active.get())
         .dyn_style(move |s| {
-            if active.get() || !streams().with(Vec::is_empty) {
+            if active.get() || capture_icon.get().is_some() {
                 s
             } else {
                 s.hidden()
             }
         })
-        .child(dyn_view(|| {
+        .child(dyn_view(move || {
+            let capture = capture_icon.get();
             let size = if crate::theme::bar_is_i3() {
                 crate::theme::bar_theme().tray_icon_size
             } else {
                 16.0
             };
-            untrack(|| desktop_icon("microphone", size))
+            let icon = div()
+                .relative()
+                .flex_none()
+                .child(desktop_icon(capture.unwrap_or("microphone"), size));
+            if capture.is_some() {
+                icon.child(
+                    div()
+                        .absolute()
+                        .right(0.0)
+                        .bottom(0.0)
+                        .size(6.0)
+                        .rounded(3.0_f32)
+                        .border(1.0_f32)
+                        .border_color(rgba(0x1d1525aa))
+                        .fill(|| indicator_fill(StatusTone::Accent.ink()))
+                        .pointer_events_none(),
+                )
+            } else {
+                icon
+            }
         }))
         .on_click(move |_| toggle(&opener, Panel::Privacy))
         .on_aux_click(|e| {
@@ -258,7 +289,7 @@ pub(super) fn icon(output: &str) -> Div {
 fn panel() -> Div {
     let message = signal(String::new());
     let owner = Owner::current();
-    popup_frame()
+    tray_frame()
         .w(310.0)
         .child(
             div()
@@ -271,10 +302,9 @@ fn panel() -> Div {
                     let mut list = div().flex().flex_col().gap(8.0_f32);
                     for c in streams().get() {
                         list = list
-                            .child(crate::control_panel::note(format!(
-                                "{}: {}",
-                                c.device, c.name
-                            )))
+                            .child(body_text(format!("{}: {}", c.device, c.name), || {
+                                StatusTone::Accent.panel_ink()
+                            }))
                             .child(cp_button("Disconnect", move || {
                                 let capture = c.clone();
                                 message.set(String::new());
@@ -291,15 +321,24 @@ fn panel() -> Div {
                     }
                     div().child(themed_scroll(list).max_h(280.0))
                 }))
-                .child(crate::control_panel::note_text(move || {
-                    if !message.with(String::is_empty) {
-                        message.get()
-                    } else if streams().with(Vec::is_empty) {
-                        "No active capture streams.".into()
-                    } else {
-                        "Programs can reconnect after you disconnect a stream.".into()
-                    }
-                })),
+                .child(body_text(
+                    move || {
+                        if !message.with(String::is_empty) {
+                            message.get()
+                        } else if streams().with(Vec::is_empty) {
+                            "No active capture streams.".into()
+                        } else {
+                            "Programs can reconnect after you disconnect a stream.".into()
+                        }
+                    },
+                    move || {
+                        if message.with(String::is_empty) {
+                            StatusTone::Neutral.panel_ink()
+                        } else {
+                            StatusTone::Bad.panel_ink()
+                        }
+                    },
+                )),
         )
         .child(footer(
             32.0,
