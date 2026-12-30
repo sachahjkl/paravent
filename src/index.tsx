@@ -33,6 +33,7 @@ import { SHELL_SOCKET, createPeek, nightLight } from "./peek";
 import { createZoom } from "./zoom";
 import { program, startProgram } from "./programs";
 import { DESKTOP_KEYS } from "./workspaces";
+import { hasVirtualOutputPolicy } from "./virtual-outputs";
 // The screens: PARAVENT_OUTPUTS and the Control Panel's choices.
 import "./display";
 import { layerGlassEffect, popupGlassEffect, windowGlassEffect } from "./glass";
@@ -604,6 +605,17 @@ function snapPreviewComposition(
 // Alt+Tab draws each window alone in its own texture, where a backdrop blur
 // has nothing under it to show. Leave the glass out while it is open.
 COMPOSITOR.rendering.composition = (output) => {
+  // Matching windows fill the output even without native fullscreen.
+  if (hasVirtualOutputPolicy(output)) {
+    return (
+      <>
+        <Layers layers={["background", "bottom"]} />
+        <Windows />
+        <Layers layers={["overlay"]} />
+        <LayerPopups />
+      </>
+    );
+  }
   const content = ALT_TAB.compose(output) ??
     snapPreviewComposition(output) ??
     PEEK.compose(output) ??
@@ -632,6 +644,21 @@ COMPOSITOR.rendering.composition = (output) => {
 COMPOSITOR.window.composition = (window: WaylandWindow) => {
   const rect = window.state[WIN_RECT];
   const minimized = window.state[WIN_MINIMIZED];
+  const placement = WINDOWS.virtualPlacement(window);
+  if (placement) {
+    return (
+      <ManagedWindow
+        rect={placement.rect}
+        zIndex={FULLSCREEN_Z_INDEX + Number(window.isFocused())}
+        visibleOutputs={[placement.output]}
+        idle={minimized}
+        interactive={computed(() => !minimized())}
+        forceRectSize={true}
+      >
+        <ClientWindow />
+      </ManagedWindow>
+    );
+  }
   const forceRectSize = computed(
     () =>
       window.state[WIN_TILED]() ||

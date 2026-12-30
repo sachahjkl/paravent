@@ -68,3 +68,17 @@ Super+Home restore set. Leave the gesture off until the user enables it.
 
 Use the compositor setting replay for placement. Rebind disabled monitor
 shortcuts to VoidSymbol so other applications can use the original keys.
+
+`PARAVENT_VIRTUAL_OUTPUTS` assigns window rules to named native ShojiWM
+headless outputs. An output with valid rules keeps its own mode and scale.
+ShojiWM places it outside the desktop layout. Exclude it from display
+profiles, projection, desktop workspace assignments and the taskbar.
+Headless outputs without a policy behave like other desktop outputs.
+
+Use the full logical rectangle of the first matching available output in
+output name order. Match the app ID, optional title and optional fullscreen
+state. Reevaluate when any of these properties or a matching output changes.
+Keep the desktop rectangle and workspace so each window can return when
+its output disappears. Keep dialogs, tab groups and other windows in place.
+Invalid JSON supplies no policy. Skip invalid entries and rules so a mistake
+cannot change how an unrelated output works.

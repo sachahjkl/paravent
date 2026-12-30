@@ -12,6 +12,7 @@
  * of their current positions, so a new scale leaves no gap or overlap.
  */
 import { COMPOSITOR, type DisplayConfigDraft, type OutputInfo } from "shoji_wm";
+import { hasVirtualOutputPolicy } from "./virtual-outputs";
 
 /** The mode and scale the Control Panel chose for one screen. */
 export interface DisplayChoice {
@@ -164,25 +165,31 @@ function connectors(outputs: OutputInfo[]): string {
 }
 
 COMPOSITOR.output.configure(({ connected }) => {
-  const key = connectors(connected);
+  const displays = connected.filter(
+    (output) => !hasVirtualOutputPolicy(output),
+  );
+  const key = connectors(displays);
   if (key !== lastConnectors) {
     lastConnectors = key;
-    choices = matchingProfile(connected, key) ?? manual ?? {};
+    choices = matchingProfile(displays, key) ?? manual ?? {};
   }
-  if (!projection) return layout(connected);
-  if (projection.connectors !== connectors(connected)) {
+  if (projection && projection.connectors !== key) {
     projection = null;
     previous = undefined;
-    return layout(connected);
   }
-  const draft = { ...projection.extended };
-  for (const { name } of connected) {
-    if (name !== projection.source) {
-      draft[name] =
-        projection.mode === "mirror"
-          ? { mode: "mirror", source: projection.source }
-          : { mode: "disabled" };
+  const draft = projection ? { ...projection.extended } : layout(displays);
+  if (projection) {
+    for (const { name } of displays) {
+      if (name !== projection.source) {
+        draft[name] =
+          projection.mode === "mirror"
+            ? { mode: "mirror", source: projection.source }
+            : { mode: "disabled" };
+      }
     }
+  }
+  for (const output of connected) {
+    if (hasVirtualOutputPolicy(output)) delete draft[output.name];
   }
   return draft;
 });
@@ -202,7 +209,9 @@ export function project(params: unknown): boolean {
     previous = undefined;
     projection = null;
   } else {
-    const outputs = Object.values(COMPOSITOR.output.current);
+    const outputs = Object.values(COMPOSITOR.output.current).filter(
+      (output) => !hasVirtualOutputPolicy(output),
+    );
     if (
       (mode !== "mirror" && mode !== "only") ||
       typeof source !== "string" ||
@@ -266,7 +275,7 @@ export function setDisplayChoices(next: Layout, saved?: unknown): void {
 /** The connected screens, with their modes, for the Control Panel. */
 export function screens(): ScreenInfo[] {
   return COMPOSITOR.output.outputs
-    .filter((output) => output.enabled)
+    .filter((output) => output.enabled && !hasVirtualOutputPolicy(output))
     .map((output) => {
       const seen = new Set<string>();
       const modes = output.availableModes

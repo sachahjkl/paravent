@@ -38,7 +38,7 @@ in
       hardware.graphics.enable = true;
       users.users.alice.isNormalUser = true;
       services.getty.autologinUser = "alice";
-      environment.systemPackages = [shojiwm shell pkgs.socat pkgs.jq pkgs.foot];
+      environment.systemPackages = [shojiwm shell pkgs.socat pkgs.jq pkgs.foot pkgs.wayland-utils pkgs.grim];
       environment.loginShellInit = lib.mkAfter ''
         if [ "$(tty)" = /dev/tty1 ] && [ "$USER" = alice ]; then
           dir="$HOME/.config/shojiwm"
@@ -103,5 +103,30 @@ in
       expect(".outputs.SECOND == 3 and (.outputs | map(.) | sort) == [1,3]", tiling=False)
       machine.send_key("f12")
       expect("(.outputs | map(.)) == [1]", tiling=False)
+
+      # Use the TTY backend so the lease exercises real output globals and screencopy.
+      runtime = "/run/user/$(id -u alice)"
+      client = f"XDG_RUNTIME_DIR={runtime} WAYLAND_DISPLAY=$(basename $(echo {runtime}/wayland-*[0-9]))"
+      info = f"{client} wayland-info"
+      geometry = info + " | grep -E 'logical_|width: .* px, height:'"
+      machine.succeed(geometry + " > /tmp/physical")
+      for width, height, hz in [(2408, 1506, 60), (1920, 1200, 120)]:
+          command = f"lease-output PRESENTATION {width} {height} {hz * 1000}"
+          connect = f"socat - UNIX:$(echo {runtime}/shojiwm.wayland-*.sock)"
+          cli = f"SHOJIWM_SOCKET=$(echo {runtime}/shojiwm.wayland-*.sock) shoji_wm --virtual-output"
+          hold = f"{cli} PRESENTATION {width} {height} {hz * 1000}"
+          machine.succeed("systemd-run --unit=lease --collect -p RuntimeMaxSec=90 /run/current-system/sw/bin/bash -lc " + shlex.quote(hold))
+          mode = f"width: {width} px, height: {height} px, refresh: {hz}.000 Hz"
+          machine.wait_until_succeeds(f"{info} | grep -F '{mode}'", timeout=limit)
+          machine.succeed(f"echo {command} | {connect} | grep '^error:'")
+          # A second owner can capture its own output without taking over the first.
+          capture = 'test "$SHOJIWM_OUTPUT" = PREVIEW && grim -o "$SHOJIWM_OUTPUT" -t ppm /tmp/preview.ppm'
+          machine.succeed(f"{client} {cli} PREVIEW 800 600 60000 -- timeout 15 bash -c {shlex.quote(capture)}")
+          machine.succeed("head -c 64 /tmp/preview.ppm | grep -aF '800 600'")
+          machine.wait_until_succeeds(f"{info} | grep -F '{mode}' && ! {info} | grep -F PREVIEW", timeout=limit)
+          machine.succeed(f"{client} timeout 15 grim -o PRESENTATION -t ppm /tmp/stream.ppm")
+          machine.succeed(f"head -c 64 /tmp/stream.ppm | grep -aF '{width} {height}'")
+          machine.succeed("systemctl stop lease")
+          machine.wait_until_succeeds(geometry + " | diff -u /tmp/physical -", timeout=limit)
     '';
   }

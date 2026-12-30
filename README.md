@@ -110,6 +110,47 @@ In Desktop, enable workspaces and use **Super+Ctrl+3** instead.
   Backups in `$XDG_CONFIG_HOME/shojiwm/backups` contain desktop settings.
   Restoring a backup first saves your current settings.
 
+## Virtual display placement
+
+Set `PARAVENT_VIRTUAL_OUTPUTS` in the session environment before starting
+ShojiWM. Use a JSON object keyed by the exact name of each headless output:
+
+```json
+{
+  "VIRTUAL-PRESENTATION": {
+    "rules": [{ "appId": "org.example.Slides", "title": "Presentation" }]
+  },
+  "VIRTUAL-PREVIEW": {
+    "rules": [
+      { "appId": "org.example.Preview.*", "fullscreen": true },
+      { "appId": "org.example.Dashboard", "fullscreen": false }
+    ]
+  }
+}
+```
+
+Each output has a `rules` array. Each rule requires an `appId` string.
+Match an exact app ID or a nonempty prefix followed by one `*`.
+The optional `title` string matches the entire window title.
+App ID and title matches ignore case. The optional `fullscreen` boolean
+matches the window's current fullscreen state. Omit an optional field to
+ignore it.
+
+In a ShojiWM TTY session, create a 1920 × 1200 display at 60 Hz:
+
+```sh
+shoji_wm --virtual-output VIRTUAL-PRESENTATION 1920 1200 60000
+```
+
+The last argument gives the refresh rate in millihertz. Press Ctrl+C to
+remove the display. To keep it only while a command runs, append `--` and
+the command. The command receives the display name in `SHOJIWM_OUTPUT`.
+
+A matching window fills the first available output in name order.
+It returns to its normal desktop placement when no available output matches.
+Outputs without valid rules stay in the regular display layout. Invalid JSON
+is ignored, and invalid entries and rules are skipped.
+
 ## Screenshots
 
 Every picture here is a capture of this configuration running. None is drawn

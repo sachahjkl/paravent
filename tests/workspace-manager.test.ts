@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { mock, spyOn, test } from "bun:test";
-import type { WaylandWindow } from "shoji_wm";
+import type {
+  DisplayConfigDraft,
+  OutputConfigureFactory,
+  OutputInfo,
+  WaylandWindow,
+} from "shoji_wm";
 import type { FloatingWindowManager, Rect } from "../src/window-manager";
 
 function signal<T>(value: T) {
@@ -24,11 +29,65 @@ const screens = {
   primary: { x: 0, y: 0, width: 900, height: 600 },
   second: { x: 900, y: 0, width: 700, height: 450 },
 };
+const PRESENTATION = "VIRTUAL-PRESENTATION";
+const PREVIEW = "VIRTUAL-PREVIEW";
+const virtualConfig = {
+  [PREVIEW]: {
+    rules: [
+      { appId: "org.example.Preview.*", fullscreen: true },
+      { appId: "org.example.Dashboard", fullscreen: false },
+      { appId: "org.example.Shared" },
+    ],
+  },
+  [PRESENTATION]: {
+    rules: [
+      { appId: "org.example.Slides", title: "Presentation" },
+      { appId: "org.example.Shared" },
+    ],
+  },
+  second: { rules: [{ appId: "org.example.Unrelated" }] },
+};
 let outputs: Record<string, Rect>;
 let pointer: string;
 let pointerMoves: string[];
 let focused: WaylandWindow | undefined;
+let configureOutputs: OutputConfigureFactory;
+let displayDraft: DisplayConfigDraft;
 const keys = new Map<PropertyKey, unknown>();
+
+function outputInfo(name: string): OutputInfo | undefined {
+  const area = outputs[name];
+  if (!area) return undefined;
+  const headless = name.startsWith("VIRTUAL-");
+  const mode = { width: area.width, height: area.height, refreshRate: 60 };
+  return {
+    name,
+    connector: name,
+    make: headless ? "ShojiWM" : "Test",
+    model: headless ? "Headless" : "Display",
+    position: { x: area.x, y: area.y },
+    resolution: mode,
+    availableModes: [mode],
+    scale: headless ? 2 : 1,
+    enabled: true,
+    transform: "normal",
+    subpixel: "unknown",
+    detectedSubpixel: "unknown",
+    hdrSupported: false,
+    vrrSupported: false,
+  };
+}
+
+function applyDisplayConfig(): void {
+  const connected = Object.keys(outputs).map((name) => outputInfo(name)!);
+  displayDraft = configureOutputs({
+    connected,
+    outputs: connected,
+    current: Object.fromEntries(
+      connected.map((output) => [output.name, output]),
+    ),
+  });
+}
 
 mock.module("shoji_wm", () => ({
   COMPOSITOR: {
@@ -36,10 +95,25 @@ mock.module("shoji_wm", () => ({
       get list() {
         return Object.keys(outputs);
       },
-      get: (name: string) => {
-        const area = outputs[name];
-        return area && { position: area, resolution: area, scale: 1 };
+      get: outputInfo,
+      get current() {
+        return Object.fromEntries(
+          Object.keys(outputs).map((name) => [name, outputInfo(name)]),
+        );
       },
+      get outputs() {
+        return Object.values(this.current);
+      },
+      configure: (factory: OutputConfigureFactory) => {
+        configureOutputs = factory;
+      },
+      reconfigure: applyDisplayConfig,
+    },
+    env: {
+      get: (name: string) =>
+        name === "PARAVENT_VIRTUAL_OUTPUTS"
+          ? JSON.stringify(virtualConfig)
+          : undefined,
     },
     cursor: {
       getPosition: () => ({ outputName: pointer }),
@@ -89,6 +163,12 @@ const {
 const { tilingMode } = await import("../src/themes/choice");
 const { setAnimations, setMotionMode, setMotionProfile, windowMotion } =
   await import("../src/motion");
+const {
+  project,
+  screens: displayScreens,
+  setDisplayChoices,
+} = await import("../src/display");
+const { parseVirtualOutputs } = await import("../src/virtual-outputs");
 
 function createWindow(
   manager: FloatingWindowManager,
@@ -96,18 +176,24 @@ function createWindow(
   appId = id,
   rect = { x: outputs[pointer].x, y: 0, width: 220, height: 160 },
   maximized = signal(false),
-): WaylandWindow {
+) {
+  const application = signal(appId);
+  const title = signal(id);
+  const fullscreen = signal(false);
+  const parentId = signal<string | undefined>(undefined);
   const window = {
     id,
     rect,
     position: rect,
     output: signal(pointer),
-    title: signal(id),
-    appId: signal(appId),
-    parentId: signal(null),
+    title,
+    appId: application,
+    parentId,
     isTransient: signal(false),
     isResizable: signal(true),
-    isFullscreen: signal(false),
+    isFullscreen: fullscreen,
+    fullscreen: () => fullscreen.set(true),
+    unfullscreen: () => fullscreen.set(false),
     isMaximized: maximized,
     maximize: () => maximized.set(true),
     unmaximize: () => maximized.set(false),
@@ -148,7 +234,12 @@ function createWindow(
       if (focused === window) focused = undefined;
     },
   } as unknown as WaylandWindow;
-  return window;
+  return Object.assign(window, {
+    appId: application,
+    title,
+    isFullscreen: fullscreen,
+    parentId,
+  });
 }
 
 function addWindow(manager: FloatingWindowManager, id: string, appId = id) {
@@ -169,6 +260,209 @@ function setup(tiling: boolean) {
   manager.setTiling(tiling);
   return manager;
 }
+
+test("configured headless outputs do not change a desktop profile or projection", () => {
+  setup(false);
+  const primary = {
+    ...screens.primary,
+    x: -720,
+    y: 30,
+    refreshRate: 60,
+    scale: 1.25,
+  };
+  const second = {
+    ...screens.second,
+    x: 0,
+    y: -200,
+    refreshRate: 60,
+    scale: 1,
+  };
+  setDisplayChoices(
+    { primary: { ...primary, x: 0, y: 0 } },
+    { '["primary","second"]': { primary, second } },
+  );
+  const extended = displayDraft;
+  assert.ok(extended.primary && "position" in extended.primary);
+  assert.ok(extended.second && "position" in extended.second);
+  assert.deepEqual(extended.primary.position, { x: -720, y: 30 });
+  assert.deepEqual(extended.second.position, { x: 0, y: -200 });
+  outputs[PRESENTATION] = { x: 1600, y: 0, width: 2560, height: 1440 };
+  outputs[PREVIEW] = { x: 2880, y: 0, width: 1920, height: 1080 };
+  applyDisplayConfig();
+  assert.deepEqual(displayDraft, extended);
+  assert.deepEqual(
+    displayScreens().map((output) => output.name),
+    ["primary", "second"],
+  );
+  assert.equal(project({ mode: "mirror", source: PREVIEW }), false);
+  assert.equal(project({ mode: "mirror", source: "primary" }), true);
+  const mirrored = displayDraft;
+  assert.deepEqual(mirrored.second, { mode: "mirror", source: "primary" });
+  assert.equal(Object.hasOwn(mirrored, PRESENTATION), false);
+  assert.equal(Object.hasOwn(mirrored, PREVIEW), false);
+  delete outputs[PREVIEW];
+  applyDisplayConfig();
+  assert.deepEqual(displayDraft, mirrored);
+  assert.equal(project({ mode: "revert" }), true);
+  assert.deepEqual(displayDraft, extended);
+  delete outputs[PRESENTATION];
+  outputs["VIRTUAL-EXTRA"] = { x: 1600, y: 0, width: 1600, height: 900 };
+  applyDisplayConfig();
+  assert.ok(Object.hasOwn(displayDraft, "VIRTUAL-EXTRA"));
+  assert.ok(displayScreens().some((output) => output.name === "VIRTUAL-EXTRA"));
+});
+
+test("invalid placement entries do not hide outputs or discard valid rules", () => {
+  for (const json of [undefined, "{", "null", "[]", "true"])
+    assert.equal(parseVirtualOutputs(json).size, 0);
+  const policies = parseVirtualOutputs(
+    JSON.stringify({
+      Empty: { rules: [] },
+      Invalid: { rules: [{ appId: 7 }, { appId: "*" }, { appId: "a*b" }] },
+      Missing: {},
+      Valid: {
+        rules: [
+          null,
+          { appId: "org.example.App", fullscreen: "false" },
+          { appId: "org.example.App", title: true },
+          { appId: "ORG.Example.Tools.*", title: "Test", fullscreen: false },
+        ],
+      },
+    }),
+  );
+  assert.deepEqual([...policies.keys()], ["Valid"]);
+  assert.deepEqual(policies.get("Valid"), [
+    {
+      appId: "org.example.tools.",
+      prefix: true,
+      title: "test",
+      fullscreen: false,
+    },
+  ]);
+});
+
+for (const tiling of [false, true]) {
+  test(`named virtual outputs route windows independently in ${tiling ? "Tiling" : "Desktop"}`, () => {
+    const manager = setup(tiling);
+    const slides = addWindow(manager, "Editor", "ORG.EXAMPLE.SLIDES");
+    const preview = addWindow(manager, "Preview", "org.example.Preview.Video");
+    const shared = addWindow(manager, "Shared", "org.example.Shared");
+    const dashboard = addWindow(manager, "Dashboard", "org.example.Dashboard");
+    const other = addWindow(manager, "Presentation", "org.example.Unrelated");
+    const dialog = createWindow(manager, "Details", "org.example.Shared");
+    dialog.parentId.set(shared.id);
+    manager.onFirstCommit(dialog);
+
+    const desktop = manager.workspaceOutputs();
+    const windows = [slides, preview, shared, dashboard, other, dialog];
+    const rectangles = windows.map((window) => window.state[WIN_RECT].peek());
+    assert.ok(windows.every((window) => !manager.virtualPlacement(window)));
+
+    outputs[PREVIEW] = { x: 2880, y: 0, width: 1920, height: 1080 };
+    outputs[PRESENTATION] = { x: 1600, y: 0, width: 2560, height: 1440 };
+    const first = {
+      output: PRESENTATION,
+      rect: { x: 1600, y: 0, width: 1280, height: 720 },
+    };
+    const second = {
+      output: PREVIEW,
+      rect: { x: 2880, y: 0, width: 960, height: 540 },
+    };
+    manager.onLayoutChange();
+    assert.deepEqual(manager.virtualPlacement(shared), first);
+    assert.deepEqual(manager.virtualPlacement(dashboard), second);
+    assert.ok(
+      [slides, preview, other, dialog].every(
+        (window) => !manager.virtualPlacement(window),
+      ),
+    );
+    slides.title.set("PRESENTATION");
+    assert.deepEqual(manager.virtualPlacement(slides), first);
+    slides.title.set("Presentation notes");
+    assert.equal(manager.virtualPlacement(slides), null);
+    slides.title.set("Presentation");
+    preview.isFullscreen.set(true);
+    assert.deepEqual(manager.virtualPlacement(preview), second);
+    dashboard.isFullscreen.set(true);
+    assert.equal(manager.virtualPlacement(dashboard), null);
+    pointer = PREVIEW;
+    assert.notEqual(manager.pointerOutput(), PREVIEW);
+    assert.deepEqual(manager.workspaceOutputs(), desktop);
+
+    delete outputs[PRESENTATION];
+    manager.onLayoutChange();
+    assert.equal(manager.virtualPlacement(slides), null);
+    assert.deepEqual(manager.virtualPlacement(shared), second);
+    assert.deepEqual(manager.virtualPlacement(preview), second);
+    delete outputs[PREVIEW];
+    manager.onLayoutChange();
+    assert.ok(windows.every((window) => !manager.virtualPlacement(window)));
+    assert.deepEqual(
+      windows.map((window) => window.state[WIN_RECT].peek()),
+      rectangles,
+    );
+
+    outputs[PRESENTATION] = { x: 1600, y: 0, width: 3840, height: 2160 };
+    manager.onLayoutChange();
+    pointer = PRESENTATION;
+    const resized = {
+      ...first,
+      rect: { ...first.rect, width: 1920, height: 1080 },
+    };
+    assert.deepEqual(manager.virtualPlacement(slides), resized);
+    const newMatch = addWindow(
+      manager,
+      "Another presentation",
+      "org.example.Shared",
+    );
+    const nearMatch = addWindow(
+      manager,
+      "Presentation",
+      "org.example.SlidesExtra",
+    );
+    assert.deepEqual(manager.virtualPlacement(newMatch), resized);
+    assert.equal(manager.virtualPlacement(nearMatch), null);
+    assert.notEqual(manager.screenOf(nearMatch)?.name, PRESENTATION);
+    nearMatch.appId.set("org.example.Slides");
+    assert.deepEqual(manager.virtualPlacement(nearMatch), resized);
+    assert.deepEqual(manager.workspaceOutputs(), desktop);
+  });
+}
+
+test("an unconfigured headless output receives an ordinary desktop workspace", () => {
+  const manager = setup(false);
+  outputs["VIRTUAL-EXTRA"] = { x: 1600, y: 0, width: 1600, height: 900 };
+  manager.onLayoutChange();
+  assert.equal(manager.workspaceOutputs()["VIRTUAL-EXTRA"], 2);
+  pointer = "VIRTUAL-EXTRA";
+  const window = addWindow(manager, "Presentation", "org.example.Slides");
+  assert.equal(manager.virtualPlacement(window), null);
+  assert.equal(manager.screenOf(window)?.name, "VIRTUAL-EXTRA");
+});
+
+test("activating a window on a virtual output leaves the desktop workspace in place", () => {
+  const manager = setup(false);
+  const window = addWindow(manager, "Shared", "org.example.Shared");
+  outputs[PRESENTATION] = { x: 1600, y: 0, width: 2560, height: 1440 };
+  outputs[PREVIEW] = { x: 2880, y: 0, width: 1920, height: 1080 };
+  manager.onLayoutChange();
+  manager.selectDesktop(3, "primary");
+  assert.equal(
+    manager.isWorkspaceVisible(window.state[WIN_DESKTOP].peek()),
+    false,
+  );
+  manager.activate(window);
+  assert.equal(manager.desktop.peek(), 3);
+  assert.equal(manager.focusedWindow(), window);
+  delete outputs[PRESENTATION];
+  manager.onLayoutChange();
+  assert.equal(manager.virtualPlacement(window)?.output, PREVIEW);
+  assert.equal(manager.focusedWindow(), window);
+  delete outputs[PREVIEW];
+  manager.onLayoutChange();
+  assert.equal(manager.desktop.peek(), 3);
+  assert.equal(focused, undefined);
+});
 
 for (const tiling of [false, true]) {
   test(`a maximize request before first commit keeps usable restore bounds in ${tiling ? "Tiling" : "Desktop"}`, () => {
