@@ -61,7 +61,11 @@ in
       machine.wait_for_unit("multi-user.target")
       limit = timedelta(seconds=45)
       socket = "/run/user/$(id -u alice)/paravent-wayland-*.sock"
-      machine.wait_until_succeeds(f"test -S {socket}", timeout=limit)
+      try:
+          machine.wait_until_succeeds(f"test -S {socket}", timeout=limit)
+      except Exception:
+          print(machine.execute("tail -80 /home/alice/session.log"))
+          raise
 
       def request(method, **params):
           message = json.dumps(dict(id=1, method=method, params=params))

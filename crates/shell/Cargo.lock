@@ -22,6 +22,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "alloc-no-stdlib"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c2fb6cfd47bf496ff64095c20eaba0c201404ee38714d4142fcfa1dc334fcc7a"
+
+[[package]]
 name = "allocator-api2"
 version = "0.2.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -39,7 +45,7 @@ dependencies = [
 [[package]]
 name = "anti-webui"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-internal",
 ]
@@ -47,11 +53,12 @@ dependencies = [
 [[package]]
 name = "anti-webui-app"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
  "anti-webui-macos",
  "anti-webui-wayland",
+ "anti-webui-web",
  "anti-webui-wgpu",
  "anti-webui-windows",
  "anti-webui-x11",
@@ -64,7 +71,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-core"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-style",
  "icu_properties",
@@ -80,12 +87,13 @@ dependencies = [
  "slotmap",
  "svgtypes",
  "unicode-segmentation",
+ "web-time",
 ]
 
 [[package]]
 name = "anti-webui-internal"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-app",
  "anti-webui-core",
@@ -99,7 +107,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-macos"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
  "dispatch2",
@@ -116,7 +124,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-macros"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -126,12 +134,12 @@ dependencies = [
 [[package]]
 name = "anti-webui-style"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 
 [[package]]
 name = "anti-webui-wayland"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
  "raw-window-handle",
@@ -146,7 +154,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-wayland-shell"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-app",
  "anti-webui-core",
@@ -170,9 +178,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "anti-webui-web"
+version = "0.1.0"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
+dependencies = [
+ "anti-webui-core",
+ "js-sys",
+ "log",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wuff",
+]
+
+[[package]]
 name = "anti-webui-wgpu"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
  "ash",
@@ -189,6 +211,8 @@ dependencies = [
  "pollster",
  "raw-window-handle",
  "swash",
+ "wasm-bindgen-futures",
+ "web-sys",
  "wgpu",
  "windows",
 ]
@@ -196,7 +220,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-widgets"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
 ]
@@ -204,9 +228,10 @@ dependencies = [
 [[package]]
 name = "anti-webui-windows"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
+ "image",
  "raw-window-handle",
  "windows",
  "windows-core",
@@ -215,7 +240,7 @@ dependencies = [
 [[package]]
 name = "anti-webui-x11"
 version = "0.1.0"
-source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=ce2b66be8238f37691aaaf5d5f1a817798bfa37d#ce2b66be8238f37691aaaf5d5f1a817798bfa37d"
+source = "git+https://github.com/sachahjkl/AntiWebUI.git?rev=4bce11b17cf7d362f3666490075453039665eada#4bce11b17cf7d362f3666490075453039665eada"
 dependencies = [
  "anti-webui-core",
  "log",
@@ -446,6 +471,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "brotli-decompressor"
+version = "6.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "968e28b51837a735d00f25c8d10cca6ab376cec4813a65bb8eab1bbce97502c2"
+dependencies = [
+ "alloc-no-stdlib",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -476,6 +510,12 @@ name = "byteorder-lite"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
+
+[[package]]
+name = "bytes"
+version = "1.12.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "776dfebd015e2d8732c684a2c71003674ccb49457b539b9e82151ba38e96dd7c"
 
 [[package]]
 name = "cc"
@@ -2673,6 +2713,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "web-time"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a6580f308b1fad9207618087a65c04e7a10bc77e02c8e84e9b00dd4b12fa0bb"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "weezl"
 version = "0.1.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2736,6 +2786,7 @@ dependencies = [
  "thiserror 2.0.21",
  "wgpu-core-deps-apple",
  "wgpu-core-deps-emscripten",
+ "wgpu-core-deps-wasm",
  "wgpu-core-deps-windows-linux-android",
  "wgpu-hal",
  "wgpu-naga-bridge",
@@ -2756,6 +2807,15 @@ name = "wgpu-core-deps-emscripten"
 version = "30.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d98b86cf4abf524a902dd35f18ca6a3f08fc2ae9847c8f10b48e30491b1f0b86"
+dependencies = [
+ "wgpu-hal",
+]
+
+[[package]]
+name = "wgpu-core-deps-wasm"
+version = "30.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b20f43aeb9962d05e61e3ccb717e2e27ba1b04e979d4ca7e361384f8ee03db56"
 dependencies = [
  "wgpu-hal",
 ]
@@ -3015,6 +3075,16 @@ name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
+
+[[package]]
+name = "wuff"
+version = "0.2.10"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f6a992b57b3d1ee972b2e3fd9225e44793104d49818836dd812d5459187712dd"
+dependencies = [
+ "brotli-decompressor",
+ "bytes",
+]
 
 [[package]]
 name = "x11rb"
