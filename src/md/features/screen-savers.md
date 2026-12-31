@@ -6,7 +6,9 @@ Lock screen page chooses it, shows it live in a small monitor, and holds its opt
 
 Controller input can leave the Wayland seat idle. While a Steam game has focus and is not
 minimized, drop the automatic saver's idle watch. Match `steam_app_` followed by a positive
-decimal number, even in a window. Track only changes to this decision: a title change must
+decimal number, even in a window. Treat a focused `gamescope` window the same way.
+Gamescope hides the inner game's app ID and also hosts controller navigation in Big Picture.
+Track only changes to this decision: a title change must
 not restart the delay. When the game loses focus or closes, a new Wayland idle notification
 starts the full delay. Manual previews and the lock screen have their own triggers.
 

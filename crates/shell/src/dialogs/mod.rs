@@ -270,11 +270,12 @@ pub fn install() {
     });
 }
 
-fn steam_game(app_id: &str, minimized: bool) -> bool {
+fn game_window(app_id: &str, minimized: bool) -> bool {
     !minimized
-        && app_id.strip_prefix("steam_app_").is_some_and(|id| {
-            id.bytes().all(|b| b.is_ascii_digit()) && id.bytes().any(|b| b != b'0')
-        })
+        && (app_id == "gamescope"
+            || app_id.strip_prefix("steam_app_").is_some_and(|id| {
+                id.bytes().all(|b| b.is_ascii_digit()) && id.bytes().any(|b| b != b'0')
+            }))
 }
 
 fn follow_idle() -> Signal<bool> {
@@ -282,7 +283,7 @@ fn follow_idle() -> Signal<bool> {
     let playing = memo(|| {
         toplevels()
             .active()
-            .is_some_and(|window| steam_game(&window.app_id, window.minimized))
+            .is_some_and(|window| game_window(&window.app_id, window.minimized))
     });
     watch_idle(
         move || {
@@ -388,17 +389,20 @@ mod tests {
     use std::cell::Cell;
 
     #[test]
-    fn only_visible_steam_games_suspend_the_saver() {
-        assert!(steam_game("steam_app_1426210", false));
-        assert!(!steam_game("steam_app_1426210", true));
+    fn visible_games_suspend_the_saver() {
+        for id in ["steam_app_1426210", "gamescope"] {
+            assert!(game_window(id, false));
+            assert!(!game_window(id, true));
+        }
         for id in [
+            "gamescope-helper",
             "steam",
             "steam_app_",
             "steam_app_00",
             "steam_app_+1",
             "steam_app_1x",
         ] {
-            assert!(!steam_game(id, false), "{id}");
+            assert!(!game_window(id, false), "{id}");
         }
     }
 
@@ -406,7 +410,7 @@ mod tests {
     fn leaving_a_game_replaces_the_idle_watch() {
         let (_, owner) = create_root(|| {
             let active = signal(Some("editor"));
-            let playing = memo(move || active.get().is_some_and(|id| steam_game(id, false)));
+            let playing = memo(move || active.get().is_some_and(|id| game_window(id, false)));
             let delay = Duration::from_secs(300);
             let timers = [signal(false), signal(false), signal(false)];
             let starts = Rc::new(Cell::new(0));
@@ -426,7 +430,9 @@ mod tests {
                 timers[index].set(true);
                 assert!(away.get());
                 active.set(Some("steam_app_1426210"));
+                active.set(Some("gamescope"));
                 assert!(!away.get());
+                assert_eq!(starts.get(), index + 1);
                 active.set(next);
                 assert_eq!(starts.get(), index + 2);
                 assert!(!away.get());
